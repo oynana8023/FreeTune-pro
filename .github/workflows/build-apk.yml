@@ -32,18 +32,29 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      # runner 自带 Android SDK（/usr/local/lib/android/sdk），不再用 setup-android（其安装 tools 包会 404）
+      # runner 自带 Android SDK；逐个装、缺哪个退到可用版本，避免一个包 404 拖垮整条安装
       - name: Install SDK / NDK / CMake
         run: |
           export ANDROID_HOME=/usr/local/lib/android/sdk
           export ANDROID_SDK_ROOT=$ANDROID_HOME
-          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
           SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)
           yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" --install "platforms;android-37" "build-tools;37.0.0" \
-            "ndk;27.1.12297006" "cmake;3.31.6" || {
-              echo "android-37 不可用，改用 android-36"; \
-              "$SDKM" --install "platforms;android-36"; echo "FT_COMPILE_SDK=36" >> "$GITHUB_ENV"; }
+
+          inst() { "$SDKM" --install "$1" > /tmp/sdkm.log 2>&1 || { echo "[miss] $1"; return 1; }; echo "[ok] $1"; }
+
+          # platform：新版 SDK 用带小版本号的包名（android-37.0）
+          inst "platforms;android-37.0" || inst "platforms;android-37" || {
+            inst "platforms;android-36"; echo "FT_COMPILE_SDK=36" >> "$GITHUB_ENV"; }
+
+          inst "build-tools;37.0.0" || {
+            inst "build-tools;36.1.0" || inst "build-tools;36.0.0"
+            echo "FT_BUILD_TOOLS=36.1.0" >> "$GITHUB_ENV"; }
+
+          inst "ndk;27.1.12297006" || { inst "ndk;28.2.13676358"; echo "FT_NDK=28.2.13676358" >> "$GITHUB_ENV"; }
+
+          inst "cmake;3.31.6" || { inst "cmake;3.22.1"; echo "FT_CMAKE=3.22.1" >> "$GITHUB_ENV"; }
+
+          echo "--- installed ---"; ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools" "$ANDROID_HOME/ndk" "$ANDROID_HOME/cmake"
 
       - name: Gradle cache
         uses: actions/cache@v4
