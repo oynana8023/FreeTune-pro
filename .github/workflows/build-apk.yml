@@ -2,6 +2,11 @@ name: Build APK
 
 on:
   workflow_dispatch:
+    inputs:
+      abis:
+        description: "要编译的 ABI（逗号分隔；默认 arm64-v8a，需要全架构填 armeabi-v7a,arm64-v8a,x86,x86_64）"
+        required: false
+        default: "arm64-v8a"
   push:
     branches: [main]
     paths-ignore:
@@ -18,6 +23,9 @@ jobs:
     name: assembleRelease
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      # push 触发走默认（arm64 单架构，快）；手动触发可用 abis 输入覆盖
+      ABIS: ${{ github.event.inputs.abis || 'arm64-v8a' }}
 
     steps:
       - uses: actions/checkout@v4
@@ -78,16 +86,22 @@ jobs:
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon -x lint --stacktrace
+          echo "ABIs = $ABIS"
+          ./gradlew assembleRelease --no-daemon -x lint --stacktrace \
+            -PreactNativeArchitectures="$ABIS"
 
-      # 只交付两个包：universal（任何设备通吃）+ arm64（绝大多数真机）。
-      # 其余分架构包（armeabi-v7a / x86 / x86_64）编完不带走，留在 build 目录里
+      # 交付规则：单架构构建只出一个包；多架构构建只带走 universal + arm64，
+      # 其余分架构包（armeabi-v7a / x86 / x86_64）编完留在 build 目录不带走
       - name: Collect APKs
         run: |
           mkdir -p out
           RELEASE=android/app/build/outputs/apk/release
-          cp "$RELEASE/app-universal-release.apk" out/
-          cp "$RELEASE/app-arm64-v8a-release.apk" out/
+          if [ -f "$RELEASE/app-universal-release.apk" ]; then
+            cp "$RELEASE/app-universal-release.apk" out/
+            cp "$RELEASE/app-arm64-v8a-release.apk" out/
+          else
+            cp "$RELEASE"/*.apk out/
+          fi
           ls -lh out
 
       - uses: actions/upload-artifact@v4

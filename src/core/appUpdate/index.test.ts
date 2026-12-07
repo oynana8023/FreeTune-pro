@@ -46,7 +46,7 @@ jest.mock('axios', () => ({
 }));
 
 // 本机版本固定，让比对结果只取决于清单
-jest.mock('@/infra/device', () => ({ appVersion: '1.0.0' }));
+jest.mock('@/infra/device', () => ({ appVersion: '1.0.0', pluginEngineVersion: '1.0.0' }));
 
 const mockedGet = axios.get as jest.MockedFunction<typeof axios.get>;
 

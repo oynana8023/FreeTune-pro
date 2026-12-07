@@ -174,16 +174,26 @@ function WidePlayerLayout() {
         );
     }, [width, height]);
 
-    // 固定 dp 预留：标题(顶部)约 56 + 封面上下呼吸间隙约 20 + 紧凑控制区约 136
-    // （进度 28 + 按钮 76 + 底栏 32）+ 少量余量，横屏短边（约 540dp）下完整居中不贴边
-    const reservedHeight = 232;
-    const leftPadding = 12;
-    const coverSpace = Math.max(96, left.height - reservedHeight);
-    const coverWidth = Math.max(96, left.width - leftPadding * 2);
-    const discDiameter = Math.max(
-        96,
-        Math.min(coverWidth * 0.86, coverSpace, 340),
-    );
+    /*
+     * 【比例重做】旧版用「左栏高度 - 固定 232dp」反推封面，横屏矮屏上封面只剩
+     * 一百多 dp，而控制区高度是写死的 150dp 左右 —— 结果封面小而控件大，比例失调。
+     *
+     * 现在改成按空间比例分配：左栏 = 标题(固定) + 封面区(flex 2) + 控制区(flex 1)，
+     * 封面区实测后按 min(可用宽 0.92, 可用高 0.94) 求直径，稳定占容器约 2/3。
+     */
+    const [coverBox, setCoverBox] = useState({ width: 0, height: 0 });
+    const discDiameter =
+        coverBox.width > 0
+            ? Math.max(
+                  96,
+                  Math.min(
+                      coverBox.width * 0.92,
+                      coverBox.height * 0.94,
+                      520,
+                  ),
+              )
+            : // 首帧（onLayout 还没回来）按左栏尺寸估算，避免直径 0 闪一下
+              Math.max(96, Math.min(left.width * 0.9, left.height * 0.55, 520));
 
     return (
         <View
@@ -229,8 +239,19 @@ function WidePlayerLayout() {
                 {/* 横屏左栏：歌名在【封面顶部】——封面下不再压歌名（旧版放下方
                     既挤占封面又不符合用户预期）。标题与封面之间留出呼吸间隙，不顶拢。 */}
                 <WideSongTitle />
-                {/* 封面容器高度 = 直径，杜绝 flex:1 嵌套测量异常导致的溢出 */}
-                <View style={[styles.wideCoverStage, { height: discDiameter }]}>
+                {/* 封面区 flex 2：实测自身尺寸后按 min(宽,高) 定直径，占容器约 2/3 */}
+                <View
+                    style={styles.wideCoverStage}
+                    onLayout={e => {
+                        const { width: w, height: h } = e.nativeEvent.layout;
+                        if (w > 0 && h > 0) {
+                            setCoverBox(prev =>
+                                prev.width === w && prev.height === h
+                                    ? prev
+                                    : { width: w, height: h },
+                            );
+                        }
+                    }}>
                     <RoundCover
                         diameter={discDiameter}
                         onPress={() => navigate(ROUTE_PATH.LYRIC_DETAIL)}
@@ -356,9 +377,10 @@ const styles = responsiveStyles(() =>
     },
     wideCoverStage: {
         width: "100%",
+        flex: 2,
+        minHeight: 0,
         alignItems: "center",
         justifyContent: "center",
-        flexShrink: 0,
     },
     wideDivider: {
         width: StyleSheet.hairlineWidth,
@@ -374,8 +396,8 @@ const styles = responsiveStyles(() =>
     titleGroup: {
         width: "100%",
         alignItems: "center",
-        marginTop: rpx(12),
-        marginBottom: rpx(20),
+        marginTop: rpx(8),
+        marginBottom: rpx(10),
     },
     wideTitle: {
         fontSize: rpx(34),
@@ -389,8 +411,11 @@ const styles = responsiveStyles(() =>
     },
     wideControlBlock: {
         width: "100%",
+        flex: 1,
+        minHeight: 0,
+        justifyContent: "center",
         // 封面与控制区之间留呼吸距，避免控件顶到封面
-        marginTop: rpx(16),
+        marginTop: rpx(10),
     },
     }),
 );

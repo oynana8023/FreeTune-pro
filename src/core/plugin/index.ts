@@ -7,7 +7,7 @@ import axios from 'axios';
 import { compareVersions, satisfies } from 'compare-versions';
 import CryptoJS from 'crypto-js';
 
-import { appVersion } from '@/infra/device';
+import { pluginEngineVersion } from '@/infra/device';
 import { delay } from '@/infra/timer';
 import { safeParse } from '@/utils/json';
 import { isLocalPlatform } from '@/utils/media';
@@ -1344,7 +1344,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
             return false;
         }
         try {
-            return !satisfies(appVersion, range);
+            return !satisfies(pluginEngineVersion, range);
         } catch {
             return false;
         }

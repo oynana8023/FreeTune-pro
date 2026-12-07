@@ -115,7 +115,7 @@ jest.mock('@dr.pogodin/react-native-fs', () => ({ readFile: jest.fn() }));
 jest.mock('@/infra/timer', () => ({
     delay: () => new Promise<void>(() => {}),
 }));
-jest.mock('@/infra/device', () => ({ appVersion: '1.0.0' }));
+jest.mock('@/infra/device', () => ({ appVersion: '1.0.0', pluginEngineVersion: '1.0.0' }));
 // hooks.ts 直接 import react-native-mmkv（ESM，Jest 不转译）；快照不用 hooks，stub 即可
 jest.mock('react-native-mmkv', () => ({
     useMMKVObject: () => [undefined, jest.fn()],
