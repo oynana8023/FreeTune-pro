@@ -6,13 +6,14 @@ import ThemeSwitch from "@ft/base/switch";
 import ThemeText from "@ft/base/themeText";
 import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
 import { useI18N } from "@ft/i18n";
-import LyricUtil from "@ft/native/lyricUtil";
 import NativeUtils from "@ft/native/utils";
 import globalStyle from "@ft/tokens/globalStyle";
 import { MAX_CONTENT_WIDTH } from "@ft/tokens/uiTokens";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import React, { useEffect, useRef, useState } from "react";
 import { AppState, StyleSheet, View } from "react-native";
+
+import { floatingLyric } from "@/native/floatingLyric";
 
 type IPermissionTypes = "floatingWindow" | "fileStorage";
 
@@ -32,7 +33,7 @@ export default function Permissions() {
             ...permissions,
         };
         if (!type || type === "floatingWindow") {
-            const hasPermission = await LyricUtil.checkSystemAlertPermission();
+            const hasPermission = await floatingLyric.hasOverlayPermission();
             newPermission.floatingWindow = hasPermission;
         }
         if (!type || type === "fileStorage") {
@@ -83,7 +84,7 @@ export default function Permissions() {
                 withHorizontalPadding
                 heightType="big"
                 onPress={() => {
-                    LyricUtil.requestSystemAlertPermission();
+                    floatingLyric.requestOverlayPermission();
                 }}>
                 <ListItem.Content
                     title={t("permissionSetting.floatWindowPermission")}

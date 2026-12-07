@@ -675,11 +675,8 @@
     "genre.desc.latin": "Sway along with the Latin beat",
     "genre.desc.world": "Hear the world without leaving home",
     "about.version": "Version {version}",
-    "about.checkUpdate": "Tap to check for updates",
     "about.title": "About this project",
     "about.intro": "FreeTune is a local music player and plugin container with a redesigned interface and interactions, bringing rankings, genre blind box and hidden-gem playlists together in one place.",
-    "about.repoPrefix": "Project repository: ",
-    "about.repoSuffix": " — issues and new releases live here.",
     "about.licensePrefix": "The app is completely free and open source under the ",
     "about.licenseName": "AGPL-3.0 License",
     "about.licenseSuffix": ". Redistribution and modification must follow these terms:",
@@ -978,5 +975,8 @@
     "basicSettings.legacyPurgeDownloadWarn": "Heads up: \"Include downloads in library\" is off, so downloaded songs will NOT reappear after a rescan.",
     "basicSettings.legacyPurgeDone": "Old index cleared",
     "basicSettings.legacyPurgeNotMigrated": "The old library is still being organized; finish that on the local music page first",
-    "basicSettings.legacyPurgeEmptyCore": "The new engine has no songs yet; clearing would empty the local music page, so it was cancelled"
+    "basicSettings.legacyPurgeEmptyCore": "The new engine has no songs yet; clearing would empty the local music page, so it was cancelled",
+    "about.upstreamTitle": "Upstream",
+    "about.upstreamBody": "The playback engine and framework come from the open-source project MusicFree by maotoumao. The interface and interactions are redesigned by this project, which is maintained independently and relies on no external repository for updates.",
+    "error.issuesLocal": "Please copy the log below and send it to the developer"
 }

@@ -1,8 +1,6 @@
 
 import Divider from "@ft/base/divider";
-import LinkText from "@ft/base/linkText";
 import ThemeText from "@ft/base/themeText";
-import useCheckUpdate from "@ft/hooks/useCheckUpdate";
 import useOrientation from "@ft/hooks/useOrientation";
 import { useI18N } from "@ft/i18n";
 import { ROUTE_PATH, useNavigate } from "@ft/router";
@@ -19,7 +17,6 @@ import DeviceInfo from "react-native-device-info";
  */
 export default function AboutSetting() {
     const { t } = useI18N();
-    const checkAndShowResult = useCheckUpdate();
     const orientation = useOrientation();
     const navigate = useNavigate();
 
@@ -40,9 +37,6 @@ export default function AboutSetting() {
                 <ThemeText style={style.margin}>
                     {t("about.version", { version: DeviceInfo.getVersion() })}
                 </ThemeText>
-                <ThemeText style={style.margin} onPress={() => checkAndShowResult(true)}>
-                    {t("about.checkUpdate")}
-                </ThemeText>
             </View>
             <ScrollView
                 contentContainerStyle={style.scrollViewContainer}
@@ -54,11 +48,11 @@ export default function AboutSetting() {
                     {t("about.intro")}
                 </ThemeText>
                 <ThemeText style={style.content}>
-                    {t("about.repoPrefix")}
-                    <LinkText linkTo="https://gitee.com/star_en/free-tune-player">
-                        gitee.com/star_en/free-tune-player
-                    </LinkText>
-                    {t("about.repoSuffix")}
+                    <ThemeText fontWeight="bold">
+                        {t("about.upstreamTitle")}：MusicFree
+                    </ThemeText>
+                    {"\n"}
+                    {t("about.upstreamBody")}
                 </ThemeText>
 
                 <ThemeText

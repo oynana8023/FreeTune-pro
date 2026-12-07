@@ -82,6 +82,10 @@ export interface Spec extends TurboModule {
     setLine(original: string, translation: string | null): void;
     /** 推送播放态（决定播放键画 play 还是 pause）；同为内容通道，不 await */
     setPlaying(playing: boolean): void;
+    /** 查询「显示在其他应用上层」权限（Android Settings.canDrawOverlays） */
+    hasOverlayPermission(): Promise<boolean>;
+    /** 跳系统悬浮窗授权页；返回后由 JS 重新查询真实状态 */
+    requestOverlayPermission(): Promise<void>;
 
     /** 拖动松手 → 新纵向锚点（原生按安全区算，JS 持久化） */
     readonly onPositionChange: CodegenTypes.EventEmitter<PositionChangeEvent>;

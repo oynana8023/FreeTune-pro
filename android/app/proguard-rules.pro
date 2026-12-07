@@ -36,12 +36,28 @@
 
 # ---- 我们的原生模块（JNI 名字写死，混淆会断符号） ----
 -keep class com.freetune.player.audiotags.** { *; }
--keep class com.freetune.player.lyricUtil.** { *; }
 -keep class com.freetune.player.imageColor.** { *; }
 -keep class com.freetune.player.utils.** { *; }
--keep class com.freetune.player.mp3Util.** { *; }
 -keep class com.freetune.player.apkInstaller.** { *; }
 -keep class com.freetune.player.crash.** { *; }
+
+# ---- 长生命周期/反射型第三方库 ----
+-keep class com.swmansion.** { *; }        # reanimated / gesture-handler / screens
+-keep class com.th3rdwave.** { *; }       # mmkv
+-keep class com.facebook.react.turbomodule.** { *; }
+-keep class expo.** { *; }               # expo modules（原生自注册 + 反射）
+-keep class versionedpool.** { *; }
+-dontwarn expo.**
+-dontwarn com.facebook.react.**
+-dontwarn okhttp3.**
+-dontwarn okio.**
+
+# React Native 反射入口：@ReactMethod 不可被裁
+-keepclassmembers class * {
+    @com.facebook.react.bridge.ReactMethod <methods>;
+}
+# TurboModule 注册表按类名反射查找
+-keepnames class * implements com.facebook.react.bridge.TurboModule
 
 # ---- Kotlin ----
 -keep class kotlin.Metadata { *; }

@@ -62,6 +62,15 @@ export const floatingLyric = {
             requireNative().setLine(original, translation);
         }
     },
+    /** 悬浮窗权限查询（无原生实现的环境一律返回 false） */
+    hasOverlayPermission: (): Promise<boolean> =>
+        supported
+            ? requireNative().hasOverlayPermission()
+            : Promise.resolve(false),
+    requestOverlayPermission: (): Promise<void> =>
+        supported
+            ? requireNative().requestOverlayPermission()
+            : Promise.resolve(),
     setPlaying: (playing: boolean): void => {
         if (supported) {
             requireNative().setPlaying(playing);

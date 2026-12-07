@@ -89,7 +89,7 @@ export function subscribeFloatingLyricRequests(): void {
         if (navigationRef.isReady()) {
             // 栈顶已是正在播放页时 navigate 复用原 key、导航不会清场，外部入口自己清
             closeBlockingOverlays();
-            navigationRef.navigate('MusicDetail');
+            navigationRef.navigate("music-detail");
         }
     });
 }

@@ -13,8 +13,6 @@ import com.freetune.player.download.NativeDownloadPackage
 import com.freetune.player.floatingLyric.NativeFloatingLyricPackage
 import com.freetune.player.crash.CrashCatcher
 import com.freetune.player.imageColor.ImageColorPackage
-import com.freetune.player.lyricUtil.LyricUtilPackage
-import com.freetune.player.mp3Util.Mp3UtilPackage
 import com.freetune.player.apkInstaller.ApkInstallerPackage
 import com.freetune.player.utils.UtilsPackage
 import com.freetune.player.mediaScanner.NativeMediaScannerPackage
@@ -39,10 +37,8 @@ class MainApplication : Application(), ReactApplication {
           add(NativeSystemPackage())
           add(NativeTimerPackage())
           add(NativeAudioTagsPackage())
-          // FreeTune 自有的桌面悬浮歌词（原生卡片 + LiquidGlass），与上游 NativeFloatingLyric 并存但只启用这一套
-          add(LyricUtilPackage())
+          // 悬浮歌词只用上游 NativeFloatingLyric 一套（自研 LyricUtil 已下线）
           add(UtilsPackage())
-          add(Mp3UtilPackage())
           add(ApkInstallerPackage())
           // 封面取色（原生）：JS 侧 imageColors 的真实取色来源
           add(ImageColorPackage())

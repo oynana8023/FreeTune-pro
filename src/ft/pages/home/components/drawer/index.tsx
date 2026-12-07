@@ -5,7 +5,6 @@ import ListItem from "@ft/base/listItem";
 import ThemeText from "@ft/base/themeText";
 import { showDialog } from "@ft/components/dialogs/useDialog";
 import { showPanel } from "@ft/components/panels/usePanel";
-import { checkUpdateAndShowResult } from "@ft/hooks/useCheckUpdate";
 import { useI18N } from "@ft/i18n";
 import NativeUtils from "@ft/native/utils";
 import { ROUTE_PATH, useNavigate } from "@ft/router";
@@ -162,12 +161,9 @@ function HomeDrawer(props: any) {
                         </ListItem.ListItemText>
                     </ListItem>
 
-                    <ListItem
-                        withHorizontalPadding
-                        key={"update"}
-                        onPress={() => {
-                            checkUpdateAndShowResult(true);
-                        }}>
+                    {/* 版本号只展示、不再联网检查更新：本项目独立维护，
+                        不跟随任何外部仓库的发布节奏 */}
+                    <ListItem withHorizontalPadding key={"update"}>
                         <ListItem.ListItemIcon
                             icon={"arrow-path"}
                             width={rpx(48)}

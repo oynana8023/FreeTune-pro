@@ -1,5 +1,4 @@
 import Text from "@ft/base/appText";
-import LinkText from "@ft/base/linkText";
 import ThemeText from "@ft/base/themeText";
 import useColors from "@ft/hooks/useColors";
 import i18n, { useI18N } from "@ft/i18n";
@@ -226,13 +225,12 @@ function ErrorFallback({ error, errorInfo }: ErrorFallbackProps) {
                             >
                                 📝 {t("error.issuesLabel")}
                             </ThemeText>
-                            <LinkText 
+                            <ThemeText
                                 fontSize="content"
-                                linkTo="https://gitee.com/star_en/free-tune-player/issues"
-                                style={styles.link}
+                                style={[styles.link, { color: colors.textSecondary }]}
                             >
-                                gitee.com/star_en/free-tune-player/issues
-                            </LinkText>
+                                {t("error.issuesLocal")}
+                            </ThemeText>
                             <ThemeText 
                                 fontSize="description" 
                                 style={[styles.feedbackHint, { color: colors.textSecondary }]}

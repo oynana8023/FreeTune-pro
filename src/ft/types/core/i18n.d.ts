@@ -928,11 +928,10 @@ export interface ILanguageData {
     "plugin.listLine": string; // {name}：{message}
 
     "about.version": string;
-    "about.checkUpdate": string;
     "about.title": string;
+    "about.upstreamTitle": string; // 上游项目
+    "about.upstreamBody": string; // 上游说明
     "about.intro": string;
-    "about.repoPrefix": string;
-    "about.repoSuffix": string;
     "about.licensePrefix": string;
     "about.licenseName": string;
     "about.licenseSuffix": string;
@@ -978,6 +977,7 @@ export interface ILanguageData {
     "error.componentStack": string;
     "error.feedback": string;
     "error.issuesLabel": string;
+    "error.issuesLocal": string; // 反馈日志说明
     "error.issuesHint": string;
 
     "download.failDownload": string;

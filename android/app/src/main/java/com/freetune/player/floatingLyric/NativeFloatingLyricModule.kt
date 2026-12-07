@@ -1,6 +1,8 @@
 package com.freetune.player.floatingLyric
 
 import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -60,6 +62,24 @@ class NativeFloatingLyricModule(reactContext: ReactApplicationContext) :
     override fun setLine(original: String, translation: String?) {
         UiThreadUtil.runOnUiThread {
             window?.setLine(original, translation)
+        }
+    }
+
+    override fun hasOverlayPermission(promise: Promise) {
+        promise.resolve(Settings.canDrawOverlays(reactApplicationContext))
+    }
+
+    override fun requestOverlayPermission(promise: Promise) {
+        val context = reactApplicationContext
+        val intent = Intent(
+            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            Uri.parse("package:" + context.packageName),
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            context.startActivity(intent)
+            promise.resolve(null)
+        } catch (e: Exception) {
+            promise.reject(e)
         }
     }
 

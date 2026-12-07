@@ -105,7 +105,7 @@ type RoutePaths = ValueOf<typeof ROUTE_PATH>;
 
 type RouterParamsBase = Record<RoutePaths, any>;
 /** 路由参数 */
-interface RouterParams extends RouterParamsBase {
+export interface RouterParams extends RouterParamsBase {
     home: undefined;
     "music-detail": undefined;
     "lyric-detail": undefined;

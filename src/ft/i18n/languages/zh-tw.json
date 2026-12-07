@@ -675,11 +675,8 @@
     "genre.desc.latin": "跟著拉丁節奏搖擺起來",
     "genre.desc.world": "足不出戶，聽見世界",
     "about.version": "版本 {version}",
-    "about.checkUpdate": "點擊檢查更新",
     "about.title": "關於本項目",
     "about.intro": "FreeTune 是一款本地音樂播放器與插件容器，重新設計了介面與互動，並把榜單、曲風盲盒、寶藏歌單等功能板塊整合進來。",
-    "about.repoPrefix": "項目倉庫：",
-    "about.repoSuffix": "，問題回饋與新版本發布都在這裡。",
     "about.licensePrefix": "本軟體完全免費，並以 ",
     "about.licenseName": "AGPL-3.0 協議",
     "about.licenseSuffix": " 開源。二次開發與分發需遵守以下約定：",
@@ -978,5 +975,8 @@
     "basicSettings.legacyPurgeDownloadWarn": "注意：你關閉了「下載計入本地庫」，那批下載的歌曲清理後重新掃描也不會出現在列表中。",
     "basicSettings.legacyPurgeDone": "舊索引已清理",
     "basicSettings.legacyPurgeNotMigrated": "舊庫還沒整理完，請先在本地音樂頁完成整理",
-    "basicSettings.legacyPurgeEmptyCore": "新引擎裡還沒有曲目，清理會清空本地音樂頁，已取消"
+    "basicSettings.legacyPurgeEmptyCore": "新引擎裡還沒有曲目，清理會清空本地音樂頁，已取消",
+    "about.upstreamTitle": "上游專案",
+    "about.upstreamBody": "本應用的引擎與框架來自開源專案 MusicFree（作者 maotoumao），介面與互動由本專案自行重做；本專案獨立維護，不依賴任何外部倉庫的更新分發。",
+    "error.issuesLocal": "請複製下方日誌並回饋給開發者"
 }

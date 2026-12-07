@@ -60,7 +60,7 @@ react {
  * release 是否走 R8 裁剪：同时控制字节码裁剪混淆与资源裁剪，两者必须同开同关
  */
 // 1.0.4.0 基线：keep 清单未实测，先关闭 R8 以保证可安装可运行，实测后再开
-def enableReleaseShrinking = false
+def enableReleaseShrinking = true
 
 /**
  * The preferred build flavor of JavaScriptCore (JSC)
@@ -185,9 +185,6 @@ dependencies {
     // 音频 tag 读写引擎（TagLib + JNI + AudioTagStore，RN-free 库模块）
     implementation project(':audiotags')
 
-    // FreeTune 自有 Mp3Util 模块的标签读写依赖（与上面的 audiotags 并存，互不干扰）
-    // https://mvnrepository.com/artifact/net.jthink/jaudiotagger
-    implementation("net.jthink:jaudiotagger:2.2.5")
 
     // Media3 (ExoPlayer + MediaSession)。
     def media3Version = "1.10.1"

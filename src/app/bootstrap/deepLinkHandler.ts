@@ -118,13 +118,13 @@ async function openAudio(url: string): Promise<void> {
 
 function openMusicDetailWhenReady(): void {
     if (navigationRef.isReady()) {
-        navigationRef.navigate('MusicDetail');
+        navigationRef.navigate("music-detail");
         return;
     }
     const unsubscribe = navigationRef.addListener('state', () => {
         if (navigationRef.isReady()) {
             unsubscribe();
-            navigationRef.navigate('MusicDetail');
+            navigationRef.navigate("music-detail");
         }
     });
 }

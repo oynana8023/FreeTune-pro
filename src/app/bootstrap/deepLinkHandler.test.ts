@@ -94,7 +94,7 @@ it('栈顶已是正在播放页时深链换歌：接管播放前先清场，再�
     expect(beforePlay).toBeLessThan(playAt);
     expect(afterPlay).toBeGreaterThan(playAt);
     expect(afterPlay).toBeLessThan(navigateAt);
-    expect(navigationRef.navigate).toHaveBeenCalledWith('MusicDetail');
+    expect(navigationRef.navigate).toHaveBeenCalledWith('music-detail');
 });
 
 it('换歌等待期间重新打开的旧曲面板：新曲提交后、导航前被关掉', async () => {
@@ -122,7 +122,7 @@ it('换歌等待期间重新打开的旧曲面板：新曲提交后、导航前�
     commit();
     await flush();
     expect(closeBlockingOverlays).toHaveBeenCalledTimes(2);
-    expect(navigationRef.navigate).toHaveBeenCalledWith('MusicDetail');
+    expect(navigationRef.navigate).toHaveBeenCalledWith('music-detail');
 });
 
 it('换歌被拒（当前曲仍是旧曲）：只在接管前清一次，不再清场也不跳页', async () => {
@@ -175,7 +175,7 @@ it('小部件的正在播放页入口：有当前曲时清场并跳页，不走�
 
     expect(player.play).not.toHaveBeenCalled();
     expect(closeBlockingOverlays).toHaveBeenCalledTimes(1);
-    expect(navigationRef.navigate).toHaveBeenCalledWith('MusicDetail');
+    expect(navigationRef.navigate).toHaveBeenCalledWith('music-detail');
 });
 
 it('小部件的正在播放页入口：没有当前曲时停在原页', async () => {
@@ -218,7 +218,7 @@ it('url 事件被丢掉（React 未就绪）：回到前台时补查原生记账
     emitAppState('active');
     await flush();
 
-    expect(navigationRef.navigate).toHaveBeenCalledWith('MusicDetail');
+    expect(navigationRef.navigate).toHaveBeenCalledWith('music-detail');
     jest.mocked(appWidget.consumeNowPlayingRequest).mockResolvedValue(false);
 });
 
