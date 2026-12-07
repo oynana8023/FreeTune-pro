@@ -19,6 +19,15 @@ import MusicSheet from "@/compat/musicSheet";
 import { player } from '@/core/player';
 import { playbackStateAtom } from '@/core/player/store';
 
+/** 歌词字号档位 → dp（与 config 里 lyric.fontSize 的四个枚举一一对应） */
+const LYRIC_FONT_SIZE_STEPS: Record<string, number> = {
+    small: 16,
+    standard: 18,
+    large: 22,
+    xlarge: 28,
+};
+
+
 
 /** 桌面歌词最新一帧内容缓存：App 前台隐藏、回后台重建卡片时用于恢复歌词 */
 interface ILastLyric {
@@ -178,16 +187,71 @@ class DesktopLyricBridge implements IInjectable {
     }
 
     /** 构建创建卡片时的 options（含暖阳样式 + 卡片内设置区文案） */
+    /**
+     * 把配置里的字号档位换算成原生要的 dp 数值。
+     *
+     * `lyric.fontSize` 是枚举（small/standard/large/xlarge，对应 16/18/22/28dp），
+     * `lyric.desktopFontSize` 才是数字。旧实现把枚举原样透传给原生，
+     * Kotlin 侧 `getDouble` 遇到字符串直接抛 UnexpectedNativeTypeException，
+     * native 线程崩溃（日志里 "Value for fontSize cannot be cast from String to double"）。
+     */
+    private resolveFontSize(value: unknown): number {
+        if (typeof value === 'number' && Number.isFinite(value)) {
+            return value;
+        }
+        if (typeof value === 'string') {
+            const byStep = LYRIC_FONT_SIZE_STEPS[value];
+            if (byStep) {
+                return byStep;
+            }
+            // 兼容手写值（"18"、"18px"）
+            const parsed = Number.parseFloat(value);
+            if (Number.isFinite(parsed)) {
+                return parsed;
+            }
+        }
+        return DESKTOP_LYRIC_DEFAULTS.fontSize;
+    }
+
+    /** 容错取数值：字符串也能吃进来，避免原生 getDouble 再被字符串炸一次 */
+    private resolveNumber(value: unknown, fallback: number): number {
+        if (typeof value === 'number' && Number.isFinite(value)) {
+            return value;
+        }
+        if (typeof value === 'string') {
+            const parsed = Number.parseFloat(value);
+            if (Number.isFinite(parsed)) {
+                return parsed;
+            }
+        }
+        return fallback;
+    }
+
     private buildShowConfig() {
         return {
-            topPercent: this.appConfig.getConfig("lyric.topPercent"),
-            leftPercent: this.appConfig.getConfig("lyric.leftPercent"),
+            topPercent: this.resolveNumber(
+                this.appConfig.getConfig("lyric.topPercent"),
+                DESKTOP_LYRIC_DEFAULTS.topPercent,
+            ),
+            leftPercent: this.resolveNumber(
+                this.appConfig.getConfig("lyric.leftPercent"),
+                DESKTOP_LYRIC_DEFAULTS.leftPercent,
+            ),
             align: this.appConfig.getConfig("lyric.align"),
             color: this.appConfig.getConfig("lyric.desktopColor") ?? this.appConfig.getConfig("lyric.color"),
             backgroundColor: this.appConfig.getConfig("lyric.backgroundColor"),
-            widthPercent: this.appConfig.getConfig("lyric.desktopWidth") ?? DESKTOP_LYRIC_DEFAULTS.widthPercent,
-            fontSize: this.appConfig.getConfig("lyric.desktopFontSize") ?? this.appConfig.getConfig("lyric.fontSize") ?? DESKTOP_LYRIC_DEFAULTS.fontSize,
-            opacity: this.appConfig.getConfig("lyric.desktopOpacity") ?? DESKTOP_LYRIC_DEFAULTS.opacity,
+            widthPercent: this.resolveNumber(
+                this.appConfig.getConfig("lyric.desktopWidth"),
+                DESKTOP_LYRIC_DEFAULTS.widthPercent,
+            ),
+            fontSize: this.resolveFontSize(
+                this.appConfig.getConfig("lyric.desktopFontSize") ??
+                    this.appConfig.getConfig("lyric.fontSize"),
+            ),
+            opacity: this.resolveNumber(
+                this.appConfig.getConfig("lyric.desktopOpacity"),
+                DESKTOP_LYRIC_DEFAULTS.opacity,
+            ),
             lyricColor: this.appConfig.getConfig("lyric.desktopColor") ?? DESKTOP_LYRIC_DEFAULTS.color,
             translationColor: this.appConfig.getConfig("lyric.desktopTranslationColor") ?? DESKTOP_LYRIC_DEFAULTS.translationColor,
             presetIndex: this.appConfig.getConfig("lyric.desktopPresetIndex") ?? 0,

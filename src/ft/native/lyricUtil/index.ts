@@ -62,6 +62,9 @@ export interface IDesktopLyricStyle {
  * 避免同一套默认值散落多处、改一处漏一处。颜色与原生 PRESETS[0] 暖阳一致。
  */
 export const DESKTOP_LYRIC_DEFAULTS = {
+    /** 卡片默认落点（与原生 LyricView 的 0.66 / 0.5 一致） */
+    topPercent: 0.66,
+    leftPercent: 0.5,
     color: "#F0A26E",
     translationColor: "#FFF3E6",
     fontSize: 16,

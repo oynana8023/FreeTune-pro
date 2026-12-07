@@ -10,6 +10,20 @@ import androidx.annotation.RequiresApi
 import com.facebook.react.bridge.*
 import java.util.*
 
+/**
+ * 容错读数值：JS 侧的历史配置可能是字符串（"18px"、枚举 "large"、"0.9"），
+ * 直接 getDouble 会抛 UnexpectedNativeTypeException 把进程带崩。
+ * 数字与可解析的字符串正常取，其余（如枚举档位）返回 null 交给 View 用默认值。
+ */
+private fun ReadableMap.optDoubleOrNull(key: String): Double? {
+    if (!hasKey(key) || isNull(key)) return null
+    return when (val v = getDynamic(key)) {
+        is Number -> v.toDouble()
+        is String -> v.trim().removeSuffix("px").toDoubleOrNull()
+        else -> null
+    }
+}
+
 class LyricUtilModule(private val reactContext: ReactApplicationContext): ReactContextBaseJavaModule(reactContext) {
     override fun getName() = "LyricUtil"
     private var lyricView: LyricView? = null
@@ -58,12 +72,8 @@ class LyricUtilModule(private val reactContext: ReactApplicationContext): ReactC
                     // 每个字段都做 hasKey + isNull 双重检查：
                     // JS 侧 Config 里未写入的新 key 会以 undefined/null 传过来，
                     // 直接 getDouble 会在 native 线程拆箱 null 导致进程崩溃。
-                    if (options.hasKey("topPercent") && !options.isNull("topPercent")) {
-                        put("topPercent", options.getDouble("topPercent"))
-                    }
-                    if (options.hasKey("leftPercent") && !options.isNull("leftPercent")) {
-                        put("leftPercent", options.getDouble("leftPercent"))
-                    }
+                    options.optDoubleOrNull("topPercent")?.let { put("topPercent", it) }
+                    options.optDoubleOrNull("leftPercent")?.let { put("leftPercent", it) }
                     if (options.hasKey("align") && !options.isNull("align")) {
                         put("align", options.getInt("align"))
                     }
@@ -73,15 +83,9 @@ class LyricUtilModule(private val reactContext: ReactApplicationContext): ReactC
                     if (options.hasKey("backgroundColor") && !options.isNull("backgroundColor")) {
                         options.getString("backgroundColor")?.let { put("backgroundColor", it) }
                     }
-                    if (options.hasKey("widthPercent") && !options.isNull("widthPercent")) {
-                        put("widthPercent", options.getDouble("widthPercent"))
-                    }
-                    if (options.hasKey("fontSize") && !options.isNull("fontSize")) {
-                        put("fontSize", options.getDouble("fontSize"))
-                    }
-                    if (options.hasKey("opacity") && !options.isNull("opacity")) {
-                        put("opacity", options.getDouble("opacity"))
-                    }
+                    options.optDoubleOrNull("widthPercent")?.let { put("widthPercent", it) }
+                    options.optDoubleOrNull("fontSize")?.let { put("fontSize", it) }
+                    options.optDoubleOrNull("opacity")?.let { put("opacity", it) }
                     // 新卡片样式字段
                     if (options.hasKey("lyricColor") && !options.isNull("lyricColor")) {
                         options.getString("lyricColor")?.let { put("lyricColor", it) }
