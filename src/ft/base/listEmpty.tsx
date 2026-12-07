@@ -1,0 +1,68 @@
+import { SkeletonSongRow } from "@ft/base/skeleton";
+import ThemeText from "@ft/base/themeText";
+import { useI18N } from "@ft/i18n";
+import { RequestStateCode } from "@ft/tokens/commonConst";
+import rpx, { responsiveStyles } from "@ft/utils/rpx";
+import React from "react";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
+
+interface IEmptyProps {
+    state: RequestStateCode
+    onRetry?: () => void;
+}
+export default function ListEmpty(props: IEmptyProps) {
+    const { state, onRetry } = props;
+
+    const { t } = useI18N();
+
+    if (state === RequestStateCode.FINISHED || state === RequestStateCode.PARTLY_DONE) {
+        return <View style={style.wrapper}>
+            <ThemeText fontSize="title">
+                {t("common.emptyList")}
+            </ThemeText>
+        </View>;
+    } else if (state === RequestStateCode.PENDING_FIRST_PAGE) {
+        // 首屏加载改用骨架行：列表页里转圈+「加载中」会把视线拉到中间，
+        // 骨架则直接示意「下面会长出一列内容」，与结果出现后的排布一致。
+        return <View
+            accessibilityRole="progressbar"
+            accessibilityLabel={t("common.loading")}
+            style={style.skeletonWrapper}>
+            {[0, 1, 2, 3, 4].map(i => <SkeletonSongRow key={i} />)}
+        </View>;
+    } else if (state === RequestStateCode.ERROR) {
+        return <View style={style.wrapper}>
+            <ThemeText fontSize="title">
+                {t("common.error")}
+            </ThemeText>
+            <TouchableOpacity onPress={onRetry} style={style.retryButton}>
+                <ThemeText>{t("common.clickToRetry")}</ThemeText>
+            </TouchableOpacity>
+        </View>;
+    }
+    return null;
+}
+
+const style = responsiveStyles(() =>
+    StyleSheet.create({
+    skeletonWrapper: {
+        width: "100%",
+        paddingHorizontal: rpx(32),
+        paddingTop: rpx(16),
+    },
+    wrapper: {
+        width: "100%",
+        flex: 1,
+        minHeight: rpx(540),
+        justifyContent: "center",
+        alignItems: "center",
+        gap: rpx(36),
+    },
+    retryButton: {
+        paddingVertical: rpx(24),
+        paddingHorizontal: rpx(48),
+        borderRadius: rpx(36),
+        backgroundColor: "rgba(223, 123, 69, 0.14)",
+    },
+    }),
+);

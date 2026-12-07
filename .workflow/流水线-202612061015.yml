@@ -1,0 +1,36 @@
+name: freetune-android
+displayName: FreeTune Android 构建
+stages:
+- name: build
+  displayName: 编译打包
+  strategy: naturally
+  trigger: auto
+  steps:
+  - step: build@android
+    name: build_apk
+    displayName: FreeTune 1.0.4.0 出包
+    jdkVersion: "17"
+    gradleVersion: "9.0"
+    commands:
+    - chmod +x ci/gitee-go-build.sh
+    - bash ci/gitee-go-build.sh
+    artifacts:
+    - name: APK
+      path:
+      - ./dist/apk
+      type: .tar.gz
+    caches:
+    - "~/.gradle/caches"
+    - "~/.npm"
+    strategy:
+      retry: "0"
+    resource:
+      cpu: "8"
+      memory: "16"
+triggers:
+  trigger: manual
+notify: []
+strategy:
+  blocking: true
+  # 默认 60 分钟不够：单核顺序编译 skia 需要更久，这里放到 150 分钟
+  stepTimeout: 150

@@ -1,0 +1,111 @@
+import ConceptBackground from "@ft/base/conceptBackground";
+import HorizontalSafeAreaView from "@ft/base/horizontalSafeAreaView";
+import StatusBar from "@ft/base/statusBar";
+import ConceptTabBar, { TConceptTab } from "@ft/components/conceptTabBar";
+import { useInDesktopShell } from "@ft/components/desktopShell";
+import MusicBar from "@ft/components/musicBar";
+import Mine from "@ft/pages/mine";
+import { ROUTE_PATH, useNavigate } from "@ft/router";
+import Theme from "@ft/theme";
+import globalStyle from "@ft/tokens/globalStyle";
+import { createDrawerNavigator } from "@react-navigation/drawer";
+import React, { useState } from "react";
+import { StyleSheet } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+import HomeDrawer from "./components/drawer";
+import HomeBody from "./components/homeBody";
+import NavBar from "./components/navBar";
+
+
+function Home() {
+    const navigate = useNavigate();
+    const [tab, setTab] = useState<TConceptTab>("discover");
+    const inDesktop = useInDesktopShell();
+
+    // 收听时长采集已上移到 BootstrapComponent（常驻根组件），
+    // 避免离开 Home 后漏记；此处不再重复挂载。
+
+    // 桌面模式：底部 TabBar 由左侧常驻导航取代，隐藏；
+    // 其余（竖屏 / 横屏播放页）保持原样。
+    return (
+        <SafeAreaView edges={["top", "bottom"]} style={styles.appWrapper}>
+            <ConceptBackground />
+            <HomeStatusBar />
+            <HorizontalSafeAreaView style={globalStyle.flex1}>
+                {tab === "discover" ? (
+                    <>
+                        <NavBar />
+                        {/* 新首页本身具备响应式能力，横屏不再走单独分支 */}
+                        <HomeBody />
+                    </>
+                ) : (
+                    <Mine />
+                )}
+            </HorizontalSafeAreaView>
+            {/* 桌面模式：右侧内容区不再放 MusicBar（左侧侧栏已有当前播放卡片，
+                避免重复且节省竖向空间）；竖屏保留原播放条。 */}
+            {!inDesktop ? <MusicBar /> : null}
+            {!inDesktop ? (
+                <ConceptTabBar
+                    tab={tab}
+                    onChange={setTab}
+                    onPlayPress={() => navigate(ROUTE_PATH.MUSIC_DETAIL)}
+                />
+            ) : null}
+        </SafeAreaView>
+    );
+}
+
+function HomeStatusBar() {
+    const theme = Theme.useTheme();
+
+    return (
+        <StatusBar
+            backgroundColor="transparent"
+            barStyle={theme.dark ? undefined : "dark-content"}
+        />
+    );
+}
+
+// function Body() {
+//     const orientation = useOrientation();
+//     return (
+//         <ScrollView
+//             style={[
+//                 styles.appWrapper,
+//                 orientation === 'horizontal' ? styles.flexRow : null,
+//             ]}>
+//             <Operations orientation={orientation} />
+//         </ScrollView>
+//     );
+// }
+
+const LeftDrawer = createDrawerNavigator();
+export default function App() {
+    return (
+        <LeftDrawer.Navigator
+            screenOptions={{
+                headerShown: false,
+                // 菜单按钮在「我的」页右上角，抽屉也从右侧滑出，方向一致
+                drawerPosition: "right",
+                drawerStyle: {
+                    width: "80%",
+                },
+            }}
+            initialRouteName="HOME-MAIN"
+            drawerContent={props => <HomeDrawer {...props} />}>
+            <LeftDrawer.Screen name="HOME-MAIN" component={Home} />
+        </LeftDrawer.Navigator>
+    );
+}
+
+const styles = StyleSheet.create({
+    appWrapper: {
+        flexDirection: "column",
+        flex: 1,
+    },
+    flexRow: {
+        flexDirection: "row",
+    },
+});

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 自适应图标背景：暖阳奶油白->杏橙渐变，与新图标暖光玻璃底一致 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:type="linear"
+        android:angle="315"
+        android:startColor="#FFFBF4"
+        android:centerColor="#FDE7CC"
+        android:endColor="#F6C89A" />
+</shape>

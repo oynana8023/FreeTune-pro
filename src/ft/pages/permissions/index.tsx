@@ -1,0 +1,125 @@
+import AppBar from "@ft/base/appBar";
+import ConceptBackground from "@ft/base/conceptBackground";
+import ListItem from "@ft/base/listItem";
+import StatusBar from "@ft/base/statusBar";
+import ThemeSwitch from "@ft/base/switch";
+import ThemeText from "@ft/base/themeText";
+import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
+import { useI18N } from "@ft/i18n";
+import LyricUtil from "@ft/native/lyricUtil";
+import NativeUtils from "@ft/native/utils";
+import globalStyle from "@ft/tokens/globalStyle";
+import { MAX_CONTENT_WIDTH } from "@ft/tokens/uiTokens";
+import rpx, { responsiveStyles } from "@ft/utils/rpx";
+import React, { useEffect, useRef, useState } from "react";
+import { AppState, StyleSheet, View } from "react-native";
+
+type IPermissionTypes = "floatingWindow" | "fileStorage";
+
+export default function Permissions() {
+    const appState = useRef(AppState.currentState);
+    const [permissions, setPermissions] = useState<
+        Record<IPermissionTypes, boolean>
+    >({
+        floatingWindow: false,
+        fileStorage: false,
+        // background: false,
+    });
+    const { t } = useI18N();
+
+    async function checkPermission(type?: IPermissionTypes) {
+        let newPermission = {
+            ...permissions,
+        };
+        if (!type || type === "floatingWindow") {
+            const hasPermission = await LyricUtil.checkSystemAlertPermission();
+            newPermission.floatingWindow = hasPermission;
+        }
+        if (!type || type === "fileStorage") {
+            const hasPermission = await NativeUtils.checkStoragePermission();
+            newPermission.fileStorage = hasPermission;
+        }
+        // if (!type || type === 'background') {
+
+        // }
+
+        setPermissions(newPermission);
+    }
+
+    useEffect(() => {
+        checkPermission();
+        const subscription = AppState.addEventListener(
+            "change",
+            nextAppState => {
+                if (
+                    appState.current?.match(/inactive|background/) &&
+                    nextAppState === "active"
+                ) {
+                    checkPermission();
+                }
+
+                appState.current = nextAppState;
+            },
+        );
+
+        return () => {
+            subscription.remove();
+        };
+        // 只在挂载时订阅一次前后台切换；checkPermission 内部读取的是 hook 实时状态，
+        // 放进依赖会让每次权限变化都重新订阅 AppState
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    return (
+        <VerticalSafeAreaView style={globalStyle.fwflex1}>
+            <ConceptBackground />
+            <StatusBar />
+            <AppBar>{t("permissionSetting.title")}</AppBar>
+            <View style={styles.column}>
+            <ThemeText style={styles.description}>
+                {t("permissionSetting.description")}
+            </ThemeText>
+            <ListItem
+                withHorizontalPadding
+                heightType="big"
+                onPress={() => {
+                    LyricUtil.requestSystemAlertPermission();
+                }}>
+                <ListItem.Content
+                    title={t("permissionSetting.floatWindowPermission")}
+                    description={t("permissionSetting.floatWindowPermissionDescription")}
+                />
+                <ThemeSwitch value={permissions.floatingWindow} />
+            </ListItem>
+            <ListItem
+                withHorizontalPadding
+                heightType="big"
+                onPress={() => {
+                    NativeUtils.requestStoragePermission();
+                }}>
+                <ListItem.Content
+                    title={t("permissionSetting.fileReadWritePermission")}
+                    description={t("permissionSetting.fileReadWritePermissionDescription")}
+                />
+                <ThemeSwitch value={permissions.fileStorage} />
+            </ListItem>
+            </View>
+        </VerticalSafeAreaView>
+    );
+}
+
+const styles = responsiveStyles(() =>
+    StyleSheet.create({
+    /** 宽屏下限宽居中：两行权限开关不横穿整屏 */
+    column: {
+        width: "100%",
+        maxWidth: MAX_CONTENT_WIDTH,
+        alignSelf: "center",
+    },
+    description: {
+        width: "100%",
+        paddingHorizontal: rpx(24),
+        marginVertical: rpx(36),
+    },
+    }),
+);

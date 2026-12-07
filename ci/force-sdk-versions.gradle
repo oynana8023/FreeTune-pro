@@ -1,0 +1,44 @@
+// Gitee Go 构建机的两个环境适配，都在这里一次性解决：
+//
+// 1) build-tools / NDK 版本统一
+//    子模块（react-native-fs 等）默认用 AGP 内置版本（36.0.0），机器上只有 36.1.0，
+//    AGP 会尝试下载 → 只读文件系统 → 构建失败。统一钉到探测出的实有版本。
+//
+// 2) 原生编译内存峰值
+//    release 变体默认按 RelWithDebInfo 编译（-O2 -g），skia / reanimated 的巨型翻译
+//    单元带调试信息编译和链接会把容器直接 OOMKilled(137)。这里把 RelWithDebInfo 的
+//    编译与链接参数降级为 -O2 -DNDEBUG -g0：运行行为不变（它本来就不是调试构建），
+//    产物体积更小，内存峰值明显下降。
+//
+// 注意：arguments 只能挂在 defaultConfig / buildType 的 externalNativeBuild.cmake 上，
+// 顶层 android.externalNativeBuild.cmake 只有 path / version 两个字段。
+
+def ftBuildTools = System.getenv('FT_BUILD_TOOLS')
+def ftNdk = System.getenv('FT_NDK')
+
+def forceSdk = { ext ->
+    if (ftBuildTools) ext.buildToolsVersion = ftBuildTools
+    if (ftNdk) ext.ndkVersion = ftNdk
+}
+
+def leanNativeFlags = [
+    '-DCMAKE_C_FLAGS_RELWITHDEBINFO=-O2 -DNDEBUG',
+    '-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -DNDEBUG -g0',
+    '-DCMAKE_SHARED_LINKER_FLAGS_RELWITHDEBINFO=-O2',
+]
+
+def applyLean = { androidExt ->
+    androidExt.defaultConfig.externalNativeBuild.cmake.arguments.addAll(leanNativeFlags)
+    androidExt.buildTypes.each { bt ->
+        bt.externalNativeBuild.cmake.arguments.addAll(leanNativeFlags)
+    }
+}
+
+gradle.allprojects { proj ->
+    def applyAll = {
+        forceSdk(proj.android)
+        applyLean(proj.android)
+    }
+    proj.plugins.withId('com.android.application') { applyAll() }
+    proj.plugins.withId('com.android.library') { applyAll() }
+}

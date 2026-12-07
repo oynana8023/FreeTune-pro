@@ -1,0 +1,51 @@
+import ThemeText from "@ft/base/themeText";
+import useColors from "@ft/hooks/useColors";
+import rpx, { responsiveStyles } from "@ft/utils/rpx";
+import React from "react";
+import {
+    GestureResponderEvent,
+    StyleProp,
+    StyleSheet,
+    TouchableOpacity,
+    ViewStyle,
+} from "react-native";
+
+export function Button(props: {
+    type?: "normal" | "primary";
+    text: string;
+    style?: StyleProp<ViewStyle>;
+    onPress?: (evt: GestureResponderEvent) => void;
+}) {
+    const { type = "normal", text, style, onPress } = props;
+    const colors = useColors();
+
+    return (
+        <TouchableOpacity
+            activeOpacity={0.6}
+            onPress={onPress}
+            style={[
+                styles.bottomBtn,
+                {
+                    backgroundColor:
+                        type === "normal" ? colors.placeholder : colors.primary,
+                },
+                style,
+            ]}>
+            <ThemeText color={type === "normal" ? undefined : "white"}>
+                {text}
+            </ThemeText>
+        </TouchableOpacity>
+    );
+}
+
+const styles = responsiveStyles(() =>
+    StyleSheet.create({
+    bottomBtn: {
+        borderRadius: rpx(36),
+        flexShrink: 0,
+        justifyContent: "center",
+        alignItems: "center",
+        height: rpx(72),
+    },
+    }),
+);

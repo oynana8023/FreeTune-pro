@@ -1,0 +1,363 @@
+import Text from "@ft/base/appText";
+import LinkText from "@ft/base/linkText";
+import ThemeText from "@ft/base/themeText";
+import useColors from "@ft/hooks/useColors";
+import i18n, { useI18N } from "@ft/i18n";
+import rpx, { responsiveStyles } from "@ft/utils/rpx";
+import React, { Component, ReactNode, useEffect, useState } from "react";
+import { View, StyleSheet, ScrollView, Platform } from "react-native";
+import DeviceInfo from "react-native-device-info";
+
+interface DeviceInfoProps {
+    colors: any;
+}
+
+function DeviceInfoSection({ colors }: DeviceInfoProps) {
+    const { t } = useI18N();
+    const [deviceInfo, setDeviceInfo] = useState({
+        appVersion: i18n.t("error.loading"),
+        buildNumber: i18n.t("error.loading"),
+        systemName: Platform.OS,
+        systemVersion: i18n.t("error.loading"),
+        deviceModel: i18n.t("error.loading"),
+        deviceBrand: i18n.t("error.loading"),
+    });
+
+    useEffect(() => {
+        const getDeviceInfo = async () => {
+            try {
+                const [
+                    appVersion,
+                    buildNumber,
+                    systemVersion,
+                    deviceModel,
+                    brand,
+                ] = await Promise.all([
+                    DeviceInfo.getVersion(),
+                    DeviceInfo.getBuildNumber(),
+                    DeviceInfo.getSystemVersion(),
+                    DeviceInfo.getModel(),
+                    DeviceInfo.getBrand(),
+                ]);
+
+                setDeviceInfo({
+                    appVersion,
+                    buildNumber,
+                    systemName: Platform.OS,
+                    systemVersion,
+                    deviceModel,
+                    deviceBrand: brand,
+                });
+            } catch (error) {
+                console.warn("获取设备信息失败:", error);
+            }
+        };
+
+        getDeviceInfo();
+    }, []);    const systemDisplayName = Platform.OS === "ios" ? "iOS" : "Android";
+
+    return (
+        <View style={[styles.deviceInfoBox, { backgroundColor: colors.card, borderColor: colors.divider }]}>
+            <ThemeText 
+                fontSize="subTitle" 
+                fontWeight="bold" 
+                style={[styles.deviceInfoTitle, { color: colors.text }]}
+            >
+                📱 {t("error.deviceInfo")}
+            </ThemeText>
+            <View style={styles.deviceInfoList}>
+                <View style={styles.deviceInfoRow}>
+                    <Text style={[styles.deviceInfoLabel, { color: colors.textSecondary }]}>{t("error.appVersion")}</Text>
+                    <Text style={[styles.deviceInfoValue, { color: colors.text }]}>{deviceInfo.appVersion} ({deviceInfo.buildNumber})</Text>
+                </View>
+                <View style={styles.deviceInfoRow}>
+                    <Text style={[styles.deviceInfoLabel, { color: colors.textSecondary }]}>{t("error.systemVersion")}</Text>
+                    <Text style={[styles.deviceInfoValue, { color: colors.text }]}>{systemDisplayName} {deviceInfo.systemVersion}</Text>
+                </View>
+                <View style={styles.deviceInfoRow}>
+                    <Text style={[styles.deviceInfoLabel, { color: colors.textSecondary }]}>{t("error.deviceModel")}</Text>
+                    <Text style={[styles.deviceInfoValue, { color: colors.text }]}>{deviceInfo.deviceBrand} {deviceInfo.deviceModel}</Text>
+                </View>
+            </View>
+        </View>
+    );
+}
+
+interface ErrorBoundaryProps {
+    children: ReactNode;
+}
+
+interface ErrorBoundaryState {
+    hasError: boolean;
+    error: Error | null;
+    errorInfo: any;
+}
+
+class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+    constructor(props: ErrorBoundaryProps) {
+        super(props);
+        this.state = {
+            hasError: false,
+            error: null,
+            errorInfo: null,
+        };
+    }
+
+    static getDerivedStateFromError(error: Error): Partial<ErrorBoundaryState> {
+        return {
+            hasError: true,
+            error,
+        };
+    }
+
+    override componentDidCatch(error: Error, errorInfo: any) {
+        this.setState({
+            error,
+            errorInfo,
+        });
+        
+        // 这里可以添加错误日志上报
+        console.error("ErrorBoundary caught an error:", error, errorInfo);
+    }
+
+    override render() {
+        if (this.state.hasError) {
+            return <ErrorFallback error={this.state.error} errorInfo={this.state.errorInfo} />;
+        }
+
+        return this.props.children;
+    }
+}
+
+interface ErrorFallbackProps {
+    error: Error | null;
+    errorInfo: any;
+}
+
+function ErrorFallback({ error, errorInfo }: ErrorFallbackProps) {
+    const colors = useColors();
+    const { t } = useI18N();
+
+    return (
+        <View style={[styles.container, { backgroundColor: colors.background }]}>
+            <ScrollView 
+                style={styles.scrollView}
+                contentContainerStyle={styles.scrollContent}
+                showsVerticalScrollIndicator={false}
+            >
+                {/* 错误标题 */}
+                <View style={styles.header}>
+                    <ThemeText 
+                        fontSize="title" 
+                        fontWeight="bold" 
+                        style={[styles.title, { color: colors.text }]}
+                    >
+                        🙈 {t("error.title")}
+                    </ThemeText>
+                </View>
+
+                {/* 设备信息 */}
+                <DeviceInfoSection colors={colors} />
+
+                {/* 错误详情 */}
+                <View style={[styles.errorBox, { backgroundColor: colors.card, borderColor: colors.divider }]}>
+                    <ThemeText 
+                        fontSize="subTitle" 
+                        fontWeight="bold" 
+                        style={[styles.errorTitle, { color: colors.text }]}
+                    >
+                        🐛 {t("error.details")}
+                    </ThemeText>
+                    <Text style={[styles.errorText, { color: colors.textSecondary }]}>
+                        {error?.message || t("error.unknown")}
+                    </Text>
+                    {error?.stack && (
+                        <ScrollView 
+                            style={styles.stackContainer}
+                            showsVerticalScrollIndicator={true}
+                            nestedScrollEnabled={true}
+                        >
+                            <Text style={[styles.stackText, { color: colors.textSecondary }]}>
+                                {error.stack}
+                            </Text>
+                        </ScrollView>
+                    )}
+                </View>
+
+                {/* 组件堆栈信息 */}
+                {errorInfo?.componentStack && (
+                    <View style={[styles.errorBox, { backgroundColor: colors.card, borderColor: colors.divider }]}>
+                        <ThemeText 
+                            fontSize="subTitle" 
+                            fontWeight="bold" 
+                            style={[styles.errorTitle, { color: colors.text }]}
+                        >
+                            📍 {t("error.componentStack")}
+                        </ThemeText>
+                        <ScrollView 
+                            style={styles.stackContainer}
+                            showsVerticalScrollIndicator={true}
+                            nestedScrollEnabled={true}
+                        >
+                            <Text style={[styles.stackText, { color: colors.textSecondary }]}>
+                                {errorInfo.componentStack}
+                            </Text>
+                        </ScrollView>
+                    </View>
+                )}
+
+                {/* 反馈建议 */}
+                <View style={styles.feedbackSection}>
+                    <ThemeText 
+                        fontSize="subTitle" 
+                        fontWeight="bold" 
+                        style={[styles.feedbackTitle, { color: colors.text }]}
+                    >
+                        💌 {t("error.feedback")}
+                    </ThemeText>
+                    
+                    <View style={styles.feedbackOptions}>
+                        {/* GitHub Issue */}
+                        <View style={[styles.feedbackItem, { backgroundColor: colors.card, borderColor: colors.divider }]}>
+                            <ThemeText 
+                                fontSize="content" 
+                                fontWeight="medium"
+                                style={[styles.feedbackLabel, { color: colors.text }]}
+                            >
+                                📝 {t("error.issuesLabel")}
+                            </ThemeText>
+                            <LinkText 
+                                fontSize="content"
+                                linkTo="https://gitee.com/star_en/free-tune-player/issues"
+                                style={styles.link}
+                            >
+                                gitee.com/star_en/free-tune-player/issues
+                            </LinkText>
+                            <ThemeText 
+                                fontSize="description" 
+                                style={[styles.feedbackHint, { color: colors.textSecondary }]}
+                            >
+                                {t("error.issuesHint")}
+                            </ThemeText>
+                        </View>
+
+                    </View>
+                </View>
+            </ScrollView>
+        </View>
+    );
+}
+
+const styles = responsiveStyles(() =>
+    StyleSheet.create({
+    container: {
+        flex: 1,
+    },
+    scrollView: {
+        flex: 1,
+    },
+    scrollContent: {
+        padding: rpx(32),
+        paddingBottom: rpx(60),
+    },
+    header: {
+        alignItems: "center",
+        marginBottom: rpx(48),
+        paddingTop: rpx(40),
+    },
+    title: {
+        textAlign: "center",
+        marginBottom: rpx(16),
+    },
+    subtitle: {
+        textAlign: "center",
+        lineHeight: rpx(40),
+    },
+    deviceInfoBox: {
+        borderRadius: rpx(16),
+        borderWidth: rpx(2),
+        padding: rpx(24),
+        marginBottom: rpx(24),
+    },
+    deviceInfoTitle: {
+        marginBottom: rpx(16),
+    },
+    deviceInfoList: {
+        gap: rpx(12),
+    },
+    deviceInfoRow: {
+        flexDirection: "row",
+        justifyContent: "space-between",
+        alignItems: "center",
+    },
+    deviceInfoLabel: {
+        fontSize: rpx(28),
+        flex: 1,
+    },
+    deviceInfoValue: {
+        fontSize: rpx(28),
+        flex: 2,
+        textAlign: "right",
+        fontWeight: "500",
+    },
+    errorBox: {
+        borderRadius: rpx(16),
+        borderWidth: rpx(2),
+        padding: rpx(24),
+        marginBottom: rpx(24),
+    },
+    errorTitle: {
+        marginBottom: rpx(16),
+    },
+    errorText: {
+        lineHeight: rpx(36),
+        marginBottom: rpx(16),
+    },
+    stackContainer: {
+        maxHeight: rpx(300),
+        borderRadius: rpx(8),
+        backgroundColor: "rgba(0, 0, 0, 0.05)",
+        padding: rpx(16),
+    },
+    stackText: {
+        fontSize: rpx(24),
+        fontFamily: "monospace",
+        lineHeight: rpx(32),
+    },
+    feedbackSection: {
+        marginBottom: rpx(48),
+    },
+    feedbackTitle: {
+        marginBottom: rpx(24),
+        textAlign: "center",
+    },
+    feedbackOptions: {
+        gap: rpx(24),
+    },
+    feedbackItem: {
+        borderRadius: rpx(16),
+        borderWidth: rpx(2),
+        padding: rpx(24),
+    },
+    feedbackLabel: {
+        marginBottom: rpx(16),
+    },
+    feedbackHint: {
+        marginTop: rpx(12),
+        fontStyle: "italic",
+    },
+    link: {
+        lineHeight: rpx(36),
+    },
+    bottomTip: {
+        alignItems: "center",
+        paddingVertical: rpx(24),
+    },
+    tipText: {
+        textAlign: "center",
+        fontStyle: "italic",
+    },
+    }),
+);
+
+export default ErrorBoundary;

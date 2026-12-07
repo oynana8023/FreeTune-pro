@@ -1,0 +1,9 @@
+{
+  "name": "FreeTune",
+  "displayName": "FreeTune",
+  "plugins": [
+    "expo-image",
+    "expo-sharing",
+    "expo-splash-screen"
+  ]
+}

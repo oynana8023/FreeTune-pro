@@ -1,0 +1,122 @@
+/**
+ * 评论页（独立路由）
+ *
+ * 与面板版同一套数据 hook（`useComments`：插件 `getMusicComments` 分页 + 同曲校验），
+ * 区别在形态——独立页有真 AppBar、可被深链/侧栏打开，宽屏下也能正确限宽居中。
+ * 面板版继续保留：从歌曲操作面板点「查看评论」时仍然是轻量的浮层，不打断当前页。
+ */
+import AppBar from "@ft/base/appBar";
+import ConceptBackground from "@ft/base/conceptBackground";
+import FastImage from "@ft/base/fastImage";
+import ListEmpty from "@ft/base/listEmpty";
+import ListFooter from "@ft/base/listFooter";
+import StatusBar from "@ft/base/statusBar";
+import ThemeText from "@ft/base/themeText";
+import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
+import Comment from "@ft/components/panels/types/musicComment/comment";
+import useComments from "@ft/components/panels/types/musicComment/useComments";
+import { useI18N } from "@ft/i18n";
+import { useParams } from "@ft/router";
+import { ImgAsset } from "@ft/tokens/assetsConst";
+import { RequestStateCode } from "@ft/tokens/commonConst";
+import { useConceptPalette } from "@ft/tokens/conceptTokens";
+import globalStyle from "@ft/tokens/globalStyle";
+import { MAX_CONTENT_WIDTH } from "@ft/tokens/uiTokens";
+import rpx, { responsiveStyles } from "@ft/utils/rpx";
+import { FlashList } from "@shopify/flash-list";
+import React from "react";
+import { StyleSheet, View } from "react-native";
+
+import { useCurrentMusic } from "@/compat/trackPlayer";
+
+
+export default function MusicCommentsPage() {
+    const { t } = useI18N();
+    const palette = useConceptPalette();
+    const params = useParams<"music-comments">();
+    const currentMusic = useCurrentMusic();
+
+    /** 路由参数优先，缺省退到当前播放曲，保证从播放页直接进也有内容 */
+    const musicItem = params?.musicItem ?? currentMusic;
+
+    // hook 不允许条件调用，没歌时给个空对象占位；请求侧对无 id 的曲目会直接返回
+    const [state, comments, loadMore] = useComments(musicItem ?? ({ id: "", platform: "" } as IMusic.IMusicItem));
+
+    return (
+        <VerticalSafeAreaView style={globalStyle.fwflex1}>
+            <ConceptBackground />
+            <StatusBar />
+            <AppBar>{t("common.comment")}</AppBar>
+            <View style={styles.wrapper}>
+                <View style={styles.head}>
+                    <FastImage
+                        style={styles.artwork}
+                        source={musicItem?.artwork}
+                        placeholderSource={ImgAsset.albumDefault}
+                    />
+                    <View style={styles.headText}>
+                        <ThemeText numberOfLines={1} style={[styles.title, { color: palette.text }]}>
+                            {musicItem?.title ?? t("lyricEditor.noSong")}
+                        </ThemeText>
+                        <ThemeText
+                            numberOfLines={1}
+                            style={[styles.artist, { color: palette.textSecondary }]}>
+                            {comments.length
+                                ? `${t("musicComment.hot")} · ${t("musicComment.count", { count: comments.length })}`
+                                : musicItem?.artist ?? ""}
+                        </ThemeText>
+                    </View>
+                </View>
+                <FlashList
+                    data={comments}
+                    keyExtractor={(item, index) => `${item.nickName ?? "c"}-${index}`}
+                    renderItem={({ item }) => <Comment comment={item} />}
+                    ListEmptyComponent={<ListEmpty state={state} onRetry={loadMore} />}
+                    ListFooterComponent={
+                        comments.length ? <ListFooter state={state} onRetry={loadMore} /> : null
+                    }
+                    onEndReachedThreshold={0.1}
+                    onEndReached={() => {
+                        if (state === RequestStateCode.IDLE || state === RequestStateCode.PARTLY_DONE) {
+                            loadMore();
+                        }
+                    }}
+                />
+            </View>
+        </VerticalSafeAreaView>
+    );
+}
+
+
+const styles = responsiveStyles(() =>
+    StyleSheet.create({
+    wrapper: {
+        flex: 1,
+        width: "100%",
+        maxWidth: MAX_CONTENT_WIDTH,
+        alignSelf: "center",
+    },
+    head: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: rpx(16),
+        paddingHorizontal: rpx(24),
+        paddingBottom: rpx(16),
+    },
+    artwork: {
+        width: rpx(88),
+        height: rpx(88),
+        borderRadius: rpx(12),
+    },
+    headText: {
+        flex: 1,
+        gap: rpx(8),
+    },
+    title: {
+        fontSize: rpx(28),
+    },
+    artist: {
+        fontSize: rpx(22),
+    },
+    }),
+);

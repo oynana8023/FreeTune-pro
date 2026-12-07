@@ -1,0 +1,274 @@
+import useOrientation, { useBreakpoint } from "@ft/hooks/useOrientation";
+import NativeUtils from "@ft/native/utils";
+import { useConceptPalette } from "@ft/tokens/conceptTokens";
+import { PANEL_MAX_WIDTH } from "@ft/tokens/uiTokens";
+import rpx, { vh , responsiveStyles } from "@ft/utils/rpx";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+    BackHandler,
+    DeviceEventEmitter,
+    KeyboardAvoidingView,
+    NativeEventSubscription,
+    Pressable,
+    StyleSheet,
+} from "react-native";
+import Animated, {
+    Easing,
+    EasingFunction,
+    runOnJS,
+    useAnimatedReaction,
+    useAnimatedStyle,
+    useSharedValue,
+    withTiming,
+} from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { panelInfoStore } from "../usePanel";
+
+const ANIMATION_EASING: EasingFunction = Easing.out(Easing.exp);
+const ANIMATION_DURATION = 250;
+
+const timingConfig = {
+    duration: ANIMATION_DURATION,
+    easing: ANIMATION_EASING,
+};
+
+interface IPanelBaseProps {
+    keyboardAvoidBehavior?: "height" | "padding" | "position" | "none";
+    height?: number;
+    // 定位方式
+    positionMethod?: "top" | "bottom";
+    renderBody: (loading: boolean) => JSX.Element;
+}
+
+export default function (props: IPanelBaseProps) {
+    const {
+        height = vh(60),
+        renderBody,
+        keyboardAvoidBehavior,
+        positionMethod = "bottom",
+    } = props;
+    const snapPoint = useSharedValue(0);
+
+    const palette = useConceptPalette();
+    const [loading, setLoading] = useState(true); // 是否处于弹出状态
+    const timerRef = useRef<any | undefined>(undefined);
+    const safeAreaInsets = useSafeAreaInsets();
+    const orientation = useOrientation();
+    const breakpoint = useBreakpoint();
+    // 宽屏把面板收窄居中：底部弹层横穿 2000dp 的平板会显得很空，也不便于视线收拢
+    const isWide = breakpoint !== "compact";
+    const useAnimatedBase = useMemo(
+        () => (orientation === "horizontal" ? rpx(750) : height),
+        [orientation, height],
+    );
+
+    const backHandlerRef = useRef<NativeEventSubscription | undefined>(undefined);
+
+    const hideCallbackRef = useRef<Function[]>([]);
+
+    useEffect(() => {
+        snapPoint.value = withTiming(1, timingConfig);
+
+        timerRef.current = setTimeout(() => {
+            if (loading) {
+                // 兜底
+                setLoading(false);
+            }
+        }, 400);
+        if (backHandlerRef.current) {
+            backHandlerRef.current.remove();
+            backHandlerRef.current = undefined;
+        }
+        backHandlerRef.current = BackHandler.addEventListener(
+            "hardwareBackPress",
+            () => {
+                snapPoint.value = withTiming(0, timingConfig);
+                return true;
+            },
+        );
+
+        const listenerSubscription = DeviceEventEmitter.addListener(
+            "hidePanel",
+            (callback?: () => void) => {
+                if (callback) {
+                    hideCallbackRef.current.push(callback);
+                }
+                snapPoint.value = withTiming(0, timingConfig);
+            },
+        );
+
+        return () => {
+            if (timerRef.current) {
+                clearTimeout(timerRef.current);
+                timerRef.current = null;
+            }
+            if (backHandlerRef.current) {
+                backHandlerRef.current?.remove();
+                backHandlerRef.current = undefined;
+            }
+            listenerSubscription.remove();
+        };
+        // 仅挂载时初始化一次；snapPoint 为稳定引用，loading 取初始值做兜底
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    const maskAnimated = useAnimatedStyle(() => {
+        return {
+            opacity: snapPoint.value * 0.5,
+        };
+    });
+
+    const panelAnimated = useAnimatedStyle(() => {
+        return {
+            transform: [
+                orientation === "vertical"
+                    ? {
+                        translateY: (1 - snapPoint.value) * useAnimatedBase,
+                    }
+                    : {
+                        translateX: (1 - snapPoint.value) * useAnimatedBase,
+                    },
+            ],
+        };
+    }, [orientation]);
+
+    const mountPanel = useCallback(() => {
+        setLoading(false);
+    }, []);
+
+    const unmountPanel = useCallback(() => {
+        panelInfoStore.setValue({
+            name: null,
+            payload: null,
+        });
+        // 执行后清空，避免连续 showPanel 切换时回调累积导致重复执行
+        const callbacks = hideCallbackRef.current;
+        hideCallbackRef.current = [];
+        callbacks.forEach(cb => cb?.());
+    }, []);
+
+    useAnimatedReaction(
+        () => snapPoint.value,
+        (result, prevResult) => {
+            if (
+                ((prevResult !== null && result > prevResult) ||
+                    prevResult === null) &&
+                result > 0.8
+            ) {
+                runOnJS(mountPanel)();
+            }
+
+            if (prevResult && result < prevResult && result === 0) {
+                runOnJS(unmountPanel)();
+            }
+        },
+        [],
+    );
+
+    // 面板主体动态样式：记忆化避免每次渲染重建对象（渲染热路径）
+    const panelBodyStyle = useMemo(
+        () => [
+            style.wrapper,
+            orientation === "horizontal"
+                ? {
+                    height: vh(100) - safeAreaInsets.top,
+                    bottom: 0,
+                }
+                : {
+                    top:
+                          positionMethod === "top"
+                              ? NativeUtils.getWindowDimensions().height +
+                                safeAreaInsets.top -
+                                height -
+                                safeAreaInsets.bottom
+                              : undefined,
+                    bottom: positionMethod === "bottom" ? 0 : undefined,
+                    height,
+                },
+            isWide ? style.wrapperWide : null,
+            { backgroundColor: palette.surface },
+        ],
+        [
+            orientation,
+            safeAreaInsets,
+            positionMethod,
+            height,
+            palette.surface,
+            isWide,
+        ],
+    );
+
+    const panelBody = (
+        <Animated.View style={[...panelBodyStyle, panelAnimated]}>
+            {renderBody(loading)}
+        </Animated.View>
+    );
+
+    return (
+        <>
+            <Pressable
+                accessible={false}
+                importantForAccessibility="no-hide-descendants"
+                style={style.maskWrapper}
+                onPress={() => {
+                    snapPoint.value = withTiming(0, timingConfig);
+                }}>
+                <Animated.View
+                    style={[style.maskWrapper, style.mask, maskAnimated]}
+                />
+            </Pressable>
+            {keyboardAvoidBehavior === "none" ? (
+                panelBody
+            ) : (
+                <KeyboardAvoidingView
+                    style={style.kbContainer}
+                    behavior={keyboardAvoidBehavior || "position"}>
+                    {panelBody}
+                </KeyboardAvoidingView>
+            )}
+        </>
+    );
+}
+
+const style = responsiveStyles(() =>
+    StyleSheet.create({
+    maskWrapper: {
+        position: "absolute",
+        width: "100%",
+        height: "100%",
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        zIndex: 15000,
+    },
+    mask: {
+        // 暖棕调遮罩，比纯黑更贴合暖阳主题
+        backgroundColor: "#2C1D14",
+        opacity: 0.5,
+    },
+    wrapper: {
+        position: "absolute",
+        width: rpx(750),
+        right: 0,
+        borderTopLeftRadius: rpx(28),
+        borderTopRightRadius: rpx(28),
+        zIndex: 15010,
+    },
+    // 宽屏面板：让 left/right 同时为 0 并用 margin auto 居中，再限制最大宽度。
+    // 只在宽屏追加，手机端保持原来的满宽 + 顶部圆角贴边效果。
+    wrapperWide: {
+        width: undefined,
+        left: 0,
+        right: 0,
+        marginHorizontal: "auto",
+        maxWidth: PANEL_MAX_WIDTH,
+        borderTopLeftRadius: rpx(28),
+        borderTopRightRadius: rpx(28),
+    },
+    kbContainer: {
+        zIndex: 15010,
+    },
+    }),
+);

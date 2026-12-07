@@ -1,0 +1,163 @@
+import AlbumDetail from "@ft/pages/albumDetail";
+import ArtistDetail from "@ft/pages/artistDetail";
+import Downloading from "@ft/pages/downloading";
+import ErrorLog from "@ft/pages/errorLog";
+import FileSelector from "@ft/pages/fileSelector";
+import History from "@ft/pages/history";
+import Home from "@ft/pages/home";
+import LocalCollectionDetail from "@ft/pages/localCollectionDetail";
+import LocalMusic from "@ft/pages/localMusic";
+import LyricDetail from "@ft/pages/lyricDetail";
+import LyricEditor from "@ft/pages/lyricEditor";
+import MusicComments from "@ft/pages/musicComments";
+import MusicDetail from "@ft/pages/musicDetail";
+import MusicListEditor from "@ft/pages/musicListEditor";
+import MusicTimeline from "@ft/pages/musicTimeline";
+import MySheets from "@ft/pages/mySheets";
+import Permissions from "@ft/pages/permissions";
+import PluginSheetDetail from "@ft/pages/pluginSheetDetail";
+import RecommendSheets from "@ft/pages/recommendSheets";
+import RestoreResult from "@ft/pages/restoreResult";
+import SearchMusicList from "@ft/pages/searchMusicList";
+import SearchPage from "@ft/pages/searchPage";
+import SetCustomTheme from "@ft/pages/setCustomTheme";
+import Setting from "@ft/pages/setting";
+import SettingHome from "@ft/pages/setting/settingHome";
+import SheetDetail from "@ft/pages/sheetDetail";
+import StarredSheets from "@ft/pages/starredSheets";
+import SurpriseSongs from "@ft/pages/surpriseSongs";
+import TopList from "@ft/pages/topList";
+import TopListDetail from "@ft/pages/topListDetail";
+import { ROUTE_PATH } from "@ft/router/index";
+
+type ValueOf<T> = T[keyof T];
+export type RoutePaths = ValueOf<typeof ROUTE_PATH>;
+
+type IRoutes = {
+  path: RoutePaths;
+  component: (...args: any[]) => React.ReactElement;
+};
+
+
+export const routes: Array<IRoutes> = [
+    {
+        path: ROUTE_PATH.HOME,
+        component: Home,
+    },
+    {
+        path: ROUTE_PATH.MUSIC_DETAIL,
+        component: MusicDetail,
+    },
+    {
+        path: ROUTE_PATH.MUSIC_COMMENTS,
+        component: MusicComments,
+    },
+    {
+        path: ROUTE_PATH.LYRIC_DETAIL,
+        component: LyricDetail,
+    },
+    {
+        path: ROUTE_PATH.LYRIC_EDITOR,
+        component: LyricEditor,
+    },
+    {
+        path: ROUTE_PATH.TOP_LIST,
+        component: TopList,
+    },
+    {
+        path: ROUTE_PATH.TOP_LIST_DETAIL,
+        component: TopListDetail,
+    },
+    {
+        path: ROUTE_PATH.SEARCH_PAGE,
+        component: SearchPage,
+    },
+    {
+        path: ROUTE_PATH.LOCAL_SHEET_DETAIL,
+        component: SheetDetail,
+    },
+    {
+        path: ROUTE_PATH.LOCAL_COLLECTION_DETAIL,
+        component: LocalCollectionDetail,
+    },
+    {
+        path: ROUTE_PATH.ALBUM_DETAIL,
+        component: AlbumDetail,
+    },
+    {
+        path: ROUTE_PATH.ARTIST_DETAIL,
+        component: ArtistDetail,
+    },
+    {
+        path: ROUTE_PATH.SETTING_HOME,
+        component: SettingHome,
+    },
+    {
+        path: ROUTE_PATH.SETTING,
+        component: Setting,
+    },
+    {
+        path: ROUTE_PATH.LOCAL,
+        component: LocalMusic,
+    },
+    {
+        path: ROUTE_PATH.DOWNLOADING,
+        component: Downloading,
+    },
+    {
+        path: ROUTE_PATH.SEARCH_MUSIC_LIST,
+        component: SearchMusicList,
+    },
+    {
+        path: ROUTE_PATH.MUSIC_LIST_EDITOR,
+        component: MusicListEditor,
+    },
+    {
+        path: ROUTE_PATH.FILE_SELECTOR,
+        component: FileSelector,
+    },
+    {
+        path: ROUTE_PATH.RECOMMEND_SHEETS,
+        component: RecommendSheets,
+    },
+    {
+        path: ROUTE_PATH.SURPRISE_SONGS,
+        component: SurpriseSongs,
+    },
+    {
+        path: ROUTE_PATH.PLUGIN_SHEET_DETAIL,
+        component: PluginSheetDetail,
+    },
+    {
+        path: ROUTE_PATH.STARRED_SHEETS,
+        component: StarredSheets,
+    },
+    {
+        path: ROUTE_PATH.MY_SHEETS,
+        component: MySheets,
+    },
+    {
+        path: ROUTE_PATH.MUSIC_TIMELINE,
+        component: MusicTimeline,
+    },
+    {
+        path: ROUTE_PATH.HISTORY,
+        component: History,
+    },
+    {
+        path: ROUTE_PATH.SET_CUSTOM_THEME,
+        component: SetCustomTheme,
+    },
+    {
+        path: ROUTE_PATH.ERROR_LOG,
+        component: ErrorLog,
+    },
+    {
+        path: ROUTE_PATH.RESTORE_RESULT,
+        component: RestoreResult,
+    },
+    {
+        path: ROUTE_PATH.PERMISSIONS,
+        component: Permissions,
+    },
+];

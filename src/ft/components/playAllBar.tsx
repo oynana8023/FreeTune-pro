@@ -1,0 +1,146 @@
+import Icon from "@ft/base/icon";
+import IconButton from "@ft/base/iconButton";
+import ThemeText from "@ft/base/themeText";
+import { showPanel } from "@ft/components/panels/usePanel";
+import useColors from "@ft/hooks/useColors";
+import { useI18N } from "@ft/i18n";
+import { ROUTE_PATH, useNavigate } from "@ft/router";
+import { useConceptPalette } from "@ft/tokens/conceptTokens";
+import { MusicRepeatMode } from "@ft/tokens/repeatModeConst";
+import { iconSizeConst } from "@ft/tokens/uiConst";
+import { hapticSuccess, hapticTap } from "@ft/utils/haptics";
+import rpx, { responsiveStyles } from "@ft/utils/rpx";
+import Toast from "@ft/utils/toast";
+import React from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+
+import MusicSheet, { useSheetIsStarred } from "@/compat/musicSheet";
+import TrackPlayer from "@/compat/trackPlayer";
+
+
+interface IProps {
+    musicList: IMusic.IMusicItem[] | null;
+    canStar?: boolean;
+    musicSheet?: IMusic.IMusicSheetItem | null;
+}
+export default function (props: IProps) {
+    const { musicList, canStar, musicSheet } = props;
+
+    const sheetName = musicSheet?.title;
+    const sheetId = musicSheet?.id;
+
+    const colors = useColors();
+    const palette = useConceptPalette();
+    const navigate = useNavigate();
+    const { t } = useI18N();
+
+    const starred = useSheetIsStarred(musicSheet);
+
+    return (
+        <View style={style.topWrapper}>
+            <Pressable
+                style={({ pressed }) => [style.playAll, { opacity: pressed ? 0.6 : 1 }]}
+                accessibilityRole="button"
+                accessibilityLabel={t("playAllBar.title")}
+                onPress={() => {
+                    if (musicList) {
+                        let defaultPlayMusic = musicList[0];
+                        if (
+                            String(TrackPlayer.repeatMode) ===
+                            MusicRepeatMode.SHUFFLE
+                        ) {
+                            defaultPlayMusic =
+                                musicList[
+                                    Math.floor(Math.random() * musicList.length)
+                                ];
+                        }
+                        if (defaultPlayMusic) {
+                            TrackPlayer.playWithReplacePlayList(
+                                defaultPlayMusic,
+                                musicList.filter(Boolean),
+                            );
+                        }
+                    }
+                }}>
+                <Icon
+                    name="play-circle"
+                    style={style.playAllIcon}
+                    size={iconSizeConst.normal}
+                    color={colors.text}
+                />
+                <ThemeText fontWeight="bold">{t("playAllBar.title")}</ThemeText>
+            </Pressable>
+            {canStar && musicSheet ? (
+                <IconButton
+                    name={starred ? "heart" : "heart-outline"}
+                    accessibilityLabel={t(
+                        starred ? "toast.hasUnstarred" : "toast.hasStarred",
+                    )}
+                    sizeType={"normal"}
+                    color={starred ? palette.accent : undefined}
+                    style={style.optionButton}
+                    onPress={async () => {
+                        // 收藏是「有结果」的动作：给一次确认式反馈，取消收藏用轻触
+                        if (!starred) {
+                            hapticSuccess();
+                            MusicSheet.starMusicSheet(musicSheet);
+                            Toast.success(t("toast.hasStarred"));
+                        } else {
+                            hapticTap();
+                            MusicSheet.unstarMusicSheet(musicSheet);
+                            Toast.success(t("toast.hasUnstarred"));
+                        }
+                    }}
+                />
+            ) : null}
+            <IconButton
+                name="folder-plus"
+                sizeType={"normal"}
+                style={style.optionButton}
+                onPress={async () => {
+                    showPanel("AddToMusicSheet", {
+                        musicItem: musicList ?? [],
+                        newSheetDefaultName: sheetName,
+                    });
+                }}
+            />
+            <IconButton
+                name="pencil-square"
+                sizeType={"normal"}
+                style={style.optionButton}
+                onPress={async () => {
+                    navigate(ROUTE_PATH.MUSIC_LIST_EDITOR, {
+                        musicList: musicList,
+                        musicSheet: {
+                            title: sheetName,
+                            id: sheetId,
+                        },
+                    });
+                }}
+            />
+        </View>
+    );
+}
+
+const style = responsiveStyles(() =>
+    StyleSheet.create({
+    /** playall */
+    topWrapper: {
+        height: rpx(84),
+        paddingHorizontal: rpx(24),
+        flexDirection: "row",
+        alignItems: "center",
+    },
+    playAll: {
+        flex: 1,
+        flexDirection: "row",
+        alignItems: "center",
+    },
+    playAllIcon: {
+        marginRight: rpx(12),
+    },
+    optionButton: {
+        marginLeft: rpx(36),
+    },
+    }),
+);
