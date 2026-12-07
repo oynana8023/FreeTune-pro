@@ -32,19 +32,18 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: "tools platform-tools"
-
-      # 与 android/build.gradle 的默认值保持一致；版本需随代码一起改
+      # runner 自带 Android SDK（/usr/local/lib/android/sdk），不再用 setup-android（其安装 tools 包会 404）
       - name: Install SDK / NDK / CMake
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager --install \
-            "platforms;android-37" \
-            "build-tools;37.0.0" \
-            "ndk;27.1.12297006" \
-            "cmake;3.31.6"
+          export ANDROID_HOME=/usr/local/lib/android/sdk
+          export ANDROID_SDK_ROOT=$ANDROID_HOME
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -1)
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" --install "platforms;android-37" "build-tools;37.0.0" \
+            "ndk;27.1.12297006" "cmake;3.31.6" || {
+              echo "android-37 不可用，改用 android-36"; \
+              "$SDKM" --install "platforms;android-36"; echo "FT_COMPILE_SDK=36" >> "$GITHUB_ENV"; }
 
       - name: Gradle cache
         uses: actions/cache@v4
@@ -60,6 +59,9 @@ jobs:
 
       - name: Assemble release APK
         working-directory: android
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon -x lint --stacktrace
