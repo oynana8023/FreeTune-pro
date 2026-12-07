@@ -1,8 +1,12 @@
-import { Theme, useTheme } from "@react-navigation/native";
+
+import Theme from "@ft/theme";
 import Color from "color";
 import { useMemo } from "react";
 
-type IColors = Theme["colors"];
+import type { Theme as NavTheme } from "@react-navigation/native";
+
+/** 颜色结构沿用 React Navigation 的 Theme 定义（只借用类型） */
+type IColors = NavTheme["colors"];
 
 export interface CustomizedColors extends IColors {
     /** 普通文字 */
@@ -38,7 +42,9 @@ export interface CustomizedColors extends IColors {
 }
 
 export default function useColors() {
-    const { colors } = useTheme();
+    // 读项目自己的 theme atom：导航的 useTheme 在 NavigationContainer 之外
+    // （Providers 里的 PageBackground）会抛 "Couldn't find a theme"，1.0.4.0 首启动崩溃即此
+    const { colors } = Theme.useTheme();
 
     const cColors: CustomizedColors = useMemo(() => {
         return {

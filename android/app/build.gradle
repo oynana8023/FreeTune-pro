@@ -144,6 +144,7 @@ android {
             useLegacyPackaging true
         }
     }
+    // 四个架构都编（universal 要合体就必须四份都编）；对外只交付 arm64 与 universal 两个包，见 CI 的 Collect 步骤
     def enabledAbis = (findProperty('reactNativeArchitectures') ?: 'armeabi-v7a,arm64-v8a,x86,x86_64')
         .toString()
         .split(',')

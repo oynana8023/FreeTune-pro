@@ -4,6 +4,7 @@ import LinearGradient from "@ft/base/linearGradient";
 import Skeleton from "@ft/base/skeleton";
 import { useI18N } from "@ft/i18n";
 import { ROUTE_PATH, useNavigate } from "@ft/router";
+import Theme from "@ft/theme";
 import { useDiscoverDataVersion } from "@ft/utils/discoverPrefetch";
 import { errorLog } from "@ft/utils/log";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
@@ -11,7 +12,6 @@ import {
     ensureBannerSongs,
     getBannerSongsSync,
 } from "@ft/utils/surpriseSongs";
-import { useTheme } from "@react-navigation/native";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
@@ -156,7 +156,7 @@ export default function Banner({ refreshToken = 0, onRefreshDone }: IProps) {
     );
     // noUncheckedIndexedAccess 下索引结果是 optional，时段表必有 night 兜底
     const scene = SCENES[sceneKey] ?? SCENES.night!;
-    const { dark } = useTheme();
+    const { dark } = Theme.useTheme();
 
     // 每 60 秒重新判定时段：App 常开也会随时间推移自动切换天空
     useEffect(() => {

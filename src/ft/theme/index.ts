@@ -1,10 +1,11 @@
 
-import { CustomizedColors } from "@ft/hooks/useColors";
 import { GlobalState } from "@ft/utils/stateMapper";
 import { DarkTheme as _DarkTheme, DefaultTheme as _DefaultTheme } from "@react-navigation/native";
 import Color from "color";
 
 import Config from "@/compat/appConfig";
+
+import type { CustomizedColors } from "@ft/hooks/useColors";
 
 /**
  * 暖阳主题色板（与 constants/conceptTokens.ts 的 conceptLight / conceptDark 同源）。

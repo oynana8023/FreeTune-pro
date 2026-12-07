@@ -4,12 +4,12 @@ import { useInDesktopShell } from "@ft/components/desktopShell";
 import { showPanel } from "@ft/components/panels/usePanel";
 import useColors from "@ft/hooks/useColors";
 import { useI18N } from "@ft/i18n";
+import Theme from "@ft/theme";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import { tintAlpha, glassAlpha, MAX_CONTENT_WIDTH } from "@ft/tokens/uiTokens";
 import { hapticTap } from "@ft/utils/haptics";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import { musicIsBuffering, musicIsPaused } from "@ft/utils/trackUtils";
-import { useTheme } from "@react-navigation/native";
 import React, { memo, useEffect, useState } from "react";
 import { ActivityIndicator, Keyboard, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -123,7 +123,7 @@ function MusicBar() {
 
     const colors = useColors();
     const palette = useConceptPalette();
-    const { dark } = useTheme();
+    const { dark } = Theme.useTheme();
     const safeAreaInsets = useSafeAreaInsets();
     // 桌面/横屏/平板模式下，左侧侧栏已有「当前播放卡片」，
     // 所有二级页面的底部播放条一律不显示，避免重复与占位置。

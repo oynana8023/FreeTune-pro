@@ -1,5 +1,5 @@
+import Theme from "@ft/theme";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
-import { useTheme } from "@react-navigation/native";
 import React, { useMemo } from "react";
 import { StatusBar, StatusBarProps, StyleSheet, View } from "react-native";
 
@@ -11,7 +11,7 @@ interface IStatusBarProps
 
 export default function (props: IStatusBarProps) {
     const palette = useConceptPalette();
-    const { dark } = useTheme();
+    const { dark } = Theme.useTheme();
     // RN 0.88 起 StatusBar 不再接受 backgroundColor（强制 edge-to-edge），
     // 底色统一由下方占位 View 承担，保证视觉不变。
     const { barStyle } = props;

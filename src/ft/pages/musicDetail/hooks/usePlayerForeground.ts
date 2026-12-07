@@ -1,5 +1,5 @@
+import Theme from "@ft/theme";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
-import { useTheme } from "@react-navigation/native";
 import { useMemo } from "react";
 
 
@@ -29,7 +29,7 @@ export interface IPlayerForeground {
  * 都从这里取值，避免单点写死。
  */
 export default function usePlayerForeground(): IPlayerForeground {
-    const { dark } = useTheme();
+    const { dark } = Theme.useTheme();
     const palette = useConceptPalette();
 
     return useMemo(() => {
