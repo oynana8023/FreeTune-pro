@@ -4,10 +4,8 @@ import ThemeSwitch from "@ft/base/switch";
 import ThemeText from "@ft/base/themeText";
 import { showDialog } from "@ft/components/dialogs/useDialog";
 import { showPanel } from "@ft/components/panels/usePanel";
-import desktopLyricBridge from "@ft/core/desktopLyricBridge";
 import { previewLegacyPurge, purgeLegacyStorage } from "@ft/core/legacyMigration";
 import { useI18N } from "@ft/i18n";
-import LyricUtil from "@ft/native/lyricUtil";
 import { ROUTE_PATH, useNavigate } from "@ft/router";
 import { SortType } from "@ft/tokens/commonConst";
 import pathConst from "@ft/tokens/pathConst";
@@ -26,6 +24,7 @@ import {
     isAppWidgetSupported,
     useAppWidgetBackgroundStyle,
 } from "@/core/appWidget";
+import { floatingLyric } from "@/core/floatingLyric";
 import { localMusic } from "@/core/localMusic";
 
 function createSwitch(
@@ -816,9 +815,10 @@ const styles = responsiveStyles(() =>
 );
 
 function LyricSetting() {
-    const showStatusBarLyric = useAppConfig("lyric.showStatusBarLyric");
+    // 桌面歌词只剩上游那一套：开关/锁定都读写 floatingLyric.*
+    const showStatusBarLyric = useAppConfig("floatingLyric.enabled");
     const enableAutoSearchLyric = useAppConfig("lyric.autoSearchLyric");
-    const desktopLocked = useAppConfig("lyric.desktopLocked");
+    const desktopLocked = useAppConfig("floatingLyric.desktop.locked");
 
     const { t } = useI18N();
 
@@ -830,35 +830,24 @@ function LyricSetting() {
 
     const lockDesktopLyric = createSwitch(
         t("basicSettings.lyric.desktopLocked"),
-        "lyric.desktopLocked",
-        desktopLocked ?? false,
-        newValue => {
-            // 悬浮窗锁定态可在设置页一键解除/锁定，作为不依赖悬浮窗的兜底入口
-            desktopLyricBridge.setLocked(newValue);
-        },
+        "floatingLyric.desktop.locked",
+        Boolean(desktopLocked),
     );
 
     const openStatusBarLyric = createSwitch(
         t("basicSettings.lyric.showStatusBarLyric"),
-        "lyric.showStatusBarLyric",
-        showStatusBarLyric ?? false,
+        "floatingLyric.enabled",
+        Boolean(showStatusBarLyric),
         async newValue => {
             try {
                 if (newValue) {
-                    const enabled = await desktopLyricBridge.enable();
-                    if (!enabled) {
-                        LyricUtil.requestSystemAlertPermission().finally(() => {
-                            Toast.warn(t("toast.noFloatWindowPermission"));
-                        });
-                    } else {
-                        // 开关开启后卡片立即创建便于确认效果；
-                        // 回到 App 内会自动隐藏，只在桌面/其他应用显示
-                        Toast.warn(t("basicSettings.lyric.foregroundHint"));
-                    }
+                    // 上游 enable 自带权限检查（无权限时发事件引导授权）
+                    await floatingLyric.enable();
+                    Toast.warn(t("basicSettings.lyric.foregroundHint"));
                 } else {
-                    desktopLyricBridge.disable();
+                    floatingLyric.disable();
                 }
-            } catch { }
+            } catch {}
         },
     );
 

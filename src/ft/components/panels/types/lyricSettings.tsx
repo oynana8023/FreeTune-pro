@@ -3,10 +3,8 @@ import Icon, { IIconName } from "@ft/base/icon";
 import PanelBase from "@ft/components/panels/base/panelBase";
 import PanelHeader from "@ft/components/panels/base/panelHeader";
 import { hidePanel, showPanel } from "@ft/components/panels/usePanel";
-import desktopLyricBridge from "@ft/core/desktopLyricBridge";
 import lyricManager from "@ft/core/lyricManager";
 import { useI18N } from "@ft/i18n";
-import LyricUtil from "@ft/native/lyricUtil";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import PersistStatus from "@ft/utils/persistStatus";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
@@ -14,8 +12,10 @@ import Toast from "@ft/utils/toast";
 import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
+
 import { useAppConfig } from "@/compat/appConfig";
 import TrackPlayer from "@/compat/trackPlayer";
+import { floatingLyric } from "@/core/floatingLyric";
 
 /**
  * 歌词设置面板（新布局 6 宫格）
@@ -29,7 +29,7 @@ export default function LyricSettings() {
     const palette = useConceptPalette();
     const currentMusic = TrackPlayer.currentMusic;
     const detailFontSize = PersistStatus.get("lyric.detailFontSize") ?? 1;
-    const showStatusBarLyric = useAppConfig("lyric.showStatusBarLyric");
+    const showStatusBarLyric = useAppConfig("floatingLyric.enabled");
 
     const cell = (
         key: string,
@@ -68,17 +68,12 @@ export default function LyricSettings() {
             : t("lyricSettings.toggleOn"),
             async () => {
                 if (showStatusBarLyric) {
-                    desktopLyricBridge.disable();
+                    floatingLyric.disable();
                     Toast.success(t("lyricSettings.closed"));
                 } else {
-                    const enabled = await desktopLyricBridge.enable();
-                    if (enabled) {
-                        Toast.success(t("lyricSettings.opened"));
-                    } else {
-                        LyricUtil.requestSystemAlertPermission().finally(() => {
-                            Toast.warn(t("lyricSettings.needPermission"));
-                        });
-                    }
+                    // 上游 enable 自带权限检查：无悬浮窗权限时会发事件让 UI 引导授权
+                    await floatingLyric.enable();
+                    Toast.success(t("lyricSettings.opened"));
                 }
             },
         ),

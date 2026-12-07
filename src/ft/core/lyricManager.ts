@@ -1,23 +1,24 @@
-import { unlink, writeFile } from "@dr.pogodin/react-native-fs";
-import desktopLyricBridge from "@ft/core/desktopLyricBridge";
-import pathConst from "@ft/tokens/pathConst";
-import { IAppConfig } from "@ft/types/core/config";
-import { IPluginManager } from "@ft/types/core/pluginManager";
-import { ITrackPlayer } from "@ft/types/core/trackPlayer";
-import { IInjectable } from "@ft/types/infra";
-import { checkAndCreateDir } from "@ft/utils/fileUtils";
-import LyricParser, { IParsedLrcItem } from "@ft/utils/lrcParser";
-import { getMediaExtraProperty, patchMediaExtra } from "@ft/utils/mediaExtra";
-import { isSameMediaItem } from "@ft/utils/mediaUtils";
-import minDistance from "@ft/utils/minDistance";
-import CryptoJs from "crypto-js";
-import { atom, getDefaultStore, useAtomValue } from "jotai";
+/**
+ * 歌词门面（FT 页面唯一入口）
+ *
+ * 【为什么改成门面】这里原来是一套**独立的取词 + 解析实现**：自己调
+ * plugin.getLyric、自己 searchSimilarLyric、自己 LyricParser，再单独发布
+ * loading / lyrics 状态。上游 `@/core/lyric` 同时也有一套完整的取词链路，
+ * 结果是同一个 App 里跑着两条歌词管线：
+ *   1. 编辑歌词页读 core/lyric（有词）；播放页读本模块（一直「加载中」）。
+ *   2. core/lyric 驱动桌面悬浮歌词，本模块驱动我们自研的桌面歌词卡，
+ *      两张卡同时贴在桌面上——即用户截图里的「两套歌词」。
+ * 所以这里不再取词、不再解析，只把 core/lyric 的状态映射成 FT 组件认识的
+ * 形状（IParsedLrcItem），保证全 App 只有一份歌词真相。
+ */
+import { getDefaultStore } from "jotai";
 
-import { Plugin } from "@/compat/pluginManager";
-import { player } from '@/core/player';
-import { progressAtom } from '@/core/player/store';
+import { lyric, useCurrentLyricLine, useLyric } from "@/core/lyric";
+import { currentLineAtom, lyricAtom } from "@/core/lyric/store";
 
-
+import type { LyricState } from "@/core/lyric";
+import type { LyricLine, MusicItem } from "@/types";
+import type { IParsedLrcItem } from "@ft/utils/lrcParser";
 
 interface ILyricState {
     loading: boolean;
@@ -26,408 +27,116 @@ interface ILyricState {
     meta?: Record<string, string>;
 }
 
-const defaultLyricState = {
-    loading: true,
-    lyrics: [],
-    hasTranslation: false,
-};
-
-const lyricStateAtom = atom<ILyricState>(defaultLyricState);
-const currentLyricItemAtom = atom<IParsedLrcItem | null>(null);
-
-/** 前奏 / 纯音乐 / 无歌词时桌面歌词卡片显示的占位文案 */
-const NO_LYRIC_PLACEHOLDER = "Free Tune·听见好时光";
-
-
-class LyricManager implements IInjectable {
-
-    private trackPlayer!: ITrackPlayer;
-    /** 当前曲变化订阅（随进程存活） */
-    private unsubCurrentMusic?: () => void;
-    private appConfig!: IAppConfig;
-    private pluginManager!: IPluginManager;
-
-    private lyricParser: LyricParser | null = null;
-
-
-    get currentLyricItem() {
-        return getDefaultStore().get(currentLyricItemAtom);
-    }
-
-    get lyricState() {
-        return getDefaultStore().get(lyricStateAtom);
-    }
-
-    injectDependencies(trackPlayerService: ITrackPlayer, appConfigService: IAppConfig, pluginManager: IPluginManager): void {
-        this.trackPlayer = trackPlayerService;
-        this.appConfig = appConfigService;
-        this.pluginManager = pluginManager;
-    }
-
-    setup() {
-        // 更新歌词
-        this.unsubCurrentMusic = player.subscribeCurrentMusic(musicItem => {
-            this.refreshLyric(true, true);
-
-            if (
-                musicItem &&
-                this.appConfig.getConfig("lyric.showStatusBarLyric")
-            ) {
-                desktopLyricBridge.setLyric(this.buildIdleLyricFrame(musicItem));
-            }
-        });
-
-        // 上游进度用 jotai 原子广播（不再有 RNTP 事件总线）
-        const store = getDefaultStore();
-        store.sub(progressAtom, () => {
-            const evt = { position: store.get(progressAtom).position };
-            const parser = this.lyricParser;
-            if (!parser || !this.trackPlayer.isCurrentMusic(parser.musicItem)) {
-                return;
-            }
-
-            const currentLyricItem = getDefaultStore().get(currentLyricItemAtom);
-            const newLyricItem = parser.getPosition(evt.position);
-
-
-            if (currentLyricItem?.lrc !== newLyricItem?.lrc) {
-                // 更新当前歌词状态
-                getDefaultStore().set(currentLyricItemAtom, newLyricItem ?? null);
-
-                // 更新桌面歌词卡片（原文/译文分色显示，译文仅对有译文的歌曲提供；
-                // 「单排/双排」由卡片开关控制，双排的第二行优先取译文，无译文时取下一句）
-                if (this.appConfig.getConfig("lyric.showStatusBarLyric")) {
-                    const lrcItems = parser.getLyricItems();
-                    const nextItem = newLyricItem
-                        ? lrcItems[newLyricItem.index + 1]
-                        : lrcItems[0];
-                    desktopLyricBridge.setLyric({
-                        original: newLyricItem?.lrc ?? "",
-                        translation: newLyricItem?.translation ?? "",
-                        hasTranslation: !!parser.hasTranslation,
-                        next: nextItem?.lrc ?? "",
-                    });
-                }
-            }
-        });
-
-
-        if (this.appConfig.getConfig("lyric.showStatusBarLyric")) {
-            // 卡片样式/文案统一由 bridge 构建，避免两处配置漂移
-            desktopLyricBridge.showCard(NO_LYRIC_PLACEHOLDER);
-        }
-
-        this.refreshLyric(true);
-    }
-
-    associateLyric(musicItem: IMusic.IMusicItem, linkToMusicItem: ICommon.IMediaBase) {
-        if (!musicItem || !linkToMusicItem) {
-            return false;
-        }
-
-        // 如果当前音乐项和关联的音乐项相同，则不需要重新关联
-        if (isSameMediaItem(musicItem, linkToMusicItem)) {
-            patchMediaExtra(musicItem, {
-                associatedLrc: undefined,
-            });
-            return false;
-        } else {
-            patchMediaExtra(musicItem, {
-                associatedLrc: linkToMusicItem,
-            });
-            if (this.trackPlayer.isCurrentMusic(musicItem)) {
-                this.refreshLyric(false);
-            }
-            return true;
-        }
-    }
-
-    unassociateLyric(musicItem: IMusic.IMusicItem) {
-        if (!musicItem) {
-            return;
-        }
-
-        patchMediaExtra(musicItem, {
-            associatedLrc: undefined,
-        });
-
-        if (this.trackPlayer.isCurrentMusic(musicItem)) {
-            this.refreshLyric(false);
-        }
-    }
-
-    async uploadLocalLyric(musicItem: IMusic.IMusicItem, lyricContent: string, type: "raw" | "translation" = "raw") {
-        if (!musicItem) {
-            return;
-        }
-
-        const platformHash = CryptoJs.MD5(musicItem.platform).toString(
-            CryptoJs.enc.Hex,
-        );
-        const idHash: string = CryptoJs.MD5(musicItem.id).toString(
-            CryptoJs.enc.Hex,
-        );
-
-        // 检查是否缓存文件夹存在
-        await checkAndCreateDir(pathConst.localLrcPath + platformHash);
-        await writeFile(pathConst.localLrcPath +
-            platformHash +
-            "/" +
-            idHash +
-            (type === "raw" ? "" : ".tran") +
-            ".lrc", lyricContent, "utf8");
-
-        if (this.trackPlayer.isCurrentMusic(musicItem)) {
-            this.refreshLyric(false, false);
-        }
-    }
-
-    async removeLocalLyric(musicItem: IMusic.IMusicItem) {
-        if (!musicItem) {
-            return;
-        }
-
-        const platformHash = CryptoJs.MD5(musicItem.platform).toString(
-            CryptoJs.enc.Hex,
-        );
-        const idHash: string = CryptoJs.MD5(musicItem.id).toString(
-            CryptoJs.enc.Hex,
-        );
-
-        const basePath =
-            pathConst.localLrcPath + platformHash + "/" + idHash;
-
-        await unlink(basePath + ".lrc").catch(() => { });
-        await unlink(basePath + ".tran.lrc").catch(() => { });
-
-        if (this.trackPlayer.isCurrentMusic(musicItem)) {
-            this.refreshLyric(false, false);
-        }
-
-    }
-
-
-    updateLyricOffset(musicItem: IMusic.IMusicItem, offset: number) {
-        if (!musicItem) {
-            return;
-        }
-
-        // 更新歌词偏移
-        patchMediaExtra(musicItem, {
-            lyricOffset: offset,
-        });
-
-        if (this.trackPlayer.isCurrentMusic(musicItem)) {
-            this.refreshLyric(true, false);
-        }
-    }
-
-    /**
-     * 无歌词 / 前奏 / 纯音乐时下发给桌面卡片的"空闲帧"。
-     * 有歌曲显示「标题 - 歌手」，无歌曲显示占位文案。三处调用共用，避免重复构造。
-     */
-    private buildIdleLyricFrame(musicItem = this.trackPlayer.currentMusic) {
-        return {
-            original: musicItem
-                ? `${musicItem.title} - ${musicItem.artist}`
-                : NO_LYRIC_PLACEHOLDER,
-            translation: "",
-            hasTranslation: false,
-            next: "",
-        };
-    }
-
-    private setLyricAsLoadingState() {
-        getDefaultStore().set(lyricStateAtom, {
-            loading: true,
-            lyrics: [],
-            hasTranslation: false,
-        });
-        getDefaultStore().set(currentLyricItemAtom, null);
-    }
-
-    private setLyricAsNoLyricState() {
-        getDefaultStore().set(lyricStateAtom, {
-            loading: false,
-            lyrics: [],
-            hasTranslation: false,
-        });
-        getDefaultStore().set(currentLyricItemAtom, null);
-        if (this.appConfig.getConfig("lyric.showStatusBarLyric")) {
-            desktopLyricBridge.setLyric(this.buildIdleLyricFrame());
-        }
-    }
-
-    private async refreshLyric(skipFetchLyricSourceIfSame: boolean = true, ignoreProgress: boolean = false) {
-        const currentMusicItem = this.trackPlayer.currentMusic;
-
-        // 如果没有当前音乐项，重置歌词状态
-        if (!currentMusicItem) {
-            this.setLyricAsNoLyricState();
-            return;
-        }
-
-        try {
-            let lrcSource: ILyric.ILyricSource | null;
-
-            if (skipFetchLyricSourceIfSame && this.lyricParser && this.trackPlayer.isCurrentMusic(this.lyricParser.musicItem)) {
-                lrcSource = this.lyricParser.lyricSource ?? null;
-            } else {
-                // 重置歌词状态
-                this.setLyricAsLoadingState();
-
-                lrcSource = (await this.pluginManager.getByMedia(currentMusicItem)?.methods?.getLyric(currentMusicItem)) ?? null;
-            }
-
-            // 切换到其他歌曲了, 直接返回
-            if (!this.trackPlayer.isCurrentMusic(currentMusicItem)) {
-                return;
-            }
-
-            // 如果歌词源不存在，并且开启自动搜索歌词
-            if (!lrcSource && this.appConfig.getConfig("lyric.autoSearchLyric")) {
-                // 重置歌词状态
-                this.setLyricAsLoadingState();
-
-                lrcSource = await this.searchSimilarLyric(currentMusicItem);
-            }
-
-            // 切换到其他歌曲了, 直接返回
-            if (!this.trackPlayer.isCurrentMusic(currentMusicItem)) {
-                return;
-            }
-
-            // 如果源不存在，恢复默认设置
-            if (!lrcSource) {
-                this.setLyricAsNoLyricState();
-                this.lyricParser = null;
-                return;
-            }
-
-            this.lyricParser = new LyricParser(lrcSource.rawLrc!, {
-                extra: {
-                    offset: (getMediaExtraProperty(currentMusicItem, "lyricOffset") || 0) * -1,
-                },
-                musicItem: currentMusicItem,
-                lyricSource: lrcSource,
-                translation: lrcSource.translation,
-            });
-
-            getDefaultStore().set(lyricStateAtom, {
-                loading: false,
-                lyrics: this.lyricParser.getLyricItems(),
-                hasTranslation: !!lrcSource.translation,
-                meta: this.lyricParser.getMeta(),
-            });
-
-            let currentLyric: IParsedLrcItem | null;
-            if (ignoreProgress) {
-                currentLyric = this.lyricParser.getLyricItems()?.[0] ?? null;
-            } else {
-                const progress = await this.trackPlayer.getProgress();
-                // getProgress 是异步的，等待期间可能已切歌；此时丢弃旧歌的
-                // 歌词行，避免它短暂写到新歌上。
-                if (!this.trackPlayer.isCurrentMusic(currentMusicItem)) {
-                    return;
-                }
-                currentLyric = this.lyricParser.getPosition(progress.position);
-            }
-            getDefaultStore().set(currentLyricItemAtom, currentLyric || null);
-
-            if (this.appConfig.getConfig("lyric.showStatusBarLyric")) {
-                if (currentLyric) {
-                    const items = this.lyricParser.getLyricItems();
-                    desktopLyricBridge.setLyric({
-                        original: currentLyric.lrc ?? "",
-                        translation: currentLyric.translation ?? "",
-                        hasTranslation: !!this.lyricParser.hasTranslation,
-                        next: items[currentLyric.index + 1]?.lrc ?? "",
-                    });
-                } else {
-                    desktopLyricBridge.setLyric(this.buildIdleLyricFrame());
-                }
-            }
-        } catch {
-            if (this.trackPlayer.isCurrentMusic(currentMusicItem)) {
-                this.lyricParser = null;
-                this.setLyricAsNoLyricState();
-            }
-        }
-    }
-
-    /**
-     * 检索最接近的歌词
-     * @param musicItem 
-     * @returns 
-     */
-    private async searchSimilarLyric(musicItem: IMusic.IMusicItem) {
-        const keyword = musicItem.alias || musicItem.title;
-        const plugins = this.pluginManager.getSearchablePlugins("lyric");
-
-        let distance = Infinity;
-        let minDistanceMusicItem;
-        let targetPlugin: Plugin | null = null;
-
-        for (let plugin of plugins) {
-            // 如果插件不是当前音乐的插件，或者当前音乐不是正在播放的音乐，则跳过
-            if (
-                !this.trackPlayer.isCurrentMusic(musicItem)
-            ) {
-                return null;
-            }
-
-            if (plugin.name === musicItem.platform) {
-                // 如果插件是当前音乐的插件，则跳过
-                continue;
-            }
-
-            const results = await plugin.methods
-                .search(keyword, 1, "lyric")
-                .catch(() => null);
-
-            // 取前两个
-            const firstTwo = results?.data?.slice(0, 2) || [];
-
-            for (let item of firstTwo) {
-                if (
-                    item.title === keyword &&
-                    item.artist === musicItem.artist
-                ) {
-                    distance = 0;
-                    minDistanceMusicItem = item;
-                    targetPlugin = plugin;
-                    break;
-                } else {
-                    const dist =
-                        minDistance(keyword, musicItem.title) +
-                        minDistance(item.artist, musicItem.artist);
-                    if (dist < distance) {
-                        distance = dist;
-                        minDistanceMusicItem = item;
-                        targetPlugin = plugin;
-                    }
-                }
-            }
-
-            if (distance === 0) {
-                break;
-            }
-        }
-
-        if (minDistanceMusicItem && targetPlugin) {
-            return await targetPlugin.methods
-                .getLyric(minDistanceMusicItem)
-                .catch(() => null);
-        }
-
-        return null;
-    }
-
+/** core 的行 → FT 组件认识的行（字段名不同，时间单位都是秒） */
+function toParsedItems(lines: LyricLine[]): IParsedLrcItem[] {
+    return lines.map((line, index) => ({
+        time: line.time,
+        lrc: line.text,
+        translation: line.translation,
+        index,
+    }));
 }
 
-const lyricManager = new LyricManager();
+function toParsedItem(line: LyricLine, index: number): IParsedLrcItem {
+    return {
+        time: line.time,
+        lrc: line.text,
+        translation: line.translation,
+        index,
+    };
+}
+
+function toLyricState(state: LyricState): ILyricState {
+    return {
+        // 有词就不算 loading：core 在「已解析出行」时会把 status 切成 loaded，
+        // 但万一取词与切歌交错出现 loaded + 空行，也不让页面卡在转圈上
+        loading: state.status === "loading" && state.lines.length === 0,
+        lyrics: toParsedItems(state.lines),
+        hasTranslation: state.hasTranslation,
+        meta: state.meta as Record<string, string>,
+    };
+}
+
+class LyricFacade {
+    /** 保留旧接口形状：依赖由 core/lyric 在引擎装配阶段注入，这里无需接 */
+    injectDependencies(..._deps: unknown[]): void {}
+
+    /** 保留旧接口形状：core/lyric.setup 由上游 bootstrap 调用 */
+    setup(): void {}
+
+    get lyricState(): ILyricState {
+        return toLyricState(getDefaultStore().get(lyricAtom));
+    }
+
+    get currentLyricItem(): IParsedLrcItem | null {
+        const active = getDefaultStore().get(currentLineAtom);
+        return active.line ? toParsedItem(active.line, active.index) : null;
+    }
+
+    /** 关联歌词：把搜索到的另一首（source）作为当前歌（target）的歌词来源 */
+    associateLyric(
+        musicItem: unknown,
+        linkToMusicItem: unknown,
+    ): Promise<boolean> {
+        return lyric.associateLyric(
+            musicItem as unknown as MusicItem,
+            linkToMusicItem as unknown as MusicItem,
+        );
+    }
+
+    /** 解除关联 / 恢复默认歌词：一并清掉用户自定义的那份 */
+    unassociateLyric(musicItem: unknown): Promise<void> {
+        return lyric.resetLyric(musicItem as unknown as MusicItem);
+    }
+
+    /** 手动时间轴偏移（秒）；正值=提前 */
+    updateLyricOffset(musicItem: unknown, offset: number): void {
+        void musicItem;
+        lyric.commitLyricOffset(offset);
+    }
+
+    /**
+     * 写入本地自定义歌词（原文 / 译文两轨）
+     * core 的自定义词是「原文 + 译文」整体一份，另一轨必须从当前生效的词里取，
+     * 否则单独改译文会把原文冲掉
+     */
+    async uploadLocalLyric(
+        musicItem: unknown,
+        lyricContent: string,
+        type: "raw" | "translation" = "raw",
+    ): Promise<void> {
+        const current = await lyric
+            .getEffectiveLyric(musicItem as unknown as MusicItem)
+            .catch(() => null);
+        const existing = current?.text ?? null;
+
+        const text =
+            type === "raw"
+                ? { rawLrc: lyricContent, translation: existing?.translation }
+                : { rawLrc: existing?.rawLrc ?? "", translation: lyricContent };
+
+        if (!text.rawLrc.trim()) {
+            return;
+        }
+
+        await lyric.setCustomLyric(musicItem as unknown as MusicItem, text);
+    }
+
+    /** 删除本地自定义歌词 → 回落插件默认词 */
+    removeLocalLyric(musicItem: unknown): Promise<void> {
+        return lyric.resetLyric(musicItem as unknown as MusicItem);
+    }
+
+    /** 保留旧接口：状态由 core/lyric 自行刷新，这里无需动作 */
+    refreshLyric(): void {}
+}
+
+const lyricManager = new LyricFacade();
 export default lyricManager;
 
+export const useLyricState = (): ILyricState => toLyricState(useLyric());
 
-export const useLyricState = () => useAtomValue(lyricStateAtom);
-export const useCurrentLyricItem = () => useAtomValue(currentLyricItemAtom);
+export const useCurrentLyricItem = (): IParsedLrcItem | null => {
+    const active = useCurrentLyricLine();
+    return active.line ? toParsedItem(active.line, active.index) : null;
+};

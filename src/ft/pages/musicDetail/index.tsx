@@ -175,25 +175,25 @@ function WidePlayerLayout() {
     }, [width, height]);
 
     /*
-     * 【比例重做】旧版用「左栏高度 - 固定 232dp」反推封面，横屏矮屏上封面只剩
-     * 一百多 dp，而控制区高度是写死的 150dp 左右 —— 结果封面小而控件大，比例失调。
-     *
-     * 现在改成按空间比例分配：左栏 = 标题(固定) + 封面区(flex 2) + 控制区(flex 1)，
-     * 封面区实测后按 min(可用宽 0.92, 可用高 0.94) 求直径，稳定占容器约 2/3。
+     * 【第 3 版：算高度，不再用 flex 抢空间】
+     * 前两版都是让「封面区 / 控制区」按 flex 比例分剩余高度，矮屏上 flex 收缩
+     * 会把控制区压成 0（下面那排键直接消失），封面也会顶到进度条上。
+     * 现在改成：标题、控制区都先实测出真实高度，封面只吃「剩下的」，并给一个
+     * 明确直径 —— 三块是上下排列的固定块，谁也不会压到谁。
      */
-    const [coverBox, setCoverBox] = useState({ width: 0, height: 0 });
-    const discDiameter =
-        coverBox.width > 0
-            ? Math.max(
-                  96,
-                  Math.min(
-                      coverBox.width * 0.92,
-                      coverBox.height * 0.94,
-                      520,
-                  ),
-              )
-            : // 首帧（onLayout 还没回来）按左栏尺寸估算，避免直径 0 闪一下
-              Math.max(96, Math.min(left.width * 0.9, left.height * 0.55, 520));
+    const [titleH, setTitleH] = useState(0);
+    const [controlH, setControlH] = useState(0);
+
+    const gap = rpx(12);
+    const availH = (left.height || stage.height) - titleH - controlH - gap * 2;
+    const discDiameter = Math.max(
+        88,
+        Math.min(
+            (left.width || stage.width / 2) * 0.9,
+            Math.max(88, availH),
+            520,
+        ),
+    );
 
     return (
         <View
@@ -238,26 +238,30 @@ function WidePlayerLayout() {
                 }}>
                 {/* 横屏左栏：歌名在【封面顶部】——封面下不再压歌名（旧版放下方
                     既挤占封面又不符合用户预期）。标题与封面之间留出呼吸间隙，不顶拢。 */}
-                <WideSongTitle />
+                <View
+                    onLayout={e => {
+                        const h = e.nativeEvent.layout.height;
+                        if (h > 0) setTitleH(h);
+                    }}>
+                    <WideSongTitle />
+                </View>
                 {/* 封面区 flex 2：实测自身尺寸后按 min(宽,高) 定直径，占容器约 2/3 */}
                 <View
-                    style={styles.wideCoverStage}
-                    onLayout={e => {
-                        const { width: w, height: h } = e.nativeEvent.layout;
-                        if (w > 0 && h > 0) {
-                            setCoverBox(prev =>
-                                prev.width === w && prev.height === h
-                                    ? prev
-                                    : { width: w, height: h },
-                            );
-                        }
-                    }}>
+                    style={[
+                        styles.wideCoverStage,
+                        { height: discDiameter },
+                    ]}>
                     <RoundCover
                         diameter={discDiameter}
                         onPress={() => navigate(ROUTE_PATH.LYRIC_DETAIL)}
                     />
                 </View>
-                <View style={styles.wideControlBlock}>
+                <View
+                    style={styles.wideControlBlock}
+                    onLayout={e => {
+                        const h = e.nativeEvent.layout.height;
+                        if (h > 0) setControlH(h);
+                    }}>
                     <PlayerBottom compact />
                 </View>
             </View>
@@ -377,8 +381,10 @@ const styles = responsiveStyles(() =>
     },
     wideCoverStage: {
         width: "100%",
-        flex: 2,
-        minHeight: 0,
+        // 高度由 JS 算出后直接写死（见 discDiameter）：不再用 flex 抢剩余高度，
+        // 否则矮屏上它会把下面的控制区挤没
+        flexGrow: 0,
+        flexShrink: 0,
         alignItems: "center",
         justifyContent: "center",
     },
@@ -396,11 +402,12 @@ const styles = responsiveStyles(() =>
     titleGroup: {
         width: "100%",
         alignItems: "center",
-        marginTop: rpx(8),
-        marginBottom: rpx(10),
+        // 贴住安全区顶部：横屏高度紧张，标题不再往下压
+        marginTop: 0,
+        marginBottom: rpx(6),
     },
     wideTitle: {
-        fontSize: rpx(34),
+        fontSize: rpx(30),
         fontWeight: "800",
         includeFontPadding: false,
     },
@@ -411,8 +418,9 @@ const styles = responsiveStyles(() =>
     },
     wideControlBlock: {
         width: "100%",
-        flex: 1,
-        minHeight: 0,
+        // 控制区按内容自身高度参与布局（实测后上报），不再 flex 抢高度
+        flexGrow: 0,
+        flexShrink: 0,
         justifyContent: "center",
         // 封面与控制区之间留呼吸距，避免控件顶到封面
         marginTop: rpx(10),

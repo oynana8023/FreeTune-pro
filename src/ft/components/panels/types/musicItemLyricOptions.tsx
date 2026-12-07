@@ -5,10 +5,8 @@ import ListItem from "@ft/base/listItem";
 import ThemeText from "@ft/base/themeText";
 import PanelBase from "@ft/components/panels/base/panelBase";
 import { hidePanel } from "@ft/components/panels/usePanel";
-import desktopLyricBridge from "@ft/core/desktopLyricBridge";
 import lyricManager from "@ft/core/lyricManager";
 import { useI18N } from "@ft/i18n";
-import LyricUtil from "@ft/native/lyricUtil";
 import { ROUTE_PATH, useNavigate } from "@ft/router";
 import { ImgAsset } from "@ft/tokens/assetsConst";
 import { iconSizeConst } from "@ft/tokens/uiConst";
@@ -23,6 +21,7 @@ import { FlatList } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Config from "@/compat/appConfig";
+import { floatingLyric } from "@/core/floatingLyric";
 
 
 interface IMusicItemLyricOptionsProps {
@@ -72,23 +71,17 @@ export default function MusicItemLyricOptions(
         },
         {
             icon: "lyric", title: t("panel.musicItemLyricOptions.toggleDesktopLyric", {
-                status: Config.getConfig("lyric.showStatusBarLyric")
+                status: Config.getConfig("floatingLyric.enabled")
                     ? t("panel.musicItemLyricOptions.disableDesktopLyric")
                     : t("panel.musicItemLyricOptions.enableDesktopLyric"),
             }),
             async onPress() {
-                const showStatusBarLyric = Config.getConfig("lyric.showStatusBarLyric");
-                if (!showStatusBarLyric) {
-                    const enabled = await desktopLyricBridge.enable();
-                    if (enabled) {
-                        Toast.success(t("panel.musicItemLyricOptions.desktopLyricEnabled"));
-                    } else {
-                        LyricUtil.requestSystemAlertPermission().finally(() => {
-                            Toast.warn(t("panel.musicItemLyricOptions.desktopLyricPermissionError"));
-                        });
-                    }
+                const enabled = Config.getConfig("floatingLyric.enabled");
+                if (!enabled) {
+                    await floatingLyric.enable();
+                    Toast.success(t("panel.musicItemLyricOptions.desktopLyricEnabled"));
                 } else {
-                    desktopLyricBridge.disable();
+                    floatingLyric.disable();
                     Toast.success(t("panel.musicItemLyricOptions.desktopLyricDisabled"));
                 }
                 hidePanel();

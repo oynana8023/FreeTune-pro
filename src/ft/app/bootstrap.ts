@@ -10,11 +10,11 @@
  */
 
 
-import desktopLyricBridge from "@ft/core/desktopLyricBridge";
 import { runLegacyMigration } from "@ft/core/legacyMigration";
 import localMusicSheet from "@ft/core/localMusicSheet";
 import lyricManager from "@ft/core/lyricManager";
 import musicHistory from "@ft/core/musicHistory";
+import Theme from "@ft/theme";
 import { errorLog, trace } from "@ft/utils/log";
 import {
     refreshNotificationButtons,
@@ -27,11 +27,6 @@ import PluginManager from "@/compat/pluginManager";
 import TrackPlayer from "@/compat/trackPlayer";
 import { floatingLyric } from "@/core/floatingLyric";
 
-/** 桌面悬浮歌词开关的当前态（配置为唯一真源，卡片状态由 bridge 负责） */
-function isDesktopLyricEnabled(): boolean {
-    return Boolean(Config.getConfig("lyric.showStatusBarLyric"));
-}
-
 let started = false;
 
 /** 业务层接线：幂等，重复调用直接返回 */
@@ -43,10 +38,10 @@ export async function bootstrapFreeTune(): Promise<void> {
 
     try {
         // 1. 依赖注入（参数是旧接口形状，compat 对象结构等价，类型上做一次收口）
-        desktopLyricBridge.injectDependencies(
-            TrackPlayer as never,
-            Config as never,
-        );
+        // 主题必须在首渲染之后的第一个钩子里恢复：store 初值是亮色，
+        // 用户选过夜间/自定义/背景图的偏好都要在这里对齐
+        Theme.setup();
+
         musicHistory.injectDependencies(Config as never);
         lyricManager.injectDependencies(
             TrackPlayer as never,
@@ -55,7 +50,6 @@ export async function bootstrapFreeTune(): Promise<void> {
         );
 
         // 2. 启动各服务
-        desktopLyricBridge.setup();
         // 下载成品由 core/localMusic.addFile 直接入库，不再往 legacy 镜像一份
         lyricManager.setup();
         await musicHistory.setup();
@@ -64,28 +58,30 @@ export async function bootstrapFreeTune(): Promise<void> {
         // 后台跑、不阻塞启动；内部幂等（成功才写旗标），失败下次启动重试
         void runLegacyMigration().catch(() => undefined);
 
-        // 3. 关掉上游自带的悬浮歌词窗口（上游 bootstrap 会 setup 它）：
-        //    FreeTune 的悬浮窗由 desktopLyricBridge + 自有原生实现承载，
-        //    两套同开会互相盖住，所以这里强制只留我们的一套。
+        // 3. 悬浮歌词只留上游那一套（core/floatingLyric + 原生浮层）。
+        //    我们自研的桌面歌词卡（desktopLyricBridge + lyricUtil）已整体下线：
+        //    两套同开会互相盖住，还各自带一条独立的崩溃面。旧开关一次性迁移过来，
+        //    之后以 upstream 的 floatingLyric.enabled 为唯一真源。
         try {
-            floatingLyric.disable();
+            if (
+                Config.getConfig<boolean>("lyric.showStatusBarLyric") &&
+                !Config.getConfig<boolean>("floatingLyric.enabled")
+            ) {
+                await floatingLyric.enable();
+            }
         } catch (e) {
-            trace("关闭上游悬浮歌词失败（无影响）", e);
+            trace("迁移悬浮歌词开关失败（无影响）", e);
         }
 
-        // 4. 通知栏五键：歌词键 = 桌面悬浮歌词开关
+        // 4. 通知栏五键：歌词键 = 上游悬浮歌词开关
         registerDesktopLyricControl({
-            isEnabled: isDesktopLyricEnabled,
+            isEnabled: () =>
+                Boolean(Config.getConfig("floatingLyric.enabled")),
             setEnabled: async (enabled: boolean) => {
                 if (enabled) {
-                    const ok = await desktopLyricBridge.enable();
-                    if (!ok) {
-                        // 无悬浮窗权限：开关回弹，交由设置页提示并申请
-                        refreshNotificationButtons();
-                        return false;
-                    }
+                    await floatingLyric.enable();
                 } else {
-                    desktopLyricBridge.disable();
+                    floatingLyric.disable();
                 }
                 refreshNotificationButtons();
                 return true;

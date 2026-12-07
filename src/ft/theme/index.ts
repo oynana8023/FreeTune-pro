@@ -80,7 +80,12 @@ interface IBackgroundInfo {
     opacity?: number;
 }
 
-const themeStore = new GlobalState(darkTheme);
+/**
+ * 初始值必须是亮色：Theme.setup() 由业务启动序列调用，而首渲染早于它。
+ * 原来初值是 darkTheme，setup 从未被调用时整 App 永远停在夜间——
+ * 这就是「每次启动默认暗黑」的根因。
+ */
+const themeStore = new GlobalState(lightTheme);
 const backgroundStore = new GlobalState<IBackgroundInfo | null>(null);
 
 function setup() {

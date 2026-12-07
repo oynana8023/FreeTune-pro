@@ -127,6 +127,11 @@ class FloatingLyricCardView(
 
     private var fontSizeDp = 18f
     private var fontSizeSteps: List<Int> = listOf(18)
+    /** 暖阳皮肤底色（#2E211A） */
+    private val WARM_SURFACE_R = 0x2E
+    private val WARM_SURFACE_G = 0x21
+    private val WARM_SURFACE_B = 0x1A
+
     private var textColorOptions: List<String> = emptyList()
     private var backgroundOpacity = 0.32
     private var showTranslation = false
@@ -573,8 +578,15 @@ class FloatingLyricCardView(
         } else {
             backgroundOpacity
         }
+        // FreeTune 暖阳皮肤：卡片底色原来是纯黑玻璃，这里换成暖咖啡深玻璃，
+        // 与 App 的暖阳色板同源（暖橘文字 #FFE7BC 在上面更柔、不像黑底那么刺眼）
         surface.setColor(
-            Color.argb((opacity * 255 * visible).roundToInt().coerceIn(0, 255), 0, 0, 0),
+            Color.argb(
+                (opacity * 255 * visible).roundToInt().coerceIn(0, 255),
+                WARM_SURFACE_R,
+                WARM_SURFACE_G,
+                WARM_SURFACE_B,
+            ),
         )
         val strokeAlpha = ((if (dragging) DRAG_STROKE_ALPHA else STROKE_ALPHA) * visible)
             .roundToInt()

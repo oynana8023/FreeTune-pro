@@ -204,7 +204,7 @@ export const configDefaults: Partial<ConfigSchema> = {
     'lyric.showTranslation': false,
     'floatingLyric.enabled': false,
     'floatingLyric.mode': 'desktop',
-    'floatingLyric.textColor': '#FFFFFF',
+    'floatingLyric.textColor': '#FFE7BC',
     'floatingLyric.desktop.fontSize': 18,
     'floatingLyric.desktop.backgroundOpacity': 0.55,
     // 可移动范围（安全区高 − 卡片高）的 18%：上半屏靠上，避开状态栏与底部手势区
