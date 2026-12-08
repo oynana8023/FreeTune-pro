@@ -11,9 +11,11 @@ interface ISimpleDialogProps {
     okText?: string;
     cancelText?: string;
     onOk?: () => void;
+    /** 取消 / 点遮罩 / 返回键关闭时回调：用于把「取消」也回传给调用方（Promise 化场景） */
+    onCancel?: () => void;
 }
 export default function SimpleDialog(props: ISimpleDialogProps) {
-    const { title, content, onOk, okText, cancelText } = props;
+    const { title, content, onOk, okText, cancelText, onCancel } = props;
 
     const { t } = useI18N();
 
@@ -22,7 +24,10 @@ export default function SimpleDialog(props: ISimpleDialogProps) {
             {
                 title: cancelText ?? t("common.cancel"),
                 type: "normal",
-                onPress: hideDialog,
+                onPress() {
+                    onCancel?.();
+                    hideDialog();
+                },
             },
             {
                 title: okText ?? t("common.confirm"),

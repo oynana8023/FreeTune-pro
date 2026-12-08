@@ -2,7 +2,6 @@
  * 启动序列：装配 container，再执行 pluginManager 和 player 的 setup
  * 同步装配与主题恢复在首次渲染前完成；异步 setup 不阻塞首屏，插件列表由 pluginsAtom 反应式更新
  */
-import { showToast } from '@/components/overlay';
 import { appWidget } from '@/core/appWidget';
 import { audioEffect } from '@/core/audioEffect';
 import { download } from '@/core/download';
@@ -15,6 +14,7 @@ import { playlist } from '@/core/playlist';
 import { pluginManager } from '@/core/plugin';
 import { sessionLyric } from '@/core/sessionLyric';
 import { sleepTimer } from '@/core/sleepTimer';
+import Toast from '@/ft/utils/toast';
 import { t } from '@/i18n';
 
 import { assembleContainer } from '../container';
@@ -60,7 +60,7 @@ export async function bootstrap(): Promise<void> {
     player.subscribeError(error => {
         const messageKey = PLAYBACK_ERROR_TOAST[error.code];
         if (messageKey) {
-            showToast(t(messageKey), { type: 'error' });
+            Toast.warn(t(messageKey));
         }
     });
     player.subscribePlaybackStarted(item => history.add(item));

@@ -5,15 +5,16 @@
  */
 import { AppState, ToastAndroid } from 'react-native';
 
-import { closeBlockingOverlays, showToast } from '@/components/overlay';
 import { floatingLyric } from '@/core/floatingLyric';
 import { showPanel } from '@/ft/components/panels/usePanel';
+import { showConfirm } from '@/ft/utils/confirm';
+import { closeAllOverlays } from '@/ft/utils/overlays';
+import Toast from '@/ft/utils/toast';
 import { localeAtom, t } from '@/i18n';
 import { os } from '@/infra/device';
 import { navigationRef } from '@/infra/navigation';
 import systemGates from '@/infra/systemGates';
 import { atomStore } from '@/utils/atomStore';
-import { showConfirmDialog } from '@/widgets/overlays/ConfirmDialog';
 
 /** 组装当前语言下的浮层文案（原生零文案，全部由此下发） */
 function buildLabels(): Parameters<typeof floatingLyric.setLabels>[0] {
@@ -60,7 +61,7 @@ async function guideOverlayPermission(): Promise<void> {
         }
         return;
     }
-    const ok = await showConfirmDialog({
+    const ok = await showConfirm({
         title: t('floatingLyricPermissionDialog.title'),
         message: t('floatingLyricPermissionDialog.message'),
         confirmText: t('floatingLyricPermissionDialog.confirm'),
@@ -69,9 +70,7 @@ async function guideOverlayPermission(): Promise<void> {
         try {
             await systemGates.openOverlaySettings();
         } catch {
-            showToast(t('floatingLyricPermissionDialog.openSettingsFailed'), {
-                type: 'error',
-            });
+            Toast.warn(t('floatingLyricPermissionDialog.openSettingsFailed'));
         }
     }
 }
@@ -81,7 +80,7 @@ export function subscribeFloatingLyricRequests(): void {
     floatingLyric.subscribeSettingsRequest(() => {
         // 原生齿轮事件统一指向 ft 的悬浮歌词设置面板（遗留那套已删除）：
         // 同一批 config key 只保留一套 UI，避免「同一个功能两种界面」
-        closeBlockingOverlays();
+        closeAllOverlays();
         showPanel('DesktopLyricStyle');
     });
     floatingLyric.subscribePermissionRequest(() => {
@@ -91,7 +90,7 @@ export function subscribeFloatingLyricRequests(): void {
         // 导航树未就绪（冷启动途中）就跳过，用户落在启动后的默认页
         if (navigationRef.isReady()) {
             // 栈顶已是正在播放页时 navigate 复用原 key、导航不会清场，外部入口自己清
-            closeBlockingOverlays();
+            closeAllOverlays();
             navigationRef.navigate("music-detail");
         }
     });

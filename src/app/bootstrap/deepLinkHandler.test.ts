@@ -4,20 +4,28 @@
  */
 import { AppState, Linking } from 'react-native';
 
-import { closeBlockingOverlays, showToast } from '@/components/overlay';
 import { appWidget } from '@/core/appWidget';
 import { localMusic } from '@/core/localMusic';
 import { player } from '@/core/player';
+import { closeAllOverlays as closeBlockingOverlays } from '@/ft/utils/overlays';
+import Toast from '@/ft/utils/toast';
 import { navigationRef } from '@/infra/navigation';
 
 import { activateDeepLinkHandling, captureDeepLinks } from './deepLinkHandler';
 
 import type { MusicItem } from '@/types';
 
-jest.mock('@/components/overlay', () => ({
-    closeBlockingOverlays: jest.fn(),
-    showToast: jest.fn(),
+jest.mock('@ft/utils/overlays', () => ({
+    closeAllOverlays: jest.fn(),
 }));
+jest.mock('@ft/utils/toast', () => ({
+    __esModule: true,
+    default: {
+        success: jest.fn(),
+        warn: jest.fn(),
+    },
+}));
+const showToast = Toast.warn;
 jest.mock('@/core/appWidget', () => ({
     appWidget: { consumeNowPlayingRequest: jest.fn(async () => false) },
 }));
@@ -144,9 +152,7 @@ it('换歌被拒（当前曲仍是旧曲）：只在接管前清一次，不再�
     await flush();
     expect(closeBlockingOverlays).toHaveBeenCalledTimes(1);
     expect(navigationRef.navigate).not.toHaveBeenCalled();
-    expect(showToast).toHaveBeenCalledWith('localMusic.openFileFailed', {
-        type: 'error',
-    });
+    expect(showToast).toHaveBeenCalledWith('localMusic.openFileFailed');
 });
 
 it('文件解析失败：不清场、不换歌', async () => {
