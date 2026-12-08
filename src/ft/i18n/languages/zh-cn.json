@@ -1024,5 +1024,6 @@
     "poster2.effect.outline": "描边",
     "poster2.effect.glow": "柔光",
     "poster2.mask": "暗角强度",
-    "newAlbum.empty": "没有获取到新碟"
+    "newAlbum.empty": "没有获取到新碟",
+    "panel.importMusicSheet.emptyInput": "先粘贴链接或曲目 ID"
 }

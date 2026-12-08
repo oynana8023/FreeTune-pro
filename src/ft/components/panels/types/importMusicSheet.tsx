@@ -118,6 +118,12 @@ export default function ImportMusicSheet() {
             hints: (plugin as any).instance?.hints?.importMusicSheet,
             maxLength: 1000,
             async onOk(text, closePanel) {
+                // 空输入不关面板、不发给插件：插件对空串的行为各不一样（有的直接抛错、
+                // 有的返回整个推荐歌单），先挡在本地最稳
+                if (!text.trim()) {
+                    Toast.warn(t("panel.importMusicSheet.emptyInput"));
+                    return;
+                }
                 closePanel();
                 const { item, list, owner } = importMethodsOf(plugin);
                 try {
@@ -149,9 +155,14 @@ export default function ImportMusicSheet() {
             placeholder: t("panel.importMusicSheet.autoPlaceholder"),
             maxLength: 1000,
             async onOk(text, closePanel) {
+                const text2 = text.trim();
+                if (!text2) {
+                    Toast.warn(t("panel.importMusicSheet.emptyInput"));
+                    return;
+                }
                 closePanel();
                 Toast.success(t("panel.importMusicSheet.importing"));
-                const detected = await detectAcrossPlugins(text.trim(), validPlugins);
+                const detected = await detectAcrossPlugins(text2, validPlugins);
                 if (!detected) {
                     Toast.warn(t("panel.importMusicSheet.invalidLink"));
                     return;

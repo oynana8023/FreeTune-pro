@@ -80,6 +80,9 @@ function handleButton(button: CustomNotificationButtonId): void {
         case 'off':
             // 开着状态栏条时先换回卡片形态，两者互斥
             config.set('floatingLyric.mode', 'desktop');
+            // 开启即解锁：锁定态会隐藏浮层上的按键，若沿用上次的锁定，
+            // 用户从通知栏打开后又只能去浮层解锁，而浮层是锁死的——表现为「怎么点都在上锁」
+            config.set('floatingLyric.desktop.locked', false);
             // 无悬浮窗权限时 core 发权限引导事件，由 floatingLyricHandlers 接管：
             // 前台弹说明对话框，后台（通知栏点的这一下）直接跳系统权限页
             floatingLyric.enable().catch(() => {});

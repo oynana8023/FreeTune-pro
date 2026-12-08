@@ -16,11 +16,6 @@ import lyricManager from "@ft/core/lyricManager";
 import musicHistory from "@ft/core/musicHistory";
 import Theme from "@ft/theme";
 import { errorLog, trace } from "@ft/utils/log";
-import {
-    refreshNotificationButtons,
-    registerDesktopLyricControl,
-    syncNotificationButtons,
-} from "@ft/utils/syncNotificationButtons";
 
 import Config from "@/compat/appConfig";
 import PluginManager from "@/compat/pluginManager";
@@ -73,25 +68,11 @@ export async function bootstrapFreeTune(): Promise<void> {
             trace("迁移悬浮歌词开关失败（无影响）", e);
         }
 
-        // 4. 通知栏五键：歌词键 = 上游悬浮歌词开关
-        registerDesktopLyricControl({
-            isEnabled: () =>
-                Boolean(Config.getConfig("floatingLyric.enabled")),
-            setEnabled: async (enabled: boolean) => {
-                if (enabled) {
-                    // 开启即解锁：锁定态会隐藏浮层上的所有按键，若沿用上次的锁定，
-                    // 用户从通知栏/设置打开后又只能去浮层……而浮层是锁死的，
-                    // 表现为「怎么点都在上锁」。开关本身就是意图，先解锁再显示。
-                    Config.setConfig("floatingLyric.desktop.locked", false);
-                    await floatingLyric.enable();
-                } else {
-                    floatingLyric.disable();
-                }
-                refreshNotificationButtons();
-                return true;
-            },
-        });
-        syncNotificationButtons();
+        // 4. 通知栏五键由 `src/app/bootstrap/customNotificationButtons.ts` 统一负责
+        //    （表结构 / 点击处理 / 状态订阅都在那一处）。
+        //    这里曾有一份重复实现（@ft/utils/syncNotificationButtons），两处同时
+        //    subscribeCustomNotificationButton 会让一次点击执行两遍——收藏点了等于没点、
+        //    歌词键开了又关。已整份删除，只保留 app 侧这一份。
     } catch (e) {
         // 业务层初始化失败不阻断引擎（音乐仍可播放），但必须留痕
         trace("FreeTune 业务层启动失败");

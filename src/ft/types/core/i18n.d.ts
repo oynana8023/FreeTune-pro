@@ -629,6 +629,7 @@ export interface ILanguageData {
     "panel.importMusicSheet.autoHint": string;
     "panel.importMusicSheet.autoPlaceholder": string;
     "panel.importMusicSheet.pickPlatform": string;
+    "panel.importMusicSheet.emptyInput": string; // 空输入提示
     "toast.updateSheetSuccess": string;
     "toast.openUrlFail": string;
     "toast.noTranslation": string;

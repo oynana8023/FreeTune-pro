@@ -314,13 +314,13 @@ function DesktopSidebar() {
 
             {/* 底部：当前播放歌曲卡片
                 折叠态**不渲染**：窄栏里那块封面+按钮会一直占着底部，
-                用户要求收起后底部彻底干净（展开后再恢复完整播放卡） */}
+                用户要求收起后底部彻底干净（展开后再恢复完整播放卡）。
+                因此这块里不再写 collapsed 分支——它只会在展开态渲染。 */}
             {collapsed ? null : (
             <View style={styles.footer}>
                 <View
                     style={[
                         styles.miniPlayer,
-                        collapsed && styles.miniPlayerCollapsed,
                         {
                             backgroundColor: palette.surfaceMuted,
                             borderColor: palette.divider,
@@ -336,7 +336,6 @@ function DesktopSidebar() {
                         onPress={onCardPress}
                         style={({ pressed }) => [
                             styles.miniInfoRow,
-                            collapsed && styles.miniInfoRowCollapsed,
                             { opacity: pressed ? 0.7 : 1 },
                         ]}>
                         <FastImage
@@ -344,8 +343,7 @@ function DesktopSidebar() {
                             source={artwork}
                             placeholderSource={ImgAsset.albumDefault}
                         />
-                        {!collapsed ? (
-                            <View style={styles.miniInfo}>
+                        <View style={styles.miniInfo}>
                                 <Text
                                     numberOfLines={1}
                                     style={[
@@ -362,17 +360,12 @@ function DesktopSidebar() {
                                     ]}>
                                     {musicItem?.artist ?? "Free Tune"}
                                 </Text>
-                            </View>
-                        ) : null}
+                        </View>
                     </Pressable>
 
-                    {collapsed || controlsOpen ? (
-                        <View
-                            style={[
-                                styles.miniControls,
-                                collapsed && styles.miniControlsCollapsed,
-                            ]}>
-                            {!collapsed && controlsOpen ? (
+                    {controlsOpen ? (
+                        <View style={styles.miniControls}>
+                            {controlsOpen ? (
                                 <Pressable
                                     accessibilityRole="button"
                                     accessibilityLabel={t("sidebar.previous")}
@@ -388,7 +381,7 @@ function DesktopSidebar() {
                                     />
                                 </Pressable>
                             ) : null}
-                            {collapsed || controlsOpen ? (
+                            {controlsOpen ? (
                                 <Pressable
                                     accessibilityRole="button"
                                     accessibilityLabel={
@@ -415,7 +408,7 @@ function DesktopSidebar() {
                                     />
                                 </Pressable>
                             ) : null}
-                            {!collapsed && controlsOpen ? (
+                            {controlsOpen ? (
                                 <Pressable
                                     accessibilityRole="button"
                                     accessibilityLabel={t("sidebar.next")}
@@ -540,16 +533,9 @@ const styles = StyleSheet.create({
         borderRadius: 16,
         borderWidth: StyleSheet.hairlineWidth,
     },
-    miniPlayerCollapsed: {
-        paddingHorizontal: 6,
-        alignItems: "center",
-    },
     miniInfoRow: {
         flexDirection: "row",
         alignItems: "center",
-    },
-    miniInfoRowCollapsed: {
-        justifyContent: "center",
     },
     miniCover: {
         width: 44,
@@ -574,9 +560,6 @@ const styles = StyleSheet.create({
         alignItems: "center",
         justifyContent: "center",
         marginTop: 6,
-    },
-    miniControlsCollapsed: {
-        width: "100%",
     },
     miniCtrlBtn: {
         width: 44,

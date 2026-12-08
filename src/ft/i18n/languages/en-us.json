@@ -1024,5 +1024,6 @@
     "poster2.effect.outline": "Outline",
     "poster2.effect.glow": "Glow",
     "poster2.mask": "Vignette",
-    "newAlbum.empty": "No new releases"
+    "newAlbum.empty": "No new releases",
+    "panel.importMusicSheet.emptyInput": "Paste a link or track ID first"
 }
