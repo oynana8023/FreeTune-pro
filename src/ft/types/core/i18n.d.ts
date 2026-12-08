@@ -1021,6 +1021,10 @@ export interface ILanguageData {
     "mv.retry": string;
     "mv.otherVersions": string;
     "mv.notFound": string;
+    "mv.comments": string;
+    "mv.hideComments": string;
+    "mv.fullscreen": string;
+    "mv.commentsUnsupported": string;
     "newAlbum.empty": string;
     "posterLyric.title": string;
     "posterLyric.confirm": string;

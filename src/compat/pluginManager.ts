@@ -10,6 +10,7 @@ import {
 } from '@ft/core/legacyPlugin';
 import { useEffect, useMemo, useReducer } from 'react';
 
+import { hasPluginAbility } from '@/compat/pluginAbility';
 import { pluginManager } from '@/core/plugin';
 import { PluginCapability } from '@/core/plugin/capabilities';
 import {
@@ -35,9 +36,6 @@ function legacy(p: Plugin): ILegacyPlugin {
 function resolve(key: PluginKey | ILegacyPlugin): Plugin | undefined {
     return toRawPlugin(key, hash => pluginManager.getAll().find(p => p.hash === hash));
 }
-
-/** 旧插件（FreeTune 生态）里表达「导入歌单」的方法名，任一声明即视为具备该能力 */
-export const LEGACY_IMPORT_METHODS = ['importMusicSheet', 'importPlaylist', 'importMusicItem'] as const;
 
 /** 按用户自定义顺序排好的全部插件（未启用排在后面） */
 function sortPlugins(list: Plugin[]): Plugin[] {
@@ -89,14 +87,9 @@ const pluginManagerCompat = {
         return sortPlugins(
             pluginManager.getAll().filter(p => {
                 if (!pluginManager.isEnabled(p.platform)) return false;
-                return (
-                    (p.supportedMethods as ReadonlySet<string>).has(ability) ||
-                    capabilityImpliedBy(ability as PluginCapability, p.supportedMethods) ||
-                    // 旧插件声明的是 importMusicSheet，上游协议叫 importPlaylist/importMusicItem
-                    (ability === 'importMusicSheet' &&
-                        LEGACY_IMPORT_METHODS.some(m =>
-                            (p.supportedMethods as ReadonlySet<string>).has(m),
-                        ))
+                return hasPluginAbility(
+                    ability,
+                    p.supportedMethods as ReadonlySet<string>,
                 );
             }),
         ).map(legacy);
@@ -285,35 +278,6 @@ const pluginManagerCompat = {
         pluginManagerCompat.setAlternative(key, target ? target.platform : name);
     },
 };
-
-/**
- * 能力 token → 支撑方法 的补判。
- * 上游 capabilities.ts 已内置同一张表，这里只处理「旧代码按方法名当能力用」的情况。
- */
-function capabilityImpliedBy(
-    ability: string,
-    methods: ReadonlySet<keyof unknown> | ReadonlySet<string>,
-): boolean {
-    const m = methods as ReadonlySet<string>;
-    switch (ability) {
-        case 'play':
-            return m.has('getMediaSource');
-        case 'lyric':
-            return m.has('getLyric');
-        case 'topList':
-            return m.has('getTopLists') || m.has('getTopListDetail');
-        case 'recommend':
-            return m.has('getRecommendPlaylistTags') || m.has('getRecommendPlaylistsByTag');
-        case 'album':
-            return m.has('getAlbumInfo');
-        case 'artist':
-            return m.has('getArtistWorks');
-        case 'search':
-            return m.has('search');
-        default:
-            return m.has(ability);
-    }
-}
 
 export default pluginManagerCompat;
 

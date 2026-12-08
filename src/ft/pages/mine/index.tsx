@@ -6,7 +6,6 @@ import Icon, { IIconName } from "@ft/base/icon";
 import IconButton from "@ft/base/iconButton";
 import StatusBar from "@ft/base/statusBar";
 import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
-import MusicBar from "@ft/components/musicBar";
 import { showPanel } from "@ft/components/panels/usePanel";
 import { formatListenDuration, usePlayStats } from "@ft/core/playStats";
 import { useI18N } from "@ft/i18n";
@@ -463,7 +462,6 @@ export default function Mine() {
                 )}
             </View>
             </ScrollView>
-            <MusicBar />
         </VerticalSafeAreaView>
     );
 }

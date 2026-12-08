@@ -1,5 +1,5 @@
 /**
- * MV 播放页
+ * MV 播放页（真全屏）
  *
  * 播放器用 react-native-video（ExoPlayer 后端），与音乐播放共用一套 ExoPlayer 体系，
  * 支持自定义 headers（网易 MV 链需要 Referer/UA）。
@@ -7,26 +7,35 @@
  * 【取链规则】音源返回的 MV 地址带时效签名（约 2 秒失效），
  * 所以进页面才取、重试也重新取，任何缓存都会白屏。
  *
- * 【控件】自绘一套：播放/暂停、可拖动进度条、当前时长/总时长、全屏键。
- * 全屏键不是只改布局：会调原生桥把画面锁成横屏并进沉浸式（藏状态栏/导航栏），
- * 退出全屏再锁回竖屏、恢复系统栏 —— 否则「全屏」在竖屏手机上只是把画面拉伸。
+ * 【画面】视频 resizeMode="cover" 铺满整屏——竖屏也是整屏，
+ * 不再是「顶部 16:9 + 下方一大片黑」。进页面即进沉浸式（藏状态栏/导航栏）；
+ * 横屏键只负责把方向锁成横屏，沉浸式本来就常开。
  *
- * 布局随屏幕分档：
- *  - 竖屏：顶部 16:9 视频 + 下方信息 + 同曲其他版本
- *  - 横屏手机：视频铺满，控件浮层
- *  - 横屏平板：视频居中限宽 1280，避免超宽屏拉成一条
+ * 【评论】竖屏时底部升起评论抽屉（同曲评论，可直接边看边刷），视频在抽屉背后继续整屏播放；
+ * 横屏默认收起抽屉，点控制条上的评论键可浮出。
+ *
+ * 布局分档：
+ *  - 竖屏：整屏视频 + 半屏评论抽屉（可收起）
+ *  - 横屏：整屏视频，抽屉默认收起
+ *  - 横屏平板：视频限宽 1280 居中，避免超宽屏拉成一条
  */
 import Icon from "@ft/base/icon";
+import ListEmpty from "@ft/base/listEmpty";
+import ListFooter from "@ft/base/listFooter";
 import StatusBar from "@ft/base/statusBar";
 import ThemeText from "@ft/base/themeText";
 import { listMusicMVs, resolveMvPlayUrl } from "@ft/core/mv";
 import useOrientation, { useWindowSize } from "@ft/hooks/useOrientation";
 import { useI18N } from "@ft/i18n";
+import Comment from "@ft/pages/musicComments/comment";
+import useComments from "@ft/pages/musicComments/useComments";
 import { ROUTE_PATH, useNavigate, useParams } from "@ft/router";
+import { RequestStateCode } from "@ft/tokens/commonConst";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import { errorLog } from "@ft/utils/log";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import { useNavigation } from "@react-navigation/native";
+import { FlashList } from "@shopify/flash-list";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     ActivityIndicator,
@@ -93,7 +102,7 @@ export default function MvDetail() {
     const orientation = useOrientation();
     const { width, height } = useWindowSize();
     const videoRef = useRef<VideoRef>(null);
-    /** 竖屏时返回键要压到状态栏下面，否则和系统状态栏叠在一起点不到 */
+    /** 沉浸式下 insets 仍给顶部留一点呼吸，避免标题贴边 */
     const insets = useSafeAreaInsets();
 
     const [source, setSource] = useState<{
@@ -104,7 +113,7 @@ export default function MvDetail() {
     const [related, setRelated] = useState<IMv.IMvItem[]>([]);
     const [paused, setPaused] = useState(false);
     const [failed, setFailed] = useState("");
-    /** 全屏：锁横屏 + 沉浸式 + 藏信息区 */
+    /** 全屏键：锁横屏（画面本身已整屏铺满，这里只管方向） */
     const [full, setFull] = useState(false);
     const [current, setCurrent] = useState(0);
     const [duration, setDuration] = useState(0);
@@ -113,8 +122,30 @@ export default function MvDetail() {
     const [dragValue, setDragValue] = useState(0);
     const barWidthRef = useRef(0);
 
+    const isLandscape = orientation === "horizontal";
+    const shortSide = Math.min(width, height);
+    const isTablet = shortSide >= 600;
+
+    /** 评论抽屉：竖屏默认展开，横屏默认收起以露出整屏画面 */
+    const [sheetOpen, setSheetOpen] = useState(!isLandscape);
+
+    useEffect(() => {
+        setSheetOpen(!isLandscape);
+    }, [isLandscape]);
+
+    /** 评论对象：优先路由带来的歌曲，缺省退到 MV 自带的歌曲 */
+    const commentTarget = (musicItem ?? mvItem?.musicItem) as
+        | IMusic.IMusicItem
+        | undefined;
+    const [commentState, comments, loadMore] = useComments(
+        commentTarget ?? ({ id: "", platform: "" } as IMusic.IMusicItem),
+    );
+
     /** 现取播放地址：任何重试都重新走一次签名 */
     const loadSource = useCallback(async () => {
+        if (!mvItem) {
+            return;
+        }
         setState("loading");
         setFailed("");
         try {
@@ -135,8 +166,8 @@ export default function MvDetail() {
 
     /** 同曲其他版本：列表里除当前这条之外的前 4 条 */
     useEffect(() => {
-        const anchor = mvItem.musicItem ?? musicItem;
-        if (!anchor) {
+        const anchor = mvItem?.musicItem ?? musicItem;
+        if (!anchor || !mvItem) {
             return;
         }
         let alive = true;
@@ -149,19 +180,13 @@ export default function MvDetail() {
         };
     }, [mvItem, musicItem]);
 
-    /** 进出全屏：锁方向 + 系统栏；离开页面务必还原 */
-    const applyFullscreen = useCallback((next: boolean) => {
-        setFull(next);
-        try {
-            // 退出全屏交回系统自动方向，别把用户强按在竖屏
-            NativeSystem.setScreenOrientation(next ? "landscape" : "auto");
-            NativeSystem.setImmersiveSystemBars(next);
-        } catch {
-            // 原生桥不可用（极端情况）时只做布局切换，不影响播放
-        }
-    }, []);
-
+    /** 进页面就沉浸式：整屏布满手机，状态栏/导航栏都不占位置 */
     useEffect(() => {
+        try {
+            NativeSystem.setImmersiveSystemBars(true);
+        } catch {
+            // 原生桥不可用时只做布局，不影响播放
+        }
         return () => {
             try {
                 NativeSystem.setImmersiveSystemBars(false);
@@ -172,25 +197,19 @@ export default function MvDetail() {
         };
     }, []);
 
-    const isLandscape = orientation === "horizontal";
-    const shortSide = Math.min(width, height);
-    const isTablet = shortSide >= 600;
-
-    /** 平板横屏把视频限制在 1280 宽以内，避免超宽屏拉成一条 */
-    const videoBox = useMemo(() => {
-        if (!isLandscape) {
-            return { width, height: Math.round((width * 9) / 16) };
+    /** 横屏键：锁方向（沉浸式已常开） */
+    const toggleFullscreen = useCallback(() => {
+        const next = !full;
+        setFull(next);
+        try {
+            NativeSystem.setScreenOrientation(next ? "landscape" : "auto");
+            NativeSystem.setImmersiveSystemBars(true);
+        } catch {
+            // ignore
         }
-        const maxW = isTablet ? Math.min(width, 1280) : width;
-        return {
-            width: maxW,
-            height: isTablet
-                ? Math.min(height, Math.round((maxW * 9) / 16))
-                : height,
-        };
-    }, [isLandscape, isTablet, width, height]);
+    }, [full]);
 
-    const total = duration || Number(mvItem.duration ?? 0) || 0;
+    const total = duration || Number(mvItem?.duration ?? 0) || 0;
     const progress = total > 0 ? Math.min(1, current / total) : 0;
     const shownProgress = dragging ? dragValue : progress;
 
@@ -208,59 +227,121 @@ export default function MvDetail() {
         seekTo(locationX / w);
     };
 
-    const showInfo = !isLandscape && !full;
+    /** 抽屉高度：竖屏约半屏，横屏略高一点好读评论 */
+    const sheetHeight = useMemo(() => {
+        if (!sheetOpen) return 0;
+        if (isLandscape) {
+            return Math.round(height * (isTablet ? 0.42 : 0.52));
+        }
+        return Math.round(height * 0.46);
+    }, [sheetOpen, isLandscape, isTablet, height]);
+
+    if (!mvItem) {
+        return (
+            <View style={styles.root}>
+                <StatusBar barStyle="light-content" />
+                <View style={styles.centerMask}>
+                    <ThemeText style={styles.maskText}>
+                        {t("mv.notFound")}
+                    </ThemeText>
+                </View>
+            </View>
+        );
+    }
 
     return (
         <View style={styles.root}>
             <StatusBar barStyle="light-content" />
-            <View
-                style={[
-                    styles.videoWrap,
-                    isLandscape || full ? styles.videoWrapLandscape : null,
-                ]}>
-                <Video
-                    ref={videoRef}
-                    source={
-                        source
-                            ? { uri: source.uri, headers: source.headers }
-                            : undefined
-                    }
-                    style={{ width: videoBox.width, height: videoBox.height }}
-                    resizeMode="contain"
-                    paused={paused || !source}
-                    controls={false}
-                    playInBackground={false}
-                    progressUpdateInterval={250}
-                    onProgress={(e: any) => {
-                        if (dragging) return;
-                        setCurrent(Number(e?.currentTime ?? 0));
-                    }}
-                    onLoad={(e: any) => {
-                        setState("playing");
-                        setDuration(Number(e?.duration ?? 0));
-                    }}
-                    onEnd={() => {
-                        setPaused(true);
-                        setCurrent(total);
-                    }}
-                    onError={(e: any) => {
-                        const msg =
-                            e?.error?.localizedDescription ?? t("mv.error");
-                        setFailed(String(msg));
-                        setState("error");
-                    }}
-                />
 
-                {/* 控制条：贴视频底部，横竖屏一致 */}
-                {(state === "playing" || state === "loading") && source ? (
+            {/* 视频：整屏铺满（cover）；平板限宽居中，避免超宽屏拉成一条 */}
+            <Video
+                ref={videoRef}
+                source={
+                    source
+                        ? { uri: source.uri, headers: source.headers }
+                        : undefined
+                }
+                style={
+                    isTablet
+                        ? [
+                              styles.videoTablet,
+                              { width: Math.min(width, 1280), height },
+                          ]
+                        : styles.videoFill
+                }
+                resizeMode="cover"
+                paused={paused || !source}
+                controls={false}
+                playInBackground={false}
+                progressUpdateInterval={250}
+                onProgress={(e: any) => {
+                    if (dragging) return;
+                    setCurrent(Number(e?.currentTime ?? 0));
+                }}
+                onLoad={(e: any) => {
+                    setState("playing");
+                    setDuration(Number(e?.duration ?? 0));
+                }}
+                onEnd={() => {
+                    setPaused(true);
+                    setCurrent(total);
+                }}
+                onError={(e: any) => {
+                    const msg = e?.error?.localizedDescription ?? t("mv.error");
+                    setFailed(String(msg));
+                    setState("error");
+                }}
+            />
+
+            {/* 顶部渐隐，保证返回键与标题在亮画面上也看得清 */}
+            <View style={styles.topScrim} pointerEvents="none" />
+
+            <View style={[styles.topBar, { top: insets.top + rpx(8) }]}>
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t("common.back")}
+                    hitSlop={12}
+                    onPress={() => navigation.goBack()}
+                    style={styles.backBtn}>
+                    <Icon name="arrow-left" size={rpx(36)} color="#FFFFFF" />
+                </Pressable>
+                <View style={styles.topTitle}>
+                    <ThemeText numberOfLines={1} style={styles.topTitleText}>
+                        {mvItem.title}
+                    </ThemeText>
+                    {mvItem.artist ? (
+                        <ThemeText
+                            numberOfLines={1}
+                            style={styles.topArtistText}>
+                            {mvItem.artist}
+                        </ThemeText>
+                    ) : null}
+                </View>
+            </View>
+
+            {/* 底部渐隐 + 控制条（跟随抽屉高度上移） */}
+            {(state === "playing" || state === "loading") && source ? (
+                <>
+                    <View
+                        style={[
+                            styles.bottomScrim,
+                            { bottom: sheetOpen ? sheetHeight : 0 },
+                        ]}
+                        pointerEvents="none"
+                    />
                     <View
                         style={[
                             styles.controlBar,
-                            isLandscape || full
-                                ? styles.controlBarWide
-                                : styles.controlBarNarrow,
+                            {
+                                bottom:
+                                    (sheetOpen ? sheetHeight : 0) +
+                                    insets.bottom +
+                                    rpx(10),
+                            },
                         ]}>
                         <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={t("musicBar.playPause")}
                             hitSlop={10}
                             onPress={() => setPaused(p => !p)}
                             style={styles.ctrlBtn}>
@@ -339,14 +420,30 @@ export default function MvDetail() {
                             {fmt(total)}
                         </ThemeText>
                         <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={
+                                sheetOpen ? t("mv.hideComments") : t("mv.comments")
+                            }
                             hitSlop={10}
-                            onPress={() => applyFullscreen(!full)}
+                            onPress={() => setSheetOpen(v => !v)}
+                            style={styles.ctrlBtn}>
+                            <Icon
+                                name={sheetOpen ? "minus" : "chat-bubble-oval-left-ellipsis"}
+                                size={rpx(34)}
+                                color="#FFFFFF"
+                            />
+                        </Pressable>
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={t("mv.fullscreen")}
+                            hitSlop={10}
+                            onPress={toggleFullscreen}
                             style={styles.ctrlBtn}>
                             <FullscreenGlyph size={rpx(34)} active={full} />
                         </Pressable>
                     </View>
-                ) : null}
-            </View>
+                </>
+            ) : null}
 
             {state === "loading" ? (
                 <View style={styles.centerMask}>
@@ -360,6 +457,7 @@ export default function MvDetail() {
                     <ThemeText style={styles.maskText}>{t("mv.error")}</ThemeText>
                     <ThemeText style={styles.maskSub}>{failed}</ThemeText>
                     <Pressable
+                        accessibilityRole="button"
                         onPress={loadSource}
                         style={[styles.retryBtn, { borderColor: palette.accent }]}>
                         <ThemeText style={{ color: palette.accent }}>
@@ -369,62 +467,121 @@ export default function MvDetail() {
                 </View>
             ) : null}
 
-            {!full ? (
-                <Pressable
-                    onPress={() => navigation.goBack()}
+            {/* 评论抽屉：视频在它背后继续整屏播放 */}
+            {sheetOpen ? (
+                <View
                     style={[
-                        styles.backBtn,
-                        isLandscape || full
-                            ? styles.backBtnLandscape
-                            : { top: insets.top + rpx(8) },
+                        styles.sheet,
+                        {
+                            height: sheetHeight,
+                            backgroundColor: palette.surface,
+                            borderColor: palette.divider,
+                        },
                     ]}>
-                    <Icon name="arrow-left" size={rpx(36)} color="#FFFFFF" />
-                </Pressable>
-            ) : null}
-
-            {showInfo ? (
-                <ScrollView
-                    style={styles.infoScroll}
-                    contentContainerStyle={styles.infoContent}>
-                    <ThemeText fontSize="title" fontWeight="bold" numberOfLines={2}>
-                        {mvItem.title}
-                    </ThemeText>
-                    <ThemeText style={styles.sub}>
-                        {[
-                            mvItem.artist,
-                            mvItem.playCount ? `${mvItem.playCount}` : null,
-                        ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                    </ThemeText>
-                    {mvItem.desc ? (
-                        <ThemeText style={styles.desc}>{mvItem.desc}</ThemeText>
-                    ) : null}
-                    {related.length ? (
-                        <>
-                            <ThemeText style={styles.relatedTitle}>
-                                {t("mv.otherVersions")}
-                            </ThemeText>
-                            {related.map(item => (
-                                <Pressable
-                                    key={item.id}
-                                    onPress={() =>
-                                        navigate(ROUTE_PATH.MV_DETAIL, {
-                                            mvItem: item,
-                                            musicItem: item.musicItem,
-                                        })
-                                    }
-                                    style={styles.relatedRow}>
-                                    <ThemeText
-                                        numberOfLines={1}
-                                        style={styles.relatedText}>
-                                        {item.title}
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={t("mv.hideComments")}
+                        onPress={() => setSheetOpen(false)}
+                        style={styles.sheetGrab}>
+                        <View
+                            style={[
+                                styles.sheetGrabBar,
+                                { backgroundColor: palette.textTertiary },
+                            ]}
+                        />
+                    </Pressable>
+                    <FlashList
+                        data={comments}
+                        keyExtractor={(item, index) =>
+                            `${item.nickName ?? "c"}-${index}`
+                        }
+                        renderItem={({ item }) => <Comment comment={item} />}
+                        ListHeaderComponent={
+                            <>
+                                {mvItem.desc ? (
+                                    <ThemeText style={[styles.desc, { color: palette.textSecondary }]}>
+                                        {mvItem.desc}
                                     </ThemeText>
-                                </Pressable>
-                            ))}
-                        </>
-                    ) : null}
-                </ScrollView>
+                                ) : null}
+                                {related.length ? (
+                                    <>
+                                        <ThemeText style={[styles.relatedTitle, { color: palette.text }]}>
+                                            {t("mv.otherVersions")}
+                                        </ThemeText>
+                                        <ScrollView
+                                            horizontal
+                                            showsHorizontalScrollIndicator={false}
+                                            contentContainerStyle={
+                                                styles.relatedRow
+                                            }>
+                                            {related.map(item => (
+                                                <Pressable
+                                                    key={item.id}
+                                                    accessibilityRole="button"
+                                                    onPress={() =>
+                                                        navigate(
+                                                            ROUTE_PATH.MV_DETAIL,
+                                                            {
+                                                                mvItem: item,
+                                                                musicItem:
+                                                                    item.musicItem,
+                                                            },
+                                                        )
+                                                    }
+                                                    style={[
+                                                        styles.relatedChip,
+                                                        {
+                                                            borderColor:
+                                                                palette.divider,
+                                                        },
+                                                    ]}>
+                                                    <ThemeText
+                                                        numberOfLines={1}
+                                                        style={[styles.relatedText, { color: palette.textSecondary }]}>
+                                                        {item.title}
+                                                    </ThemeText>
+                                                </Pressable>
+                                            ))}
+                                        </ScrollView>
+                                    </>
+                                ) : null}
+                                <ThemeText style={[styles.commentsTitle, { color: palette.text }]}>
+                                    {t("mv.comments")}
+                                </ThemeText>
+                            </>
+                        }
+                        ListEmptyComponent={
+                            commentTarget ? (
+                                <ListEmpty
+                                    state={commentState}
+                                    onRetry={loadMore}
+                                />
+                            ) : (
+                                <ThemeText style={[styles.emptyText, { color: palette.textSecondary }]}>
+                                    {t("mv.commentsUnsupported")}
+                                </ThemeText>
+                            )
+                        }
+                        ListFooterComponent={
+                            comments.length ? (
+                                <ListFooter
+                                    state={commentState}
+                                    onRetry={loadMore}
+                                />
+                            ) : null
+                        }
+                        onEndReachedThreshold={0.2}
+                        onEndReached={() => {
+                            if (
+                                commentState === RequestStateCode.IDLE ||
+                                commentState === RequestStateCode.PARTLY_DONE
+                            ) {
+                                loadMore();
+                            }
+                        }}
+                        contentContainerStyle={styles.sheetContent}
+                    />
+                </View>
             ) : null}
         </View>
     );
@@ -433,10 +590,53 @@ export default function MvDetail() {
 const styles = responsiveStyles(() =>
     StyleSheet.create({
         root: { flex: 1, backgroundColor: "#0E0B09" },
-        videoWrap: { alignItems: "center", justifyContent: "flex-start" },
-        videoWrapLandscape: { flex: 1, justifyContent: "center" },
-        controlBarWide: { bottom: 24 },
-        controlBarNarrow: { bottom: 8 },
+        videoFill: {
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+        },
+        videoTablet: { position: "absolute", top: 0, alignSelf: "center" },
+        topScrim: {
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            height: rpx(220),
+            backgroundColor: "rgba(0,0,0,0.42)",
+        },
+        topBar: {
+            position: "absolute",
+            left: rpx(20),
+            right: rpx(20),
+            flexDirection: "row",
+            alignItems: "center",
+        },
+        backBtn: {
+            width: rpx(72),
+            height: rpx(72),
+            alignItems: "center",
+            justifyContent: "center",
+        },
+        topTitle: { flex: 1, marginLeft: rpx(8) },
+        topTitleText: {
+            color: "#FFFFFF",
+            fontSize: rpx(28),
+            fontWeight: "600",
+        },
+        topArtistText: {
+            marginTop: rpx(4),
+            color: "rgba(255,255,255,0.72)",
+            fontSize: rpx(22),
+        },
+        bottomScrim: {
+            position: "absolute",
+            left: 0,
+            right: 0,
+            height: rpx(170),
+            backgroundColor: "rgba(0,0,0,0.38)",
+        },
         controlBar: {
             position: "absolute",
             left: 0,
@@ -445,8 +645,6 @@ const styles = responsiveStyles(() =>
             alignItems: "center",
             paddingHorizontal: rpx(20),
             paddingVertical: rpx(10),
-            backgroundColor: "rgba(0,0,0,0.45)",
-            zIndex: 10,
         },
         ctrlBtn: {
             width: rpx(64),
@@ -459,7 +657,7 @@ const styles = responsiveStyles(() =>
             flex: 1,
             height: rpx(48),
             justifyContent: "center",
-            marginHorizontal: rpx(12),
+            marginHorizontal: rpx(10),
         },
         barTrack: {
             height: rpx(6),
@@ -504,36 +702,54 @@ const styles = responsiveStyles(() =>
             paddingHorizontal: rpx(28),
             paddingVertical: rpx(10),
         },
-        backBtn: {
+        sheet: {
             position: "absolute",
-            left: rpx(24),
-            top: rpx(24),
-            width: rpx(72),
-            height: rpx(72),
+            left: 0,
+            right: 0,
+            bottom: 0,
+            borderTopLeftRadius: rpx(36),
+            borderTopRightRadius: rpx(36),
+            borderTopWidth: StyleSheet.hairlineWidth,
+        },
+        sheetGrab: {
             alignItems: "center",
             justifyContent: "center",
+            height: rpx(40),
         },
-        backBtnLandscape: { top: 16, left: 16 },
-        infoScroll: { flex: 1, backgroundColor: "#151110" },
-        infoContent: { padding: rpx(24), paddingBottom: rpx(48) },
-        sub: { marginTop: rpx(8), color: "#B9AAA0", fontSize: rpx(24) },
+        sheetGrabBar: {
+            width: rpx(72),
+            height: rpx(6),
+            borderRadius: rpx(3),
+            opacity: 0.5,
+        },
+        sheetContent: { paddingHorizontal: rpx(24), paddingBottom: rpx(24) },
         desc: {
-            marginTop: rpx(16),
-            color: "#9C8E85",
             fontSize: rpx(22),
             lineHeight: rpx(32),
         },
         relatedTitle: {
-            marginTop: rpx(28),
+            marginTop: rpx(16),
             marginBottom: rpx(8),
-            color: "#FFFFFF",
             fontSize: rpx(24),
         },
-        relatedRow: {
-            paddingVertical: rpx(12),
-            borderBottomWidth: StyleSheet.hairlineWidth,
-            borderBottomColor: "#2A2320",
+        relatedRow: { gap: rpx(12), paddingBottom: rpx(8) },
+        relatedChip: {
+            paddingHorizontal: rpx(20),
+            paddingVertical: rpx(10),
+            borderRadius: rpx(24),
+            borderWidth: StyleSheet.hairlineWidth,
+            maxWidth: rpx(360),
         },
-        relatedText: { color: "#D9CEC7", fontSize: rpx(24) },
+        relatedText: { fontSize: rpx(22) },
+        commentsTitle: {
+            marginTop: rpx(16),
+            marginBottom: rpx(8),
+            fontSize: rpx(24),
+        },
+        emptyText: {
+            fontSize: rpx(22),
+            textAlign: "center",
+            paddingVertical: rpx(32),
+        },
     }),
 );
