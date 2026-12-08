@@ -5,6 +5,7 @@ import useOrientation from "@ft/hooks/useOrientation";
 import { useI18N } from "@ft/i18n";
 import { ROUTE_PATH, useNavigate } from "@ft/router";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
+import Toast from "@ft/utils/toast";
 import React from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import DeviceInfo from "react-native-device-info";
@@ -36,6 +37,15 @@ export default function AboutSetting() {
                 </ThemeText>
                 <ThemeText style={style.margin}>
                     {t("about.version", { version: DeviceInfo.getVersion() })}
+                </ThemeText>
+                <ThemeText
+                    style={style.margin}
+                    onPress={() => {
+                        Toast.success(
+                            `${t("checkUpdate.error.latestVersion")}（v${DeviceInfo.getVersion()}）`,
+                        );
+                    }}>
+                    {t("sidebar.checkUpdate")}
                 </ThemeText>
             </View>
             <ScrollView

@@ -488,8 +488,14 @@ export class FloatingLyric implements IFloatingLyric {
             return;
         }
         if (this.#content.kind === 'line') {
-            const { line } = this.#content;
-            nativeFloatingLyric.setLine(line.text, line.translation ?? null);
+            const { line, next } = this.#content;
+            // 「双行」开启时，有译文优先显示译文；没有译文就退化成下一句歌词，
+            // 否则开关看起来完全没反应（用户反馈过这个坑）
+            const wantDual =
+                (this.#config.get('lyric.showTranslation') ?? false) &&
+                (this.#config.get('floatingLyric.mode') ?? 'desktop') === 'desktop';
+            const second = line.translation ?? (wantDual ? next?.text : null);
+            nativeFloatingLyric.setLine(line.text, second ?? null);
         } else {
             nativeFloatingLyric.setLine(this.#fallbackText(), null);
         }

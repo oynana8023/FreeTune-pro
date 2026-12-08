@@ -401,40 +401,39 @@ const styles = responsiveStyles(() =>
     // 黄金比例重排：主播放键适度缩小(72→64)，侧键缩小(52→48)但拉开水平间距，
     // 三键整体宽度基本不变而视觉更透气；底栏图标放大间距，避免挤成一团。
     wrapperCompact: {
-        paddingBottom: 2,
-        // 进度条与三键之间留呼吸距（去掉了主键底色容器，需要靠间距撑开）
-        paddingTop: 4,
+        // 横屏三排（进度 / 三键 / 底栏）整体收紧：原来各留 8~14dp，
+        // 叠在矮屏上就是三条大缝，还把封面挤小
+        paddingBottom: 0,
+        paddingTop: 0,
     },
     controlsCompact: {
-        height: 54,
-        // 加大两侧留白，让三键在左栏中居中且不过分撑满
-        paddingHorizontal: 28,
-        marginTop: 8,
+        height: 44,
+        paddingHorizontal: 24,
+        marginTop: 0,
     },
     sideBtnCompact: {
-        width: 42,
-        height: 42,
+        width: 38,
+        height: 38,
     },
     mainBtnCompact: {
         // 无底色容器：尺寸按图标触控区算，比竖屏小很多
-        width: 52,
-        height: 52,
-        borderRadius: 26,
-        // 主播放键与侧键之间留出呼吸距
-        marginHorizontal: 22,
+        width: 46,
+        height: 46,
+        borderRadius: 23,
+        marginHorizontal: 18,
     },
     bottomRowCompact: {
         width: "100%",
-        minHeight: 42,
+        minHeight: 34,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-evenly",
-        marginTop: 6,
-        paddingHorizontal: 24,
+        marginTop: 0,
+        paddingHorizontal: 20,
     },
     compactAction: {
-        width: 56,
-        height: 42,
+        width: 46,
+        height: 34,
         alignItems: "center",
         justifyContent: "center",
     },

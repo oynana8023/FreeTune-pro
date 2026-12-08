@@ -181,7 +181,7 @@ function WidePlayerLayout() {
     const [controlH, setControlH] = useState(0);
 
     // 左栏不再放歌名：整块高度只分给「封面」和「控制区」，封面于是能长到近满宽/满高
-    const gap = rpx(10);
+    const gap = rpx(6);
     const availH = (left.height || stage.height) - controlH - gap * 2;
     const discDiameter = Math.max(
         120,

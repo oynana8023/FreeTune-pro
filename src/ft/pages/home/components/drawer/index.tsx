@@ -5,6 +5,7 @@ import ListItem from "@ft/base/listItem";
 import ThemeText from "@ft/base/themeText";
 import { showDialog } from "@ft/components/dialogs/useDialog";
 import { showPanel } from "@ft/components/panels/usePanel";
+import Toast from "@ft/utils/toast";
 import { useI18N } from "@ft/i18n";
 import NativeUtils from "@ft/native/utils";
 import { ROUTE_PATH, useNavigate } from "@ft/router";
@@ -163,7 +164,16 @@ function HomeDrawer(props: any) {
 
                     {/* 版本号只展示、不再联网检查更新：本项目独立维护，
                         不跟随任何外部仓库的发布节奏 */}
-                    <ListItem withHorizontalPadding key={"update"}>
+                    <ListItem
+                        withHorizontalPadding
+                        key={"update"}
+                        onPress={() => {
+                            // 本软件独立维护，没有任何外部更新源：点击给出明确结果，
+                            // 而不是像以前那样点了毫无反馈
+                            Toast.success(
+                                `${t("checkUpdate.error.latestVersion")}（v${deviceInfoModule.getVersion()}）`,
+                            );
+                        }}>
                         <ListItem.ListItemIcon
                             icon={"arrow-path"}
                             width={rpx(48)}
