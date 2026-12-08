@@ -76,7 +76,6 @@ export interface ILanguageData {
 
     // 检查更新相关
     "checkUpdate.error.latestVersion": string; // 当前已是最新版本
-    "checkUpdate.error.networkFailed": string; // 无法连接更新服务器
 
     // 首页相关
     "home.recommendSheet": string; // 推荐歌单
@@ -261,7 +260,6 @@ export interface ILanguageData {
     "toast.copiedToClipboardFailed": string; // 复制失败
     "toast.failToSharePlugin": string; // 插件分享失败
     "toast.pluginUninstalled": string; // 插件已卸载
-    "toast.toast.pluginUninstalled": string; // 插件已卸载
     "toast.failToImportMusic": string; // 音乐导入失败
     "toast.importing": string; // 正在导入
     "toast.failToImportSheet": string; // 歌单导入失败
@@ -426,10 +424,7 @@ export interface ILanguageData {
     "dialog.clearLyricCacheContent": string; // 清除歌词缓存确认内容
     "dialog.clearImageCacheTitle": string; // 清除图片缓存
     "dialog.clearImageCacheContent": string; // 清除图片缓存确认内容
-    "dialog.errorLogTitle": string; // 错误日志
-    "dialog.errorLogNoRecord": string; // 暂无记录
     "dialog.errorLogKnow": string; // 我知道了
-    "dialog.errorLogCopy": string; // 复制日志
     "dialog.setScheduleCloseTime.title": string; // 设置定时关闭时间
     "dialog.setScheduleCloseTime.placeholder": string; // 请输入时间
     "dialog.setScheduleCloseTime.unit": string; // 分钟
@@ -468,7 +463,6 @@ export interface ILanguageData {
 
     // 面板相关 - 播放列表
     "panel.playList.title": string; // 播放列表
-    "panel.playList.count": string; // 歌曲数量
     "panel.searchLrc.inputPlaceholder": string; // 搜索歌词输入占位符
     "panel.searchLrc.toast.settingSuccess": string; // 设置成功
     "panel.searchLrc.toast.failToSearch": string; // 设置失败
@@ -513,7 +507,6 @@ export interface ILanguageData {
     "panel.musicItemLyricOptions.toggleDesktopLyric": string; // 桌面歌词开关
     "panel.musicItemLyricOptions.enableDesktopLyric": string; // 开启
     "panel.musicItemLyricOptions.disableDesktopLyric": string; // 关闭
-    "panel.musicItemLyricOptions.desktopLyricPermissionError": string; // 桌面歌词权限错误
     "panel.musicItemLyricOptions.desktopLyricEnabled": string; // 已开启桌面歌词
     "panel.musicItemLyricOptions.desktopLyricDisabled": string; // 已关闭桌面歌词
     "panel.musicItemLyricOptions.uploadLocalLyric": string; // 上传本地歌词
@@ -551,15 +544,8 @@ export interface ILanguageData {
     "panel.desktopLyricStyle.fontSize": string; // 歌词字号
     "panel.desktopLyricStyle.opacity": string; // 卡片透明度
     "panel.desktopLyricStyle.hint": string; // 桌面歌词样式提示
-    "panel.desktopLyricStyle.preset": string; // 预设配色
-    "panel.desktopLyricStyle.width": string; // 歌词宽度
-    "panel.desktopLyricStyle.custom": string; // 自定义色
-    "panel.desktopLyricStyle.single": string; // 单行
     "panel.desktopLyricStyle.dual": string; // 双行
-    "panel.desktopLyricStyle.tapToUnlock": string; // 点此解锁
     "panel.desktopLyricStyle.dualHint": string; // 单排/双排说明
-    "panel.desktopLyricStyle.originalColor": string; // 原文颜色
-    "panel.desktopLyricStyle.translationColor": string; // 译文颜色
     "panel.desktopLyricStyle.groupDisplay": string;
     "panel.desktopLyricStyle.enabled": string;
     "panel.desktopLyricStyle.modeDesktop": string;
@@ -598,7 +584,6 @@ export interface ILanguageData {
     "panel.timingClose.closeAfterPlay": string; // 播放完歌曲再关闭
     "panel.timingClose.awaitingEnd": string; // 等待当前歌曲结束后关闭
     "panel.equalizer.title": string; // 均衡器
-    "panel.equalizer.enable": string; // 启用均衡器
     "panel.equalizer.unavailable": string; // 设备不支持
     "panel.equalizer.custom": string; // 自定义
     "panel.equalizer.reset": string; // 重置
@@ -1004,15 +989,6 @@ export interface ILanguageData {
     "musicBar.loading": string;
     "musicBar.playPause": string;
     "musicBar.playlist": string;
-
-    "install.downloadTimeout": string;
-    "install.connectTimeout": string;
-    "install.httpFail": string;
-    "install.incomplete": string;
-    "install.verifyFail": string;
-    "install.noSource": string;
-    "install.corrupt": string;
-    "install.unsupported": string;
     "surprise.title": string;
     "surprise.sub": string;
     "surprise.playAll": string;
