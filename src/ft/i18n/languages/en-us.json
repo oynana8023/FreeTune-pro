@@ -978,5 +978,8 @@
     "basicSettings.legacyPurgeEmptyCore": "The new engine has no songs yet; clearing would empty the local music page, so it was cancelled",
     "about.upstreamTitle": "Upstream",
     "about.upstreamBody": "The playback engine and framework come from the open-source project MusicFree by maotoumao. The interface and interactions are redesigned by this project, which is maintained independently and relies on no external repository for updates.",
-    "error.issuesLocal": "Please copy the log below and send it to the developer"
+    "error.issuesLocal": "Please copy the log below and send it to the developer",
+    "sharePoster.pickLyric": "Pick lines from the current lyrics ({count}/{max} selected)",
+    "sharePoster.lyricMax": "Up to {max} lyric lines",
+    "sharePoster.saveDesc": "Saved to the system gallery under Pictures/FreeTune"
 }

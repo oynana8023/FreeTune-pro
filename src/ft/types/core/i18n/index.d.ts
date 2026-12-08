@@ -679,6 +679,8 @@ export interface ILanguageData {
     "sharePoster.share": string;
     "sharePoster.save": string;
     "sharePoster.saved": string;
+    "sharePoster.pickLyric": string;
+    "sharePoster.lyricMax": string;
     "sharePoster.failed": string;
     "sharePoster.shareUnavailable": string;
     "sharePoster.noCover": string;

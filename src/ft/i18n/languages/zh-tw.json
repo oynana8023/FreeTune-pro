@@ -978,5 +978,8 @@
     "basicSettings.legacyPurgeEmptyCore": "新引擎裡還沒有曲目，清理會清空本地音樂頁，已取消",
     "about.upstreamTitle": "上游專案",
     "about.upstreamBody": "本應用的引擎與框架來自開源專案 MusicFree（作者 maotoumao），介面與互動由本專案自行重做；本專案獨立維護，不依賴任何外部倉庫的更新分發。",
-    "error.issuesLocal": "請複製下方日誌並回饋給開發者"
+    "error.issuesLocal": "請複製下方日誌並回饋給開發者",
+    "sharePoster.pickLyric": "從目前歌詞選句子（已選 {count}/{max}）",
+    "sharePoster.lyricMax": "最多選 {max} 句歌詞",
+    "sharePoster.saveDesc": "儲存到系統相簿，Pictures/FreeTune"
 }

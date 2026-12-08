@@ -70,6 +70,95 @@ class NativeSharedStorageModule(private val reactContext: ReactApplicationContex
         }
     }
 
+    /**
+     * 把图片另存到相机的相册目录（Pictures/FreeTune），直接从系统相册可见
+     *
+     * 为什么不用「写进 Pictures 目录就算完」：scoped storage 下直接落盘的文件
+     * 系统相簿不会主动收录，用户会以为保存失败。走 MediaStore.Images + IS_PENDING
+     * 才是官方路径：写完清 pending，相册立即可见。
+     */
+    override fun saveImageToPictures(
+        sourcePath: String,
+        fileName: String,
+        mimeType: String,
+        promise: Promise,
+    ) {
+        executor.execute {
+            try {
+                val source = File(sourcePath)
+                if (!source.isFile) {
+                    throw IOException("source file not found: $sourcePath")
+                }
+                val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    publishImageViaMediaStore(source, fileName, mimeType)
+                } else {
+                    publishImageToPublicDir(source, fileName)
+                }
+                promise.resolve(uri)
+            } catch (e: SecurityException) {
+                promise.reject(ERROR_PERMISSION, e.message, e)
+            } catch (e: Exception) {
+                promise.reject(ERROR_SAVE, e.message, e)
+            }
+        }
+    }
+
+    /** Android 10+：MediaStore.Images，落在 Pictures/FreeTune 下的同名子目录 */
+    private fun publishImageViaMediaStore(
+        source: File,
+        fileName: String,
+        mimeType: String,
+    ): String {
+        val resolver = reactContext.contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
+            put(MediaStore.Images.Media.MIME_TYPE, mimeType)
+            put(
+                MediaStore.Images.Media.RELATIVE_PATH,
+                Environment.DIRECTORY_PICTURES + "/FreeTune",
+            )
+            put(MediaStore.Images.Media.IS_PENDING, 1)
+        }
+        val collection =
+            MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val uri = resolver.insert(collection, values)
+            ?: throw IOException("MediaStore refused to create $fileName")
+        try {
+            resolver.openOutputStream(uri)?.use { sink ->
+                source.inputStream().use { it.copyTo(sink) }
+            } ?: throw IOException("cannot open output stream for $fileName")
+            values.clear()
+            values.put(MediaStore.Images.Media.IS_PENDING, 0)
+            if (resolver.update(uri, values, null, null) != 1) {
+                throw IOException("failed to publish $fileName")
+            }
+        } catch (e: Exception) {
+            resolver.delete(uri, null, null)
+            throw e
+        }
+        return uri.toString()
+    }
+
+    /** Android 9 及以下：直写 Pictures/FreeTune，再用 MediaScanner 让相册认领 */
+    private fun publishImageToPublicDir(source: File, fileName: String): String {
+        val dir = File(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
+            "FreeTune",
+        )
+        if (!dir.exists() && !dir.mkdirs()) {
+            throw IOException("cannot create ${dir.absolutePath}")
+        }
+        val target = reserveAvailableFile(dir, fileName)
+        source.copyTo(target, overwrite = false)
+        android.media.MediaScannerConnection.scanFile(
+            reactContext,
+            arrayOf(target.absolutePath),
+            arrayOf("image/png"),
+            null,
+        )
+        return Uri.fromFile(target).toString()
+    }
+
     /** Android 10+：插入 MediaStore 再写入；IS_PENDING 置位期间只有本应用能打开 */
     private fun publishViaMediaStore(
         source: File,

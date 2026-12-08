@@ -121,7 +121,7 @@ export default function PlaylistEditor({ scope = "starred", sheets }: IPlaylistE
             }
             const path = `${CachesDirectoryPath}/freetune-playlists-${Date.now()}.json`;
             await writeFile(path, buildSnapshot(), "utf8");
-            await Sharing.shareAsync(path, {
+            await Sharing.shareAsync(`file://${path}`, {
                 mimeType: "application/json",
                 dialogTitle: t("playlistEditor.export"),
             });

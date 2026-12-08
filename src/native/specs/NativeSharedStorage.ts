@@ -20,6 +20,16 @@ export interface Spec extends TurboModule {
     ): Promise<string>;
 
     /**
+     * 把图片另存到系统相册（Pictures/FreeTune），返回相册中的 URI
+     * Android 10+ 走 MediaStore.Images，写完即可在相簿里看到；9 及以下直写后触发媒体扫描
+     */
+    saveImageToPictures(
+        sourcePath: string,
+        fileName: string,
+        mimeType: string,
+    ): Promise<string>;
+
+    /**
      * 找出 fileLocation 背后可直接读取的 canonical 绝对路径；找不到返回空串
      * 接受 content:// / file:// / 裸绝对路径
      * 系统「打开方式」交付的文件几乎都是 content://（API 24 起 file:// 跨应用传递会触发

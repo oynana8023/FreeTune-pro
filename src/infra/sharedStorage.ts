@@ -13,6 +13,15 @@ export function saveToDownloads(
     return NativeSharedStorage.saveToDownloads(sourcePath, fileName, mimeType);
 }
 
+/** 把图片存进系统相册（Pictures/FreeTune），返回相册 URI */
+export function saveImageToPictures(
+    sourcePath: string,
+    fileName: string,
+    mimeType: string,
+): Promise<string> {
+    return NativeSharedStorage.saveImageToPictures(sourcePath, fileName, mimeType);
+}
+
 /**
  * 找出 fileLocation 背后可直接读取的本地路径；定位不到一律 null
  * 桥故障原样传播，由 core 决定记录与降级
