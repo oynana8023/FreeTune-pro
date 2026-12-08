@@ -46,10 +46,10 @@ export default function SheetTags(props: ISheetTagsProps) {
                             />
                         </View>
                         {tags.map((tagGroupItem, index) => (
-                            <>
-                                <View
-                                    style={style.groupItem}
-                                    key={tagGroupItem.title ?? index}>
+                            // 片段本身要带 key，否则 React 会把整组当无 key 子节点告警
+                            <React.Fragment
+                                key={tagGroupItem.title ?? index}>
+                                <View style={style.groupItem}>
                                     {tagGroupItem.title ? (
                                         <ThemeText
                                             fontSize="content"
@@ -71,7 +71,7 @@ export default function SheetTags(props: ISheetTagsProps) {
                                         />
                                     ))}
                                 </View>
-                            </>
+                            </React.Fragment>
                         ))}
                     </ScrollView>
                 </>

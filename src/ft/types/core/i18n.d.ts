@@ -908,18 +908,6 @@ export interface ILanguageData {
     "featured.empty": string; // 暂无歌曲
 
     // 歌词设置与插件提示
-    "lyricSettings.title": string; // 歌词设置
-    "lyricSettings.toggleOn": string; // 开启桌面歌词
-    "lyricSettings.toggleOff": string; // 关闭桌面歌词
-    "lyricSettings.closed": string; // 已关闭桌面歌词
-    "lyricSettings.opened": string; // 已开启桌面歌词，回到桌面即可查看
-    "lyricSettings.needPermission": string; // 请授予悬浮窗权限后再开启桌面歌词
-    "lyricSettings.style": string; // 歌词样式
-    "lyricSettings.font": string; // 字体样式
-    "lyricSettings.progress": string; // 歌词进度
-    "lyricSettings.search": string; // 歌词搜索
-    "lyricSettings.report": string; // 歌词报错
-    "lyricSettings.reportHint": string; // 歌词由插件源提供，报错请到插件源反馈
     "plugin.unknownError": string; // 未知错误
     "plugin.itemFallback": string; // 插件
     "plugin.failFallback": string; // 失败

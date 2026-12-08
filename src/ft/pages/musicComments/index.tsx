@@ -14,8 +14,6 @@ import StatusBar from "@ft/base/statusBar";
 import ThemeText from "@ft/base/themeText";
 import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
 import MusicBar from "@ft/components/musicBar";
-import Comment from "@ft/components/panels/types/musicComment/comment";
-import useComments from "@ft/components/panels/types/musicComment/useComments";
 import { useI18N } from "@ft/i18n";
 import { useParams } from "@ft/router";
 import { ImgAsset } from "@ft/tokens/assetsConst";
@@ -29,6 +27,9 @@ import React from "react";
 import { StyleSheet, View } from "react-native";
 
 import { useCurrentMusic } from "@/compat/trackPlayer";
+
+import Comment from "./comment";
+import useComments from "./useComments";
 
 
 export default function MusicCommentsPage() {

@@ -7,8 +7,6 @@ import EditMusicSheetInfo from "./editMusicSheetInfo";
 import Equalizer from "./equalizer";
 import ImageViewer from "./imageViewer";
 import ImportMusicSheet from "./importMusicSheet";
-import LyricSettings from "./lyricSettings";
-import MusicComment from "./musicComment";
 import MusicItemLyricOptions from "./musicItemLyricOptions";
 import MusicItemOptions from "./musicItemOptions";
 import MusicQuality from "./musicQuality";
@@ -64,12 +62,8 @@ export default {
     SetLyricOffset,
     /** 图片阅读器 */
     ImageViewer,
-    /** 音乐评论 */
-    MusicComment,
     MusicItemLyricOptions,
     EditMusicSheetInfo,
-    /** 歌词设置（新布局 6 宫格） */
-    LyricSettings,
     /** 桌面歌词样式设置 */
     DesktopLyricStyle,
     /** 均衡器 */

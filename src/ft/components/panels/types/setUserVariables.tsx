@@ -56,6 +56,7 @@ export default function SetUserVariables(props: IUserVariablesProps) {
                             }}>
                             {variables.map(it => (
                                 <ListItem
+                                    key={it.key}
                                     withHorizontalPadding
                                     style={styles.listItem}>
                                     <ThemeText
