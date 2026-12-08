@@ -20,7 +20,7 @@ import { ROUTE_PATH, useNavigate } from "@ft/router";
 import { ImgAsset } from "@ft/tokens/assetsConst";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import globalStyle from "@ft/tokens/globalStyle";
-import { MAX_CONTENT_WIDTH } from "@ft/tokens/uiTokens";
+import { MAX_CONTENT_WIDTH, MUSIC_BAR_RESERVE } from "@ft/tokens/uiTokens";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import { FlashList } from "@shopify/flash-list";
 import React, { useEffect, useState } from "react";
@@ -113,6 +113,8 @@ const styles = responsiveStyles(() =>
         listContent: {
             paddingHorizontal: rpx(16),
             paddingTop: rpx(8),
+            // 底部播放条悬浮：最后一行专辑能滚出胶囊
+            paddingBottom: rpx(MUSIC_BAR_RESERVE),
             width: "100%",
             maxWidth: MAX_CONTENT_WIDTH,
             alignSelf: "center",

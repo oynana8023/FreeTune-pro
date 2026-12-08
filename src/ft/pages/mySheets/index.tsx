@@ -11,7 +11,8 @@ import { useI18N } from "@ft/i18n";
 import { ROUTE_PATH, useNavigate } from "@ft/router";
 import { ImgAsset } from "@ft/tokens/assetsConst";
 import globalStyle from "@ft/tokens/globalStyle";
-import { MAX_CONTENT_WIDTH } from "@ft/tokens/uiTokens";
+import { MAX_CONTENT_WIDTH, MUSIC_BAR_RESERVE } from "@ft/tokens/uiTokens";
+import rpx from "@ft/utils/rpx";
 import { FlashList } from "@shopify/flash-list";
 import React from "react";
 import { StyleSheet, View } from "react-native";
@@ -87,7 +88,8 @@ export default function MySheets() {
 
 const styles = StyleSheet.create({
     listContent: {
-        paddingBottom: 16,
+        // 底部播放条悬浮：留出 150rpx，最后一张歌单能滚出胶囊
+        paddingBottom: rpx(MUSIC_BAR_RESERVE),
         width: "100%",
         maxWidth: MAX_CONTENT_WIDTH,
         alignSelf: "center",

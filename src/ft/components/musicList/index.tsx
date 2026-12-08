@@ -5,16 +5,17 @@ import useColors from "@ft/hooks/useColors";
 import { useIsWideLayout } from "@ft/hooks/useOrientation";
 import { RequestStateCode } from "@ft/tokens/commonConst";
 import { iconSizeConst } from "@ft/tokens/uiConst";
-import { MAX_CONTENT_WIDTH } from "@ft/tokens/uiTokens";
+import { MAX_CONTENT_WIDTH, MUSIC_BAR_RESERVE } from "@ft/tokens/uiTokens";
 import { hapticTap } from "@ft/utils/haptics";
 import { isSameMediaItem } from "@ft/utils/mediaUtils";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import { FlashList, FlashListRef } from "@shopify/flash-list";
-import React, { useRef, useCallback, useState, useEffect } from "react";
+import React, { useRef, useCallback, useState, useEffect, useMemo } from "react";
 import { FlatListProps, Pressable, StyleSheet, View } from "react-native";
 
-import TrackPlayer from "@/compat/trackPlayer";
+import TrackPlayer, { useCurrentMusic } from "@/compat/trackPlayer";
 
+import { useInDesktopShell } from "../desktopShell";
 import MusicItem from "../mediaItem/musicItem";
 
 
@@ -66,6 +67,14 @@ export default function MusicList(props: IMusicListProps) {
     const colors = useColors();
     // 宽屏（侧栏模式）下内容列限宽居中：歌曲行拉满 1000dp 会让眼睛横穿整屏
     const isWide = useIsWideLayout();
+    // 底部播放条（MusicBar）悬浮在列表之上：有当前曲时给列表补足 150rpx，
+    // 否则最后一行永远压在胶囊下面点不到。桌面外壳下 MusicBar 不渲染，也就不补。
+    const currentMusic = useCurrentMusic();
+    const inDesktopShell = useInDesktopShell();
+    const listBottomPadding = useMemo(
+        () => (currentMusic && !inDesktopShell ? rpx(MUSIC_BAR_RESERVE) : undefined),
+        [currentMusic, inDesktopShell],
+    );
     const flashListRef = useRef<FlashListRef<IMusic.IMusicItem>>(null);
     const [showBadge, setShowBadge] = useState(false);
     const hideTimeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
@@ -126,6 +135,7 @@ export default function MusicList(props: IMusicListProps) {
         <View style={[styles.container, isWide ? styles.containerWide : null]}>
             <FlashList
                 ref={flashListRef}
+                contentContainerStyle={listBottomPadding ? { paddingBottom: listBottomPadding } : undefined}
                 ListHeaderComponent={Header}
                 ListEmptyComponent={<ListEmpty state={state} onRetry={onRetry} />}
                 ListFooterComponent={

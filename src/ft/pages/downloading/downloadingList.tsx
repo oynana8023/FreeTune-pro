@@ -11,7 +11,7 @@ import ThemeText from "@ft/base/themeText";
 import { showDialog } from "@ft/components/dialogs/useDialog";
 import { useI18N } from "@ft/i18n";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
-import { MAX_CONTENT_WIDTH } from "@ft/tokens/uiTokens";
+import { MAX_CONTENT_WIDTH, MUSIC_BAR_RESERVE } from "@ft/tokens/uiTokens";
 import { sizeFormatter } from "@ft/utils/fileUtils";
 import { hapticTap } from "@ft/utils/haptics";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
@@ -19,6 +19,7 @@ import { FlashList } from "@shopify/flash-list";
 import React, { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
+import { useCurrentMusic } from "@/compat/trackPlayer";
 import { download } from "@/core/download";
 import { useDownloadedList } from "@/core/download/downloaded/hooks";
 import {
@@ -250,6 +251,9 @@ export default function DownloadingList() {
     const palette = useConceptPalette();
     const [tab, setTab] = useState<TabKey>("inProgress");
 
+    // 有当前曲才需要给底部播放条让位（没歌时 MusicBar 不渲染）
+    const currentMusic = useCurrentMusic();
+
     const summary = useDownloadSummary();
     const downloaded = useDownloadedList();
     const tabs = useTabMeta(summary, downloaded.length);
@@ -346,6 +350,9 @@ export default function DownloadingList() {
             ) : tab === "completed" ? (
                 <FlashList
                     style={style.list}
+                    contentContainerStyle={
+                        currentMusic ? styles.listContent : styles.listContentNoBar
+                    }
                     data={downloaded}
                     keyExtractor={entry => `done-${entry.mediaKey}`}
                     renderItem={({ item }) => <CompletedRow item={item.item} />}
@@ -353,6 +360,9 @@ export default function DownloadingList() {
             ) : (
                 <FlashList
                     style={style.list}
+                    contentContainerStyle={
+                        currentMusic ? styles.listContent : styles.listContentNoBar
+                    }
                     data={activeData}
                     keyExtractor={record => `dl-${record.mediaKey}`}
                     renderItem={({ item }) => (
@@ -459,6 +469,13 @@ const styles = responsiveStyles(() =>
     fill: {
         height: "100%",
         borderRadius: rpx(3),
+    },
+    listContent: {
+        // 底部播放条悬浮在列表之上：给最后一条下载记录留出滚出胶囊的空间
+        paddingBottom: rpx(MUSIC_BAR_RESERVE),
+    },
+    listContentNoBar: {
+        paddingBottom: rpx(12),
     },
     emptyBox: {
         flex: 1,
