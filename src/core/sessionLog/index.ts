@@ -89,7 +89,12 @@ export class SessionLog {
             })
         );
         // 配置项逐个订阅：日志里能看到用户改了什么设置（值只打标量，不打整份对象）
-        const keys = Object.keys(configDefaults) as ConfigKey[];
+        // 排除拖动浮层时每帧写回的位置：那是手势噪声，一拖就能把环形缓冲冲掉
+        const keys = (Object.keys(configDefaults) as ConfigKey[]).filter(
+            key =>
+                key !== 'floatingLyric.desktop.positionY' &&
+                key !== 'floatingLyric.statusBar.positionY',
+        );
         this.#unsubs.push(
             config.subscribe(keys, () => {
                 this.record('config', '设置发生变化');

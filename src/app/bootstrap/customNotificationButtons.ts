@@ -73,6 +73,8 @@ function publishButtons(): void {
  */
 const PRESS_DEDUPE_MS = 400;
 const lastPressAt = new Map<CustomNotificationButtonId, number>();
+/** 桌面歌词「正在打开」：权限查询期间开关状态还没落地，此时再点一次应当视为取消打开 */
+let lyricEnabling = false;
 
 /** 按钮点击：原生只回传标识，具体动作按当前状态推导 */
 function handleButton(button: CustomNotificationButtonId): void {
@@ -93,13 +95,29 @@ function handleButton(button: CustomNotificationButtonId): void {
             'ui',
             `通知栏收藏：${wantFavorite ? '收藏' : '取消收藏'} ${current.title ?? ''}`,
         );
-        playlist.setFavorite(current, wantFavorite).catch(() => {});
+        playlist
+            .setFavorite(current, wantFavorite)
+            .then(ok =>
+                sessionLog.record('playlist', `收藏写入成功：${ok}`),
+            )
+            .catch((e: unknown) =>
+                sessionLog.record(
+                    'error',
+                    `收藏写入失败：${e instanceof Error ? e.message : String(e)}`,
+                ),
+            );
         return;
     }
     const state = readLyricCardState();
     sessionLog.record('ui', `通知栏桌面歌词：${state}`);
     switch (state) {
         case 'off':
+            if (lyricEnabling) {
+                // 还在打开途中又点了一下：用户想关掉，别再让在途的 enable 把它顶开
+                lyricEnabling = false;
+                floatingLyric.disable();
+                return;
+            }
             // 开着状态栏条时先换回卡片形态，两者互斥
             config.set('floatingLyric.mode', 'desktop');
             // 开启即解锁：锁定态会隐藏浮层上的按键，若沿用上次的锁定，
@@ -107,7 +125,13 @@ function handleButton(button: CustomNotificationButtonId): void {
             config.set('floatingLyric.desktop.locked', false);
             // 无悬浮窗权限时 core 发权限引导事件，由 floatingLyricHandlers 接管：
             // 前台弹说明对话框，后台（通知栏点的这一下）直接跳系统权限页
-            floatingLyric.enable().catch(() => {});
+            lyricEnabling = true;
+            floatingLyric
+                .enable()
+                .catch(() => {})
+                .finally(() => {
+                    lyricEnabling = false;
+                });
             break;
         case 'on':
             floatingLyric.disable();
