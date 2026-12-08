@@ -1,4 +1,6 @@
+import { fetchAlbumSongsFallback } from "@ft/core/albumFallback";
 import { RequestStateCode } from "@ft/tokens/commonConst";
+import { trace } from "@ft/utils/log";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import PluginManager from "@/compat/pluginManager";
@@ -38,6 +40,41 @@ export default function useAlbumDetail(
                     originalAlbumItem,
                     currentPageRef.current,
                 );
+
+                /*
+                 * 音源拿不到专辑（网易云 album 接口常直接 462 人机校验，
+                 * 插件吞异常返回空列表）时的兜底：按专辑名走公开聚合接口取歌，
+                 * 至少让专辑页不是「出错啦」。只在第一页且确实空的时候兜一次。
+                 */
+                if (
+                    currentPageRef.current === 1 &&
+                    (!result?.musicList || result.musicList.length === 0)
+                ) {
+                    const fallback = await fetchAlbumSongsFallback(
+                        String(originalAlbumItem.title ?? ""),
+                        originalAlbumItem.artist as string | undefined,
+                        String(originalAlbumItem.platform ?? ""),
+                    );
+                    trace(
+                        `[album] fallback ${originalAlbumItem.title} -> ${fallback.length}首`,
+                    );
+                    if (fallback.length) {
+                        setAlbumItem(prev =>
+                            ({
+                                ...(prev ?? {}),
+                                title:
+                                    (result?.albumItem as IAlbum.IAlbumItemBase)
+                                        ?.title ??
+                                    prev?.title ??
+                                    originalAlbumItem.title,
+                            }) as IAlbum.IAlbumItemBase,
+                        );
+                        setMusicList(fallback);
+                        setRequestState(RequestStateCode.FINISHED);
+                        return;
+                    }
+                }
+
                 if (!result) {
                     throw new Error();
                 }

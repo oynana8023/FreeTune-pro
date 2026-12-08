@@ -38,6 +38,8 @@ export default function NewAlbumList() {
     const palette = useConceptPalette();
     const breakpoint = useBreakpoint();
     const [albums, setAlbums] = useState<IMusic.IMusicSheetItemBase[]>([]);
+    /** 出数据的插件标识：专辑页靠它反查插件 */
+    const [albumPlatform, setAlbumPlatform] = useState<string>("");
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
@@ -57,7 +59,10 @@ export default function NewAlbumList() {
                     const list = (group?.data ?? []).filter(item => item?.id);
                     trace("[newAlbum] " + plugin.hash + " albums=" + list.length);
                     if (list.length) {
-                        if (alive) setAlbums(list);
+                        if (alive) {
+                            setAlbums(list);
+                            setAlbumPlatform(String(plugin.platform ?? ""));
+                        }
                         return;
                     }
                 } catch {
@@ -99,7 +104,10 @@ export default function NewAlbumList() {
                             onPress={() =>
                                 navigate(ROUTE_PATH.ALBUM_DETAIL, {
                                     albumItem:
-                                        toAlbumDetailItem(item) as unknown as IAlbum.IAlbumItem,
+                                        toAlbumDetailItem(
+                                            item,
+                                            albumPlatform || item.platform,
+                                        ) as unknown as IAlbum.IAlbumItem,
                                 })
                             }>
                             <FastImage

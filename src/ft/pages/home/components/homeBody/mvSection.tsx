@@ -74,6 +74,7 @@ export default function MvSection({ refreshToken, onRefreshDone }: IProps) {
                      * 搜一次 MV。以前先卡 mvid>0 才查，结果整块永远是空的。
                      */
                     const found: IMv.IMvItem[] = [];
+                    const seen = new Set<string>();
                     let cursor = 0;
                     const worker = async () => {
                         while (cursor < songs.length && found.length < MAX_CARDS) {
@@ -81,7 +82,12 @@ export default function MvSection({ refreshToken, onRefreshDone }: IProps) {
                             if (!song) continue;
                             const list = await listMusicMVs(song, 1);
                             const first = list[0];
-                            if (first && found.length < MAX_CARDS) {
+                            if (
+                                first &&
+                                !seen.has(first.id) &&
+                                found.length < MAX_CARDS
+                            ) {
+                                seen.add(first.id);
                                 found.push(first);
                             }
                         }

@@ -151,7 +151,7 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
             icon: "album-outline",
             title: t("panel.musicItemOptions.sharePoster"),
             onPress: () => {
-                showPanel("SharePoster", { musicItem });
+                navigate(ROUTE_PATH.POSTER_EDITOR, { musicItem });
             },
         },
         {

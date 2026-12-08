@@ -52,7 +52,79 @@ export async function getMvid(musicItem: IMusic.IMusicItem): Promise<number> {
     }
 }
 
-/** 拉这首歌的 MV 列表（含同曲不同版本） */
+/** 标题/歌手归一：去空白与常见分隔标点，便于严格比对 */
+function normalizeName(text?: string): string {
+    return String(text ?? "")
+        .replace(/[\s\u3000]/g, "")
+        .replace(/[（(\[【][^)）\]】]*[)）\]】]/g, "")
+        .replace(/[·・,，、.。!！\-_/]/g, "")
+        .toLowerCase();
+}
+
+/** 搜索结果里这条 MV 是否确实是这首歌（标题 + 歌手都对得上） */
+function mvMatchesSong(
+    mv: { title?: string; artist?: string },
+    song: IMusic.IMusicItem,
+): boolean {
+    const mvTitle = normalizeName(mv.title);
+    const songTitle = normalizeName(song.title);
+    if (!mvTitle || !songTitle) {
+        return false;
+    }
+    const titleOk =
+        mvTitle === songTitle ||
+        mvTitle.includes(songTitle) ||
+        songTitle.includes(mvTitle);
+    if (!titleOk) {
+        return false;
+    }
+    const songArtist = normalizeName(
+        String(song.artist ?? "").split(/[、,，/]/)[0],
+    );
+    const mvArtist = normalizeName(mv.artist);
+    if (songArtist && mvArtist) {
+        return mvArtist.includes(songArtist) || songArtist.includes(mvArtist);
+    }
+    // 搜索结果没带歌手时只信标题全等，避免「同名不同曲」串台
+    return mvTitle === songTitle;
+}
+
+/**
+ * 用 mvid 直接构造一条 MV 元数据。
+ *
+ * 为什么不走音源的 getMusicMVs：夏风插件内部取 mv/detail 时字段层级取错
+ * （读了 res.data 而不是 res.data.data），有 mvid 也永远返回空；
+ * 而播放地址 getVideoUrl 只认 rawId(mvid)，所以只要 mvid 在手，
+ * 元数据（标题/歌手/封面）用歌曲自己的就完全对得上，不会出现「歌货不对版」。
+ */
+function mvFromMvid(song: IMusic.IMusicItem, mvid: number): IMv.IMvItem {
+    return {
+        id: `netease_mv:${mvid}`,
+        source: "netease_mv",
+        rawId: String(mvid),
+        title: song.title ?? "",
+        artist: song.artist,
+        artwork: song.artwork,
+        duration: song.duration,
+        mvid,
+        musicItem: song,
+        raw: {
+            id: `netease_mv:${mvid}`,
+            source: "netease_mv",
+            rawId: String(mvid),
+            title: song.title,
+            artist: song.artist,
+        },
+    } as IMv.IMvItem;
+}
+
+/**
+ * 拉这首歌的 MV 列表（含同曲不同版本）
+ *
+ * 1. 能拿到 mvid → 直接用 mvid 构造（绝对对版，也是唯一能起播的路径）
+ * 2. 拿不到 mvid → 用音源的标题搜索，但**严格过滤**标题+歌手；
+ *    音源在搜不到时会退回整页无关结果，不过滤就会出现「点开不是我这首歌」
+ */
 export async function listMusicMVs(
     musicItem: IMusic.IMusicItem,
     page = 1,
@@ -60,6 +132,10 @@ export async function listMusicMVs(
     const methods = methodsOf(musicItem);
     if (!methods?.getMusicMVs) {
         return [];
+    }
+    const mvid = await getMvid(musicItem);
+    if (mvid > 0) {
+        return [mvFromMvid(musicItem, mvid)];
     }
     try {
         const res = (await methods.getMusicMVs(musicItem, page)) as
@@ -69,7 +145,7 @@ export async function listMusicMVs(
             .map(raw => {
                 const item = raw as Record<string, unknown>;
                 if (!item?.id) return null;
-                return {
+                const candidate: IMv.IMvItem = {
                     id: String(item.id),
                     source: item.source as string | undefined,
                     rawId: item.rawId as string | number | undefined,
@@ -83,6 +159,7 @@ export async function listMusicMVs(
                     musicItem,
                     raw,
                 } as IMv.IMvItem;
+                return mvMatchesSong(candidate, musicItem) ? candidate : null;
             })
             .filter((item): item is IMv.IMvItem => !!item);
     } catch {

@@ -366,7 +366,7 @@ export default function FeaturedRanks({ ranks }: IProps) {
                                         styles.alias,
                                         { color: feature.color },
                                     ]}>
-                                    {feature.alias}
+                                    {rank?.item?.title ?? t(feature.aliasKey)}
                                 </Text>
                                 <View
                                     style={[

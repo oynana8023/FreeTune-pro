@@ -56,6 +56,8 @@ export const ROUTE_PATH = {
     POSTER_IMAGE_PICK: "poster-image",
     /** 新碟速递列表页 */
     NEW_ALBUM_LIST: "new-album-list",
+    /** 分享海报（全屏二级页） */
+    POSTER_EDITOR: "poster-editor",
     /** 搜索页 */
     SEARCH_PAGE: "search-page",
     /** 本地歌单页 */
@@ -137,6 +139,13 @@ export interface RouterParams extends RouterParamsBase {
         musicItem?: IMusic.IMusicItem;
     };
     "new-album-list": Record<string, never>;
+    "poster-editor": {
+        musicItem?: IMusic.IMusicItem;
+        musicSheet?: IMusic.IMusicSheetItemBase & {
+            musicList?: IMusic.IMusicItem[];
+        };
+        lyricLines?: string[];
+    };
     "search-page": {
         /** 外部传入的搜索关键词（如点歌手/专辑名跳转搜索） */
         keyword?: string;

@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -270,6 +271,21 @@ class NativeSystemModule(private val reactContext: ReactApplicationContext) :
     override fun setImmersiveSystemBars(enabled: Boolean) {
         immersiveRequested = enabled
         applyImmersiveSystemBars(enabled)
+    }
+
+    /**
+     * 屏幕方向：MV 全屏时由 JS 调过来锁横屏，退出再锁回竖屏 / 恢复自动。
+     * 放在这个 OS 桥里，与沉浸式系统栏同一来源，避免再开一套模块。
+     */
+    override fun setScreenOrientation(mode: String) {
+        UiThreadUtil.runOnUiThread {
+            val activity = reactContext.currentActivity ?: return@runOnUiThread
+            activity.requestedOrientation = when (mode) {
+                "landscape" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                "portrait" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+        }
     }
 
     private fun applyImmersiveSystemBars(enabled: Boolean) {

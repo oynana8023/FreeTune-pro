@@ -17,7 +17,7 @@ import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
 import { showDialog } from "@ft/components/dialogs/useDialog";
 import { showPanel } from "@ft/components/panels/usePanel";
 import { useI18N } from "@ft/i18n";
-import { useParams } from "@ft/router";
+import { ROUTE_PATH, useNavigate, useParams } from "@ft/router";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import globalStyle from "@ft/tokens/globalStyle";
 import { MAX_CONTENT_WIDTH } from "@ft/tokens/uiTokens";
@@ -52,6 +52,7 @@ function rebuildLrc(lines: { time: number; text: string }[]): string {
 
 
 export default function LyricEditorPage() {
+    const navigate = useNavigate();
     const { t } = useI18N();
     const palette = useConceptPalette();
     const params = useParams<"lyric-editor">();
@@ -229,7 +230,10 @@ export default function LyricEditorPage() {
                             : original.split("\n"))
                             .map(line => line.replace(/^\[[^\]]+\]/, "").trim())
                             .filter(Boolean);
-                        showPanel("SharePoster", { musicItem: musicItem ?? undefined, lyricLines: lines });
+                        navigate(ROUTE_PATH.POSTER_EDITOR, {
+                            musicItem: musicItem ?? undefined,
+                            lyricLines: lines,
+                        });
                     },
                 }, {
                     icon: "arrow-path",

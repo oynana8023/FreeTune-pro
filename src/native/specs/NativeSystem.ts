@@ -58,6 +58,13 @@ export interface Spec extends TurboModule {
      * RN 的 StatusBar 只管状态栏、导航栏显隐 RN 未暴露，两栏要整体进出故收在此桥；iOS no-op
      */
     setImmersiveSystemBars(enabled: boolean): void;
+
+    /**
+     * 屏幕方向：视频播放器的「全屏」需要真的把画面转过去
+     * mode: "landscape" 横屏 / "portrait" 竖屏 / "auto" 恢复系统自动（跟随传感器）
+     * iOS no-op（由 JS 侧按尺寸自适应）
+     */
+    setScreenOrientation(mode: string): void;
 }
 
 export default TurboModuleRegistry.getEnforcing<Spec>('NativeSystem');

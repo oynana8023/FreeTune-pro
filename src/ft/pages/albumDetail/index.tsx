@@ -13,7 +13,7 @@ export default function AlbumDetail() {
 
     return (
         <MusicSheetPage
-            navTitle={t("common.sheet")}
+            navTitle={albumItem?.title || t("common.sheet")}
             sheetInfo={albumItem}
             state={requestStateCode}
             onRetry={getAlbumDetail}

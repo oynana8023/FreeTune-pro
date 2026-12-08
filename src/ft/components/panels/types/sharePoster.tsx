@@ -77,7 +77,14 @@ const BG_OPACITIES = [0.35, 0.55, 0.75, 1];
 const BLURS = [0, 6, 12, 20];
 const MASKS = [0, 0.2, 0.35, 0.55];
 
-export default function SharePoster({
+/**
+ * 海报编辑内容（不含外壳）
+ *
+ * 首页/播放页/歌词页的「分享海报」是**全屏二级页**（pages/posterEditor），
+ * 选歌词、选写真是它的三级页；这里只负责内容，外层由页面套 AppBar。
+ * 旧的 bottom sheet 版本保留默认导出做兼容（面板注册仍在）。
+ */
+export function SharePosterBody({
     musicItem,
     musicSheet,
     lyricLines,
@@ -265,11 +272,7 @@ export default function SharePoster({
     }, [options.effect]);
 
     return (
-        <PanelBase
-            renderBody={() => (
-                <>
-                    <PanelHeader hideButtons title={t("sharePoster.title")} />
-
+        <>
                     <ScrollView
                         style={styles.bodyScroll}
                         contentContainerStyle={styles.bodyContent}>
@@ -528,9 +531,7 @@ export default function SharePoster({
                             <ListItem.Content title={t("sharePoster.save")} />
                         </ListItem>
                     </ScrollView>
-                </>
-            )}
-        />
+        </>
     );
 }
 
@@ -663,3 +664,24 @@ const styles = responsiveStyles(() =>
         },
     }),
 );
+
+
+/** 兼容旧入口：面板里仍可打开同一套内容 */
+export default function SharePoster(props: ISharePosterProps) {
+    const { t } = useI18N();
+    const { musicItem } = props;
+    return (
+        <PanelBase
+            renderBody={() => (
+                <>
+                    <PanelHeader hideButtons title={t("sharePoster.title")} />
+                    <SharePosterBody
+                        musicItem={musicItem}
+                        musicSheet={props.musicSheet}
+                        lyricLines={props.lyricLines}
+                    />
+                </>
+            )}
+        />
+    );
+}

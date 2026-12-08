@@ -7,9 +7,13 @@
  * 【取链规则】音源返回的 MV 地址带时效签名（约 2 秒失效），
  * 所以进页面才取、重试也重新取，任何缓存都会白屏。
  *
+ * 【控件】自绘一套：播放/暂停、可拖动进度条、当前时长/总时长、全屏键。
+ * 全屏键不是只改布局：会调原生桥把画面锁成横屏并进沉浸式（藏状态栏/导航栏），
+ * 退出全屏再锁回竖屏、恢复系统栏 —— 否则「全屏」在竖屏手机上只是把画面拉伸。
+ *
  * 布局随屏幕分档：
  *  - 竖屏：顶部 16:9 视频 + 下方信息 + 同曲其他版本
- *  - 横屏手机：视频铺满，控制按钮浮层
+ *  - 横屏手机：视频铺满，控件浮层
  *  - 横屏平板：视频居中限宽 1280，避免超宽屏拉成一条
  */
 import Icon from "@ft/base/icon";
@@ -19,6 +23,7 @@ import useOrientation, { useWindowSize } from "@ft/hooks/useOrientation";
 import { useI18N } from "@ft/i18n";
 import { ROUTE_PATH, useNavigate, useParams } from "@ft/router";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
+import NativeSystem from "@/native/specs/NativeSystem";
 import { errorLog } from "@ft/utils/log";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -29,13 +34,57 @@ import {
     StyleSheet,
     View,
 } from "react-native";
+import Svg, { Path } from "react-native-svg";
+import { useNavigation } from "@react-navigation/native";
 import Video, { type VideoRef } from "react-native-video";
 
 type PlayState = "loading" | "playing" | "error";
 
+/** 时间格式化：mm:ss（超过一小时才带小时） */
+function fmt(seconds: number): string {
+    const total = Math.max(0, Math.floor(Number(seconds) || 0));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+}
+
+/** 全屏 / 退出全屏图标（四角括线，与项目线性图标风格一致） */
+function FullscreenGlyph({ size, active }: { size: number; active: boolean }) {
+    const s = size;
+    const stroke = "#FFFFFF";
+    const w = Math.max(2, s / 12);
+    const arm = s * 0.34;
+    if (active) {
+        // 向内收的四角
+        return (
+            <Svg width={s} height={s} viewBox={`0 0 ${s} ${s}`}>
+                <Path
+                    d={`M0 ${arm} L${arm} ${arm} L${arm} 0 M${s - arm} 0 L${s - arm} ${arm} L${s} ${arm} M0 ${s - arm} L${arm} ${s - arm} L${arm} ${s} M${s - arm} ${s} L${s - arm} ${s - arm} L${s} ${s - arm}`}
+                    stroke={stroke}
+                    strokeWidth={w}
+                    fill="none"
+                />
+            </Svg>
+        );
+    }
+    return (
+        <Svg width={s} height={s} viewBox={`0 0 ${s} ${s}`}>
+            <Path
+                d={`M0 ${arm} L0 0 L${arm} 0 M${s - arm} 0 L${s} 0 L${s} ${arm} M0 ${s - arm} L0 ${s} L${arm} ${s} M${s - arm} ${s} L${s} ${s} L${s} ${s - arm}`}
+                stroke={stroke}
+                strokeWidth={w}
+                fill="none"
+            />
+        </Svg>
+    );
+}
+
 export default function MvDetail() {
     const { mvItem, musicItem } = useParams<"mv-detail">();
     const navigate = useNavigate();
+    const navigation = useNavigation();
     const { t } = useI18N();
     const palette = useConceptPalette();
     const orientation = useOrientation();
@@ -50,6 +99,14 @@ export default function MvDetail() {
     const [related, setRelated] = useState<IMv.IMvItem[]>([]);
     const [paused, setPaused] = useState(false);
     const [failed, setFailed] = useState("");
+    /** 全屏：锁横屏 + 沉浸式 + 藏信息区 */
+    const [full, setFull] = useState(false);
+    const [current, setCurrent] = useState(0);
+    const [duration, setDuration] = useState(0);
+    /** 拖动进度条时用本地值，避免被 onProgress 抢回去 */
+    const [dragging, setDragging] = useState(false);
+    const [dragValue, setDragValue] = useState(0);
+    const barWidthRef = useRef(0);
 
     /** 现取播放地址：任何重试都重新走一次签名 */
     const loadSource = useCallback(async () => {
@@ -87,6 +144,28 @@ export default function MvDetail() {
         };
     }, [mvItem, musicItem]);
 
+    /** 进出全屏：锁方向 + 系统栏；离开页面务必还原 */
+    const applyFullscreen = useCallback((next: boolean) => {
+        setFull(next);
+        try {
+            NativeSystem.setScreenOrientation(next ? "landscape" : "portrait");
+            NativeSystem.setImmersiveSystemBars(next);
+        } catch {
+            // 原生桥不可用（极端情况）时只做布局切换，不影响播放
+        }
+    }, []);
+
+    useEffect(() => {
+        return () => {
+            try {
+                NativeSystem.setImmersiveSystemBars(false);
+                NativeSystem.setScreenOrientation("auto");
+            } catch {
+                // ignore
+            }
+        };
+    }, []);
+
     const isLandscape = orientation === "horizontal";
     const shortSide = Math.min(width, height);
     const isTablet = shortSide >= 600;
@@ -105,12 +184,32 @@ export default function MvDetail() {
         };
     }, [isLandscape, isTablet, width, height]);
 
+    const total = duration || Number(mvItem.duration ?? 0) || 0;
+    const progress = total > 0 ? Math.min(1, current / total) : 0;
+    const shownProgress = dragging ? dragValue : progress;
+
+    const seekTo = (ratio: number) => {
+        if (!total) return;
+        const target = Math.max(0, Math.min(1, ratio)) * total;
+        setCurrent(target);
+        videoRef.current?.seek(target);
+    };
+
+    /** 触摸进度条：按下即定位，移动持续定位（点按也能跳） */
+    const onBarTouch = (locationX: number) => {
+        const w = barWidthRef.current;
+        if (!w) return;
+        seekTo(locationX / w);
+    };
+
+    const showInfo = !isLandscape && !full;
+
     return (
         <View style={styles.root}>
             <View
                 style={[
                     styles.videoWrap,
-                    isLandscape ? styles.videoWrapLandscape : null,
+                    isLandscape || full ? styles.videoWrapLandscape : null,
                 ]}>
                 <Video
                     ref={videoRef}
@@ -124,14 +223,120 @@ export default function MvDetail() {
                     paused={paused || !source}
                     controls={false}
                     playInBackground={false}
+                    progressUpdateInterval={250}
+                    onProgress={(e: any) => {
+                        if (dragging) return;
+                        setCurrent(Number(e?.currentTime ?? 0));
+                    }}
+                    onLoad={(e: any) => {
+                        setState("playing");
+                        setDuration(Number(e?.duration ?? 0));
+                    }}
+                    onEnd={() => {
+                        setPaused(true);
+                        setCurrent(total);
+                    }}
                     onError={(e: any) => {
                         const msg =
                             e?.error?.localizedDescription ?? t("mv.error");
                         setFailed(String(msg));
                         setState("error");
                     }}
-                    onLoad={() => setState("playing")}
                 />
+
+                {/* 控制条：贴视频底部，横竖屏一致 */}
+                {(state === "playing" || state === "loading") && source ? (
+                    <View
+                        style={[
+                            styles.controlBar,
+                            { bottom: isLandscape || full ? 24 : 8 },
+                        ]}>
+                        <Pressable
+                            hitSlop={10}
+                            onPress={() => setPaused(p => !p)}
+                            style={styles.ctrlBtn}>
+                            <Icon
+                                name={paused ? "play" : "pause"}
+                                size={rpx(40)}
+                                color="#FFFFFF"
+                            />
+                        </Pressable>
+                        <ThemeText style={styles.timeText}>
+                            {fmt(current)}
+                        </ThemeText>
+                        <Pressable
+                            style={styles.barHit}
+                            onLayout={e => {
+                                barWidthRef.current =
+                                    e.nativeEvent.layout.width;
+                            }}
+                            onPress={e => {
+                                setDragging(true);
+                                setDragValue(
+                                    barWidthRef.current
+                                        ? Math.min(
+                                              1,
+                                              e.nativeEvent.locationX /
+                                                  barWidthRef.current,
+                                          )
+                                        : 0,
+                                );
+                                onBarTouch(e.nativeEvent.locationX);
+                                setDragging(false);
+                            }}
+                            onTouchMove={e => {
+                                setDragging(true);
+                                const x = e.nativeEvent.locationX;
+                                setDragValue(
+                                    barWidthRef.current
+                                        ? Math.max(
+                                              0,
+                                              Math.min(
+                                                  1,
+                                                  x / barWidthRef.current,
+                                              ),
+                                          )
+                                        : 0,
+                                );
+                            }}
+                            onTouchEnd={e => {
+                                onBarTouch(e.nativeEvent.locationX);
+                                setDragging(false);
+                            }}>
+                            <View style={styles.barTrack}>
+                                <View
+                                    style={[
+                                        styles.barFill,
+                                        {
+                                            width: `${Math.round(
+                                                shownProgress * 100,
+                                            )}%`,
+                                        },
+                                    ]}
+                                />
+                                <View
+                                    style={[
+                                        styles.barDot,
+                                        {
+                                            left: `${Math.round(
+                                                shownProgress * 100,
+                                            )}%`,
+                                        },
+                                    ]}
+                                />
+                            </View>
+                        </Pressable>
+                        <ThemeText style={styles.timeText}>
+                            {fmt(total)}
+                        </ThemeText>
+                        <Pressable
+                            hitSlop={10}
+                            onPress={() => applyFullscreen(!full)}
+                            style={styles.ctrlBtn}>
+                            <FullscreenGlyph size={rpx(34)} active={full} />
+                        </Pressable>
+                    </View>
+                ) : null}
             </View>
 
             {state === "loading" ? (
@@ -155,28 +360,20 @@ export default function MvDetail() {
                 </View>
             ) : null}
 
-            <Pressable
-                onPress={() => navigate(ROUTE_PATH.HOME)}
-                style={[
-                    styles.backBtn,
-                    isLandscape ? styles.backBtnLandscape : null,
-                ]}>
-                <Icon name="arrow-left" size={rpx(36)} color="#FFFFFF" />
-            </Pressable>
-            <Pressable
-                onPress={() => setPaused(p => !p)}
-                style={[
-                    styles.playBtn,
-                    isLandscape ? styles.playBtnLandscape : null,
-                ]}>
-                <Icon
-                    name={paused ? "play" : "pause"}
-                    size={rpx(52)}
-                    color="#FFFFFF"
-                />
-            </Pressable>
+            {!full ? (
+                <Pressable
+                    onPress={() =>
+                        full ? applyFullscreen(false) : navigation.goBack()
+                    }
+                    style={[
+                        styles.backBtn,
+                        isLandscape ? styles.backBtnLandscape : null,
+                    ]}>
+                    <Icon name="arrow-left" size={rpx(36)} color="#FFFFFF" />
+                </Pressable>
+            ) : null}
 
-            {!isLandscape ? (
+            {showInfo ? (
                 <ScrollView
                     style={styles.infoScroll}
                     contentContainerStyle={styles.infoContent}>
@@ -229,6 +426,50 @@ const styles = responsiveStyles(() =>
         root: { flex: 1, backgroundColor: "#0E0B09" },
         videoWrap: { alignItems: "center", justifyContent: "flex-start" },
         videoWrapLandscape: { flex: 1, justifyContent: "center" },
+        controlBar: {
+            position: "absolute",
+            left: 0,
+            right: 0,
+            flexDirection: "row",
+            alignItems: "center",
+            paddingHorizontal: rpx(20),
+            paddingVertical: rpx(10),
+            backgroundColor: "rgba(0,0,0,0.45)",
+            zIndex: 10,
+        },
+        ctrlBtn: {
+            width: rpx(64),
+            height: rpx(64),
+            alignItems: "center",
+            justifyContent: "center",
+        },
+        timeText: { color: "#FFFFFF", fontSize: rpx(20), opacity: 0.85 },
+        barHit: {
+            flex: 1,
+            height: rpx(48),
+            justifyContent: "center",
+            marginHorizontal: rpx(12),
+        },
+        barTrack: {
+            height: rpx(6),
+            borderRadius: rpx(3),
+            backgroundColor: "rgba(255,255,255,0.28)",
+            justifyContent: "center",
+        },
+        barFill: {
+            height: rpx(6),
+            borderRadius: rpx(3),
+            backgroundColor: "#FFFFFF",
+        },
+        barDot: {
+            position: "absolute",
+            top: -rpx(5),
+            width: rpx(16),
+            height: rpx(16),
+            borderRadius: rpx(8),
+            marginLeft: -rpx(8),
+            backgroundColor: "#FFFFFF",
+        },
         centerMask: {
             position: "absolute",
             top: 0,
@@ -262,18 +503,6 @@ const styles = responsiveStyles(() =>
             justifyContent: "center",
         },
         backBtnLandscape: { top: 16, left: 16 },
-        playBtn: {
-            position: "absolute",
-            left: "50%",
-            top: "22%",
-            marginLeft: -rpx(40),
-            width: rpx(80),
-            height: rpx(80),
-            alignItems: "center",
-            justifyContent: "center",
-            opacity: 0.9,
-        },
-        playBtnLandscape: { top: "50%", marginTop: -32 },
         infoScroll: { flex: 1, backgroundColor: "#151110" },
         infoContent: { padding: rpx(24), paddingBottom: rpx(48) },
         sub: { marginTop: rpx(8), color: "#B9AAA0", fontSize: rpx(24) },

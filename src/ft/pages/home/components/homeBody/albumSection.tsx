@@ -27,12 +27,15 @@ const ALBUM_GROUP_HINTS = ["新碟", "新专辑", "new album"];
  */
 export function toAlbumDetailItem(
     item: IMusic.IMusicSheetItemBase,
+    platform?: string,
 ): Record<string, unknown> {
     const source = String(item.source ?? item.platform ?? "netease");
     return {
         ...item,
         source: source === "netease_album" ? "netease" : source,
-        platform: "netease",
+        // platform 必须是音源插件自己的标识（如「夏风FreeTune」），
+        // 专辑页靠它反查插件；这里写 "netease" 会导致查不到插件、整页报错
+        platform: platform ?? item.platform,
         coverImg: item.coverImg ?? item.artwork,
         artwork: item.artwork ?? item.coverImg,
         worksNum: item.worksNum,
@@ -50,6 +53,8 @@ export default function AlbumSection({ refreshToken, onRefreshDone }: IProps) {
     const onDoneRef = useRef(onRefreshDone);
     onDoneRef.current = onRefreshDone;
     const [albums, setAlbums] = useState<IMusic.IMusicSheetItemBase[]>([]);
+    /** 当前新碟数据来自哪个音源插件（专辑页要用它反查插件） */
+    const [albumPlatform, setAlbumPlatform] = useState<string>("");
 
     useEffect(() => {
         let alive = true;
@@ -59,6 +64,7 @@ export default function AlbumSection({ refreshToken, onRefreshDone }: IProps) {
             onDoneRef.current?.();
             return;
         }
+        let activePlatform = "";
         (async () => {
             for (const plugin of plugins) {
                 try {
@@ -73,12 +79,17 @@ export default function AlbumSection({ refreshToken, onRefreshDone }: IProps) {
                         .filter(item => item?.id)
                         .slice(0, 12);
                     if (list.length) {
+                        // 记住出数据的插件标识，专辑页跳转要用
+                        activePlatform = String(plugin.platform ?? "");
                         if (alive) setAlbums(list);
                         break;
                     }
                 } catch (e) {
                     errorLog("新碟速递拉取失败", `${plugin.hash} ${String(e)}`);
                 }
+            }
+            if (activePlatform && alive) {
+                setAlbumPlatform(activePlatform);
             }
             onDoneRef.current?.();
         })();
@@ -110,6 +121,7 @@ export default function AlbumSection({ refreshToken, onRefreshDone }: IProps) {
                             navigate(ROUTE_PATH.ALBUM_DETAIL, {
                                 albumItem: toAlbumDetailItem(
                                     item,
+                                    albumPlatform || item.platform,
                                 ) as unknown as IAlbum.IAlbumItem,
                             })
                         }

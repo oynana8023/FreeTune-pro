@@ -92,7 +92,7 @@ export default function () {
                         title: t("panel.musicItemOptions.sharePoster"),
                         show: !!musicSheet,
                         onPress() {
-                            showPanel("SharePoster", { musicSheet });
+                            navigation.navigate(ROUTE_PATH.POSTER_EDITOR, { musicSheet });
                         },
                     },
                     {

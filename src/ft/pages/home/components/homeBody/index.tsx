@@ -150,15 +150,15 @@ export default function HomeBody() {
                     refreshToken={refreshToken}
                     onRefreshDone={onSectionDone}
                 />
+                <MvSection
+                    refreshToken={refreshToken}
+                    onRefreshDone={onSectionDone}
+                />
                 <AlbumSection
                     refreshToken={refreshToken}
                     onRefreshDone={onSectionDone}
                 />
                 <TopListSection
-                    refreshToken={refreshToken}
-                    onRefreshDone={onSectionDone}
-                />
-                <MvSection
                     refreshToken={refreshToken}
                     onRefreshDone={onSectionDone}
                 />
