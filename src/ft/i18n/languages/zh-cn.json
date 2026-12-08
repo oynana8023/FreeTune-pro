@@ -1025,5 +1025,20 @@
     "poster2.effect.glow": "柔光",
     "poster2.mask": "暗角强度",
     "newAlbum.empty": "没有获取到新碟",
-    "panel.importMusicSheet.emptyInput": "先粘贴链接或曲目 ID"
+    "panel.importMusicSheet.emptyInput": "先粘贴链接或曲目 ID",
+    "panel.desktopLyricStyle.groupDisplay": "显示",
+    "panel.desktopLyricStyle.enabled": "显示悬浮歌词",
+    "panel.desktopLyricStyle.modeDesktop": "桌面歌词",
+    "panel.desktopLyricStyle.modeDesktopHint": "可随意拖动，展开后几秒自动收起只留歌词；锁定后可点歌词解锁",
+    "panel.desktopLyricStyle.modeStatusBar": "状态栏歌词",
+    "panel.desktopLyricStyle.modeStatusBarHint": "贴在屏幕顶部一条，不遮挡页面内容",
+    "panel.desktopLyricStyle.groupPosition": "位置",
+    "panel.desktopLyricStyle.position.top": "顶部",
+    "panel.desktopLyricStyle.position.middle": "中部",
+    "panel.desktopLyricStyle.position.bottom": "底部",
+    "panel.desktopLyricStyle.positionFine": "纵向微调",
+    "panel.desktopLyricStyle.locked": "锁定",
+    "panel.desktopLyricStyle.lockedHint": "锁定后歌词不可拖动、按键隐藏，点一下歌词出现「点此解锁」",
+    "panel.desktopLyricStyle.lockedAlwaysOn": "状态栏歌词始终锁定，不可拖动",
+    "panel.desktopLyricStyle.groupAppearance": "外观"
 }

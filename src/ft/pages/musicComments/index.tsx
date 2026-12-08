@@ -13,6 +13,7 @@ import ListFooter from "@ft/base/listFooter";
 import StatusBar from "@ft/base/statusBar";
 import ThemeText from "@ft/base/themeText";
 import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
+import MusicBar from "@ft/components/musicBar";
 import Comment from "@ft/components/panels/types/musicComment/comment";
 import useComments from "@ft/components/panels/types/musicComment/useComments";
 import { useI18N } from "@ft/i18n";
@@ -21,7 +22,7 @@ import { ImgAsset } from "@ft/tokens/assetsConst";
 import { RequestStateCode } from "@ft/tokens/commonConst";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import globalStyle from "@ft/tokens/globalStyle";
-import { MAX_CONTENT_WIDTH } from "@ft/tokens/uiTokens";
+import { MAX_CONTENT_WIDTH, MUSIC_BAR_RESERVE } from "@ft/tokens/uiTokens";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import { FlashList } from "@shopify/flash-list";
 import React from "react";
@@ -75,6 +76,7 @@ export default function MusicCommentsPage() {
                     ListFooterComponent={
                         comments.length ? <ListFooter state={state} onRetry={loadMore} /> : null
                     }
+                    contentContainerStyle={styles.listContent}
                     onEndReachedThreshold={0.1}
                     onEndReached={() => {
                         if (state === RequestStateCode.IDLE || state === RequestStateCode.PARTLY_DONE) {
@@ -83,6 +85,7 @@ export default function MusicCommentsPage() {
                     }}
                 />
             </View>
+            <MusicBar />
         </VerticalSafeAreaView>
     );
 }
@@ -102,6 +105,10 @@ const styles = responsiveStyles(() =>
         gap: rpx(16),
         paddingHorizontal: rpx(24),
         paddingBottom: rpx(16),
+    },
+    listContent: {
+        // 给底部播放条留出空间：否则最后一条评论会永远压在胶囊下面
+        paddingBottom: rpx(MUSIC_BAR_RESERVE),
     },
     artwork: {
         width: rpx(88),

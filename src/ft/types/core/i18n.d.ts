@@ -567,6 +567,21 @@ export interface ILanguageData {
     "panel.desktopLyricStyle.dualHint": string; // 单排/双排说明
     "panel.desktopLyricStyle.originalColor": string; // 原文颜色
     "panel.desktopLyricStyle.translationColor": string; // 译文颜色
+    "panel.desktopLyricStyle.groupDisplay": string;
+    "panel.desktopLyricStyle.enabled": string;
+    "panel.desktopLyricStyle.modeDesktop": string;
+    "panel.desktopLyricStyle.modeDesktopHint": string;
+    "panel.desktopLyricStyle.modeStatusBar": string;
+    "panel.desktopLyricStyle.modeStatusBarHint": string;
+    "panel.desktopLyricStyle.groupPosition": string;
+    "panel.desktopLyricStyle.position.top": string;
+    "panel.desktopLyricStyle.position.middle": string;
+    "panel.desktopLyricStyle.position.bottom": string;
+    "panel.desktopLyricStyle.positionFine": string;
+    "panel.desktopLyricStyle.locked": string;
+    "panel.desktopLyricStyle.lockedHint": string;
+    "panel.desktopLyricStyle.lockedAlwaysOn": string;
+    "panel.desktopLyricStyle.groupAppearance": string;
     "panel.setFontSize.title": string; // 设置字体大小
     "panel.setFontSize.small": string; // 小
     "panel.setFontSize.standard": string; // 标准

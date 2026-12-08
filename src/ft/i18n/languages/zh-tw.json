@@ -1025,5 +1025,20 @@
     "poster2.effect.glow": "柔光",
     "poster2.mask": "暗角強度",
     "newAlbum.empty": "沒有取得新碟",
-    "panel.importMusicSheet.emptyInput": "先貼上連結或曲目 ID"
+    "panel.importMusicSheet.emptyInput": "先貼上連結或曲目 ID",
+    "panel.desktopLyricStyle.groupDisplay": "顯示",
+    "panel.desktopLyricStyle.enabled": "顯示懸浮歌詞",
+    "panel.desktopLyricStyle.modeDesktop": "桌面歌詞",
+    "panel.desktopLyricStyle.modeDesktopHint": "可隨意拖動，展開後幾秒自動收起只留歌詞；鎖定後可點歌詞解鎖",
+    "panel.desktopLyricStyle.modeStatusBar": "狀態欄歌詞",
+    "panel.desktopLyricStyle.modeStatusBarHint": "貼在螢幕頂端一條，不遮擋頁面內容",
+    "panel.desktopLyricStyle.groupPosition": "位置",
+    "panel.desktopLyricStyle.position.top": "頂部",
+    "panel.desktopLyricStyle.position.middle": "中部",
+    "panel.desktopLyricStyle.position.bottom": "底部",
+    "panel.desktopLyricStyle.positionFine": "縱向微調",
+    "panel.desktopLyricStyle.locked": "鎖定",
+    "panel.desktopLyricStyle.lockedHint": "鎖定後歌詞不可拖動、按鍵隱藏，點一下歌詞出現「點此解鎖」",
+    "panel.desktopLyricStyle.lockedAlwaysOn": "狀態欄歌詞始終鎖定，不可拖動",
+    "panel.desktopLyricStyle.groupAppearance": "外觀"
 }

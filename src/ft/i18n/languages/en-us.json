@@ -1025,5 +1025,20 @@
     "poster2.effect.glow": "Glow",
     "poster2.mask": "Vignette",
     "newAlbum.empty": "No new releases",
-    "panel.importMusicSheet.emptyInput": "Paste a link or track ID first"
+    "panel.importMusicSheet.emptyInput": "Paste a link or track ID first",
+    "panel.desktopLyricStyle.groupDisplay": "Display",
+    "panel.desktopLyricStyle.enabled": "Show floating lyrics",
+    "panel.desktopLyricStyle.modeDesktop": "Desktop lyrics",
+    "panel.desktopLyricStyle.modeDesktopHint": "Drag anywhere; collapses to lyrics only after a few seconds. Tap the lyrics to unlock when locked",
+    "panel.desktopLyricStyle.modeStatusBar": "Status bar lyrics",
+    "panel.desktopLyricStyle.modeStatusBarHint": "A single strip pinned to the top, never covering page content",
+    "panel.desktopLyricStyle.groupPosition": "Position",
+    "panel.desktopLyricStyle.position.top": "Top",
+    "panel.desktopLyricStyle.position.middle": "Middle",
+    "panel.desktopLyricStyle.position.bottom": "Bottom",
+    "panel.desktopLyricStyle.positionFine": "Fine-tune vertically",
+    "panel.desktopLyricStyle.locked": "Lock",
+    "panel.desktopLyricStyle.lockedHint": "When locked the lyrics cannot be dragged and its buttons hide; tap the lyrics to unlock",
+    "panel.desktopLyricStyle.lockedAlwaysOn": "Status bar lyrics are always locked and cannot be dragged",
+    "panel.desktopLyricStyle.groupAppearance": "Appearance"
 }

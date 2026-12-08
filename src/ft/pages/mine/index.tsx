@@ -6,13 +6,14 @@ import Icon, { IIconName } from "@ft/base/icon";
 import IconButton from "@ft/base/iconButton";
 import StatusBar from "@ft/base/statusBar";
 import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
+import MusicBar from "@ft/components/musicBar";
 import { showPanel } from "@ft/components/panels/usePanel";
 import { formatListenDuration, usePlayStats } from "@ft/core/playStats";
 import { useI18N } from "@ft/i18n";
 import { ROUTE_PATH, useNavigate } from "@ft/router";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import globalStyle from "@ft/tokens/globalStyle";
-import { MAX_CONTENT_WIDTH } from "@ft/tokens/uiTokens";
+import { MAX_CONTENT_WIDTH, MUSIC_BAR_RESERVE } from "@ft/tokens/uiTokens";
 import { computePersona } from "@ft/utils/musicInsights";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import { useNavigation } from "@react-navigation/native";
@@ -462,6 +463,7 @@ export default function Mine() {
                 )}
             </View>
             </ScrollView>
+            <MusicBar />
         </VerticalSafeAreaView>
     );
 }
@@ -474,7 +476,8 @@ const styles = responsiveStyles(() =>
     content: {
         paddingHorizontal: rpx(32),
         paddingTop: rpx(16),
-        paddingBottom: rpx(64),
+        // 底部播放条占位（150rpx），让最后一行歌单能滚出来
+        paddingBottom: rpx(MUSIC_BAR_RESERVE),
         // 宽屏/桌面壳下限宽居中，避免整行元素横穿大屏
         width: "100%",
         maxWidth: MAX_CONTENT_WIDTH,

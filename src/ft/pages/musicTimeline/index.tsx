@@ -4,11 +4,12 @@ import ConceptBackground from "@ft/base/conceptBackground";
 import Icon from "@ft/base/icon";
 import StatusBar from "@ft/base/statusBar";
 import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
+import MusicBar from "@ft/components/musicBar";
 import { formatListenDuration, usePlayStats } from "@ft/core/playStats";
 import { useI18N } from "@ft/i18n";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import globalStyle from "@ft/tokens/globalStyle";
-import { MAX_CONTENT_WIDTH } from "@ft/tokens/uiTokens";
+import { MAX_CONTENT_WIDTH, MUSIC_BAR_RESERVE } from "@ft/tokens/uiTokens";
 import Clipboard from "@ft/utils/clipboard";
 import {
     computeBadges,
@@ -813,6 +814,7 @@ export default function MusicTimeline() {
                     </View>
                 </View>
             </ScrollView>
+            <MusicBar />
         </VerticalSafeAreaView>
     );
 }
@@ -825,7 +827,8 @@ const styles = responsiveStyles(() =>
     content: {
         paddingHorizontal: rpx(32),
         paddingTop: rpx(16),
-        paddingBottom: rpx(64),
+        // 底部播放条占位（150rpx）覆盖原来的 64rpx 呼吸感
+        paddingBottom: rpx(MUSIC_BAR_RESERVE),
         width: "100%",
         maxWidth: MAX_CONTENT_WIDTH,
         alignSelf: "center",

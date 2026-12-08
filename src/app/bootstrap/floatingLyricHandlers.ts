@@ -7,13 +7,13 @@ import { AppState, ToastAndroid } from 'react-native';
 
 import { closeBlockingOverlays, showToast } from '@/components/overlay';
 import { floatingLyric } from '@/core/floatingLyric';
+import { showPanel } from '@/ft/components/panels/usePanel';
 import { localeAtom, t } from '@/i18n';
 import { os } from '@/infra/device';
 import { navigationRef } from '@/infra/navigation';
 import systemGates from '@/infra/systemGates';
 import { atomStore } from '@/utils/atomStore';
 import { showConfirmDialog } from '@/widgets/overlays/ConfirmDialog';
-import { showFloatingLyricSettingsPanel } from '@/widgets/overlays/FloatingLyricSettingsPanel';
 
 /** 组装当前语言下的浮层文案（原生零文案，全部由此下发） */
 function buildLabels(): Parameters<typeof floatingLyric.setLabels>[0] {
@@ -79,7 +79,10 @@ async function guideOverlayPermission(): Promise<void> {
 /** 启动时订阅 core 的 UI 请求事件（随进程存活，不退订） */
 export function subscribeFloatingLyricRequests(): void {
     floatingLyric.subscribeSettingsRequest(() => {
-        showFloatingLyricSettingsPanel(undefined, { behavior: 'exclusive' });
+        // 原生齿轮事件统一指向 ft 的悬浮歌词设置面板（遗留那套已删除）：
+        // 同一批 config key 只保留一套 UI，避免「同一个功能两种界面」
+        closeBlockingOverlays();
+        showPanel('DesktopLyricStyle');
     });
     floatingLyric.subscribePermissionRequest(() => {
         guideOverlayPermission().catch(() => {});
