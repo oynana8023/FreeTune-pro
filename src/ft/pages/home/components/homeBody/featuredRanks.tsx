@@ -39,8 +39,8 @@ interface FeaturedEntry {
     aliasKey: keyof ILanguageData;
     /** 匹配到的榜单关键词（用于从榜单列表里找） */
     keywords: string[];
-    /** 时尚主题色 */
-    color: string;
+    /** 标识色 token（榜单卡的「时尚主题色」，跟随昼夜） */
+    colorKey: "rankTrending" | "rankNew" | "rankHot";
 }
 
 const FEATURED: FeaturedEntry[] = [
@@ -48,19 +48,19 @@ const FEATURED: FeaturedEntry[] = [
         alias: "trending",
         aliasKey: "featured.alias.trending",
         keywords: ["飙升", "上升", "trending", "飙升榜"],
-        color: "#C0392B",
+        colorKey: "rankTrending",
     },
     {
         alias: "fresh",
         aliasKey: "featured.alias.new",
         keywords: ["新歌", "最新", "新歌榜", "new"],
-        color: "#2E8B57",
+        colorKey: "rankNew",
     },
     {
         alias: "popular",
         aliasKey: "featured.alias.hot",
         keywords: ["热歌", "热门", "热歌榜", "hot"],
-        color: "#7E57C2",
+        colorKey: "rankHot",
     },
 ];
 
@@ -190,7 +190,7 @@ function FeaturedSongRow({
                 <Icon
                     name={isFavorite ? "heart" : "heart-outline"}
                     size={rpx(38)}
-                    color={isFavorite ? "#E0455A" : palette.textSecondary}
+                    color={isFavorite ? palette.favorite : palette.textSecondary}
                 />
             </Pressable>
             <Pressable
@@ -364,7 +364,7 @@ export default function FeaturedRanks({ ranks }: IProps) {
                                 <Text
                                     style={[
                                         styles.alias,
-                                        { color: feature.color },
+                                        { color: palette[feature.colorKey] },
                                     ]}>
                                     {rank?.item?.title ?? t(feature.aliasKey)}
                                 </Text>

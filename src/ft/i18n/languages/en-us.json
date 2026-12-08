@@ -923,7 +923,6 @@
     "error.issuesLocal": "Please copy the log below and send it to the developer",
     "sharePoster.pickLyric": "Pick lines from the current lyrics ({count}/{max} selected)",
     "sharePoster.lyricMax": "Up to {max} lyric lines",
-    "sharePoster.saveDesc": "Saved to the system gallery under Pictures/FreeTune",
     "home.albumTitle": "New Albums",
     "common.untitledAlbum": "Untitled album",
     "mv.loading": "Resolving stream…",

@@ -173,8 +173,10 @@ export default function SurpriseSongs() {
                                 opacity: !songs?.length || pressed ? 0.55 : 1,
                             },
                         ]}>
-                        <Icon name="play" size={rpx(26)} color="#FFFFFF" />
-                        <Text style={styles.btnPrimaryText}>{t("surprise.playAll")}</Text>
+                        <Icon name="play" size={rpx(26)} color={palette.onAccent} />
+                        <Text style={[styles.btnPrimaryText, { color: palette.onAccent }]}>
+                            {t("surprise.playAll")}
+                        </Text>
                     </Pressable>
                     <Pressable
                         accessibilityRole="button"
@@ -257,7 +259,6 @@ const styles = responsiveStyles(() =>
         marginRight: rpx(20),
     },
     btnPrimaryText: {
-        color: "#FFFFFF",
         fontSize: rpx(24),
         fontWeight: "700",
         marginLeft: rpx(8),

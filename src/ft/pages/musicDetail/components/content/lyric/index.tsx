@@ -9,7 +9,6 @@ import { useI18N } from "@ft/i18n";
 import NativeUtils from "@ft/native/utils";
 import usePlayerForeground from "@ft/pages/musicDetail/hooks/usePlayerForeground";
 import globalStyle from "@ft/tokens/globalStyle";
-import { fontSizeConst } from "@ft/tokens/uiConst";
 import { MAX_CONTENT_WIDTH } from "@ft/tokens/uiTokens";
 import delay from "@ft/utils/delay";
 import { IParsedLrcItem } from "@ft/utils/lrcParser";
@@ -472,7 +471,6 @@ const styles = responsiveStyles(() =>
         maxWidth: "80%",
     },
     linkText: {
-        color: "#DF7B45",
         textDecorationLine: "underline",
     },
     draggingTime: {
@@ -486,15 +484,9 @@ const styles = responsiveStyles(() =>
         alignItems: "center",
         justifyContent: "space-between",
     },
-    draggingTimeText: {
-        color: "#5A3A2E",
-        fontSize: fontSizeConst.description,
-        width: rpx(90),
-    },
     singleLine: {
         width: "67%",
         height: 1,
-        backgroundColor: "#98836F",
         opacity: 0.4,
     },
     playIcon: {
@@ -507,7 +499,6 @@ const styles = responsiveStyles(() =>
         paddingVertical: rpx(10),
         textAlign: "center",
         alignSelf: "center",
-        color: "#DF7B45",
         textDecorationLine: "underline",
     },
     }),

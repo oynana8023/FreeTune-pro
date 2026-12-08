@@ -41,6 +41,12 @@ export interface IConceptPalette {
     accentSoft: string;
     /** 强调色上的文字 */
     onAccent: string;
+    /** 收藏心形（已收藏态） */
+    favorite: string;
+    /** 首页三张榜单卡的标识色（飙升/新歌/热歌） */
+    rankTrending: string;
+    rankNew: string;
+    rankHot: string;
     /** -success 提示色（成功 toast / 完成态） */
     success: string;
     /** -warn 提示色（警告 toast / 提醒态） */
@@ -78,6 +84,10 @@ export const conceptLight: IConceptPalette = {
     accentDeep: "#C75F38",
     accentSoft: "#FBEBDD",
     onAccent: "#FFFFFF",
+    favorite: "#E0455A",
+    rankTrending: "#C0392B",
+    rankNew: "#2E8B57",
+    rankHot: "#7E57C2",
     success: "#5C8A4A",
     warn: "#DF7B45",
     divider: "rgba(150,105,70,0.12)",
@@ -105,6 +115,10 @@ export const conceptDark: IConceptPalette = {
     accentDeep: "#E0795A",
     accentSoft: "rgba(240,162,110,0.16)",
     onAccent: "#2A1A12",
+    favorite: "#F2707F",
+    rankTrending: "#E8615A",
+    rankNew: "#63B383",
+    rankHot: "#A98BE0",
     success: "#8FBF72",
     warn: "#F0A26E",
     divider: "rgba(255,255,255,0.08)",
