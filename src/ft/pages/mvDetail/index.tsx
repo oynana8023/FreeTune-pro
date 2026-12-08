@@ -17,6 +17,7 @@
  *  - 横屏平板：视频居中限宽 1280，避免超宽屏拉成一条
  */
 import Icon from "@ft/base/icon";
+import StatusBar from "@ft/base/statusBar";
 import ThemeText from "@ft/base/themeText";
 import { listMusicMVs, resolveMvPlayUrl } from "@ft/core/mv";
 import useOrientation, { useWindowSize } from "@ft/hooks/useOrientation";
@@ -211,6 +212,7 @@ export default function MvDetail() {
 
     return (
         <View style={styles.root}>
+            <StatusBar barStyle="light-content" />
             <View
                 style={[
                     styles.videoWrap,

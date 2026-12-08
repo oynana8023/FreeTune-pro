@@ -1,13 +1,17 @@
 import Text from "@ft/base/appText";
+import ConceptBackground from "@ft/base/conceptBackground";
 import ConceptIconButton from "@ft/base/conceptIconButton";
 import FastImage from "@ft/base/fastImage";
 import Icon, { IIconName } from "@ft/base/icon";
 import IconButton from "@ft/base/iconButton";
+import StatusBar from "@ft/base/statusBar";
+import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
 import { showPanel } from "@ft/components/panels/usePanel";
 import { formatListenDuration, usePlayStats } from "@ft/core/playStats";
 import { useI18N } from "@ft/i18n";
 import { ROUTE_PATH, useNavigate } from "@ft/router";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
+import globalStyle from "@ft/tokens/globalStyle";
 import { MAX_CONTENT_WIDTH } from "@ft/tokens/uiTokens";
 import { computePersona } from "@ft/utils/musicInsights";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
@@ -143,10 +147,13 @@ export default function Mine() {
     );
 
     return (
-        <ScrollView
-            style={styles.flex1}
-            contentContainerStyle={styles.content}
-            showsVerticalScrollIndicator={false}>
+        <VerticalSafeAreaView style={globalStyle.fwflex1}>
+            <ConceptBackground />
+            <StatusBar />
+            <ScrollView
+                style={styles.flex1}
+                contentContainerStyle={styles.content}
+                showsVerticalScrollIndicator={false}>
             {/* 顶部：标题 + 圆形操作按钮 */}
             <View style={styles.header}>
                 <Text style={[styles.title, { color: palette.text }]}>
@@ -454,7 +461,8 @@ export default function Mine() {
                     </>
                 )}
             </View>
-        </ScrollView>
+            </ScrollView>
+        </VerticalSafeAreaView>
     );
 }
 
