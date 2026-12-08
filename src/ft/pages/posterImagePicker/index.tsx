@@ -1,17 +1,21 @@
 /**
- * 海报底图选择页（二级页面）
+ * 海报底图选择页（海报流程的第三级页面：播放页/歌词页 → 海报页 → 底图选择）
  *
  * 自动拉当前歌手的写真/专辑封面/头像（网易云有 1v1 写真，其它源是头像兜底），
  * 点一张即写回海报草稿并返回。用户不需要自己搜索。
  */
+import AppBar from "@ft/base/appBar";
+import ConceptBackground from "@ft/base/conceptBackground";
 import FastImage from "@ft/base/fastImage";
-import Icon from "@ft/base/icon";
+import StatusBar from "@ft/base/statusBar";
 import ThemeText from "@ft/base/themeText";
+import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
 import { getArtistImages } from "@ft/core/artistImages";
 import { writePosterDraft, songKeyOf } from "@ft/core/posterDraft";
 import { useI18N } from "@ft/i18n";
 import { useParams } from "@ft/router";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
+import globalStyle from "@ft/tokens/globalStyle";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import { useNavigation } from "@react-navigation/native";
 import React, { useEffect, useState } from "react";
@@ -51,16 +55,10 @@ export default function PosterImagePicker() {
     };
 
     return (
-        <View style={styles.root}>
-            <View style={styles.header}>
-                <Pressable onPress={() => navigation.goBack()} style={styles.backBtn}>
-                    <Icon name="arrow-left" size={rpx(36)} color={palette.text} />
-                </Pressable>
-                <ThemeText fontSize="title" fontWeight="bold">
-                    {t("posterImage.title")}
-                </ThemeText>
-                <View style={styles.backBtn} />
-            </View>
+        <VerticalSafeAreaView style={globalStyle.fwflex1}>
+            <ConceptBackground />
+            <StatusBar />
+            <AppBar>{t("posterImage.title")}</AppBar>
 
             {loading ? (
                 <View style={styles.empty}>
@@ -94,22 +92,12 @@ export default function PosterImagePicker() {
                     </ThemeText>
                 </View>
             )}
-        </View>
+        </VerticalSafeAreaView>
     );
 }
 
 const styles = responsiveStyles(() =>
     StyleSheet.create({
-        root: { flex: 1 },
-        header: {
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            paddingHorizontal: rpx(20),
-            paddingTop: rpx(16),
-            paddingBottom: rpx(12),
-        },
-        backBtn: { width: rpx(64), height: rpx(64), justifyContent: "center" },
         grid: {
             flexDirection: "row",
             flexWrap: "wrap",

@@ -34,6 +34,7 @@ import {
     StyleSheet,
     View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import Video, { type VideoRef } from "react-native-video";
 
@@ -91,6 +92,8 @@ export default function MvDetail() {
     const orientation = useOrientation();
     const { width, height } = useWindowSize();
     const videoRef = useRef<VideoRef>(null);
+    /** 竖屏时返回键要压到状态栏下面，否则和系统状态栏叠在一起点不到 */
+    const insets = useSafeAreaInsets();
 
     const [source, setSource] = useState<{
         uri: string;
@@ -366,12 +369,12 @@ export default function MvDetail() {
 
             {!full ? (
                 <Pressable
-                    onPress={() =>
-                        full ? applyFullscreen(false) : navigation.goBack()
-                    }
+                    onPress={() => navigation.goBack()}
                     style={[
                         styles.backBtn,
-                        isLandscape ? styles.backBtnLandscape : null,
+                        isLandscape || full
+                            ? styles.backBtnLandscape
+                            : { top: insets.top + rpx(8) },
                     ]}>
                     <Icon name="arrow-left" size={rpx(36)} color="#FFFFFF" />
                 </Pressable>

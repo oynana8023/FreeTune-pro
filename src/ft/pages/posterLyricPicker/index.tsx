@@ -1,16 +1,21 @@
 /**
- * 海报歌词选择页（二级页面）
+ * 海报歌词选择页（海报流程的第三级页面：播放页/歌词页 → 海报页 → 歌词选择）
  *
  * 独立静态页：整首歌词一次列全，**不跟随播放滚动、不做高亮动画**，
  * 滚动完全由手指控制。勾选上限 8 句，确认后写回海报草稿。
  */
+import AppBar from "@ft/base/appBar";
+import ConceptBackground from "@ft/base/conceptBackground";
 import Icon from "@ft/base/icon";
+import StatusBar from "@ft/base/statusBar";
 import ThemeText from "@ft/base/themeText";
+import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
 import { useLyricState } from "@ft/core/lyricManager";
 import { writePosterDraft, songKeyOf } from "@ft/core/posterDraft";
 import { useI18N } from "@ft/i18n";
 import { useParams } from "@ft/router";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
+import globalStyle from "@ft/tokens/globalStyle";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import Toast from "@ft/utils/toast";
 import { useNavigation } from "@react-navigation/native";
@@ -29,8 +34,11 @@ export default function PosterLyricPicker() {
     /** 优先用调用方带过来的整首歌词（歌词编辑页），否则用 core 的当前歌词 */
     const allLines = useMemo(() => {
         const fromProps = (lyrics ?? []).map(line => line.trim()).filter(Boolean);
-        if (fromProps.length) return fromProps;
-        return state.lyrics.map(item => item.lrc.trim()).filter(Boolean);
+        const source = fromProps.length
+            ? fromProps
+            : state.lyrics.map(item => item.lrc.trim()).filter(Boolean);
+        // 歌词里重复副歌很常见；草稿按文本存，重复文本会互相勾选/取消，去重保证一行一选项
+        return Array.from(new Set(source));
     }, [lyrics, state.lyrics]);
 
     const [picked, setPicked] = useState<string[]>(selected.filter(Boolean));
@@ -54,20 +62,19 @@ export default function PosterLyricPicker() {
     };
 
     return (
-        <View style={styles.root}>
-            <View style={styles.header}>
-                <Pressable onPress={() => navigation.goBack()} style={styles.backBtn}>
-                    <Icon name="arrow-left" size={rpx(36)} color={palette.text} />
-                </Pressable>
-                <ThemeText fontSize="title" fontWeight="bold">
-                    {t("posterLyric.title")}
-                </ThemeText>
-                <Pressable onPress={confirm} style={styles.confirmBtn}>
-                    <ThemeText style={{ color: palette.accent }}>
-                        {t("posterLyric.confirm")}
-                    </ThemeText>
-                </Pressable>
-            </View>
+        <VerticalSafeAreaView style={globalStyle.fwflex1}>
+            <ConceptBackground />
+            <StatusBar />
+            <AppBar
+                actions={[
+                    {
+                        icon: "check",
+                        accessibilityLabel: t("posterLyric.confirm"),
+                        onPress: confirm,
+                    },
+                ]}>
+                {t("posterLyric.title")}
+            </AppBar>
 
             <View style={styles.tipRow}>
                 <ThemeText style={{ color: palette.textTertiary, fontSize: rpx(20) }}>
@@ -137,23 +144,12 @@ export default function PosterLyricPicker() {
                     </ThemeText>
                 </View>
             )}
-        </View>
+        </VerticalSafeAreaView>
     );
 }
 
 const styles = responsiveStyles(() =>
     StyleSheet.create({
-        root: { flex: 1 },
-        header: {
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            paddingHorizontal: rpx(20),
-            paddingTop: rpx(16),
-            paddingBottom: rpx(12),
-        },
-        backBtn: { width: rpx(64), height: rpx(64), justifyContent: "center" },
-        confirmBtn: { paddingHorizontal: rpx(16), paddingVertical: rpx(8) },
         tipRow: { paddingHorizontal: rpx(24), paddingBottom: rpx(8) },
         list: { flex: 1 },
         listContent: { paddingBottom: rpx(48) },
