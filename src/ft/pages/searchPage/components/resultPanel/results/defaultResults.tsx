@@ -1,6 +1,6 @@
 import Text from "@ft/base/appText";
 import i18n from "@ft/i18n";
-import rpx, { responsiveStyles } from "@ft/utils/rpx";
+import { responsiveStyles } from "@ft/utils/rpx";
 import React from "react";
 import { StyleSheet, View } from "react-native";
 

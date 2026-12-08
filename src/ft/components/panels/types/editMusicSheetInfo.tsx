@@ -149,11 +149,9 @@ export default function EditMusicSheetInfo(props: IEditSheetDetailProps) {
                     disabled={submitting}
                     onPress={onConfirm}
                     style={[
-                        {
-                            backgroundColor: colors.primary,
-                            opacity: submitting ? 0.6 : 1,
-                        },
+                        { backgroundColor: colors.primary },
                         style.button,
+                        submitting ? style.buttonDisabled : null,
                     ]}>
                     <ThemeText color={"white"}>{t("common.confirm")}</ThemeText>
                 </TouchableOpacity>
@@ -191,6 +189,9 @@ const style = responsiveStyles(() =>
         marginTop: rpx(24),
         justifyContent: "center",
         alignItems: "center",
+    },
+    buttonDisabled: {
+        opacity: 0.6,
     },
     }),
 );

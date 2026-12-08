@@ -4,7 +4,7 @@ import Button from "@ft/base/textButton";
 import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
 import { useI18N } from "@ft/i18n";
 import globalStyle from "@ft/tokens/globalStyle";
-import rpx, { responsiveStyles } from "@ft/utils/rpx";
+import { responsiveStyles } from "@ft/utils/rpx";
 import { useNavigation } from "@react-navigation/native";
 import React from "react";
 import { StyleSheet } from "react-native";
