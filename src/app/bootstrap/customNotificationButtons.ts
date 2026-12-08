@@ -8,6 +8,7 @@ import { config } from '@/core/config';
 import { floatingLyric } from '@/core/floatingLyric';
 import { player } from '@/core/player';
 import { playlist } from '@/core/playlist';
+import { sessionLog } from '@/core/sessionLog';
 import { localeAtom, t } from '@/i18n';
 import { CustomNotificationButtonId } from '@/native/audioEngine';
 import { atomStore } from '@/utils/atomStore';
@@ -65,18 +66,39 @@ function publishButtons(): void {
     player.setCustomNotificationButtons(buildButtons());
 }
 
+/**
+ * 同一次点击可能被投递多次（通知 action 经系统/兼容层两条路径各回传一次）。
+ * 一次点击 = 一个动作：短窗口内同名按钮只认第一次，否则「收藏」会被翻两次打回原状、
+ * 「解锁」会紧接着被当成「关闭」——正是用户报的几种错乱
+ */
+const PRESS_DEDUPE_MS = 400;
+const lastPressAt = new Map<CustomNotificationButtonId, number>();
+
 /** 按钮点击：原生只回传标识，具体动作按当前状态推导 */
 function handleButton(button: CustomNotificationButtonId): void {
+    const now = Date.now();
+    if (now - (lastPressAt.get(button) ?? 0) < PRESS_DEDUPE_MS) {
+        return;
+    }
+    lastPressAt.set(button, now);
     if (button === CustomNotificationButtonId.Favorite) {
         const current = player.getCurrentMusic();
         if (!current) {
             return;
         }
-        // 失败（存储降级等）不重试也不提示：通知栏没有承载错误的位置，按钮表会在下次变化时回到真实状态
-        playlist.toggleFavorite(current).catch(() => {});
+        // 目标态按「点下这一刻」的收藏态取反，再交给幂等的 setFavorite：
+        // 即便同一次点击仍被投递两次，两次也只会收敛到同一个目标
+        const wantFavorite = !playlist.isFavorite(current);
+        sessionLog.record(
+            'ui',
+            `通知栏收藏：${wantFavorite ? '收藏' : '取消收藏'} ${current.title ?? ''}`,
+        );
+        playlist.setFavorite(current, wantFavorite).catch(() => {});
         return;
     }
-    switch (readLyricCardState()) {
+    const state = readLyricCardState();
+    sessionLog.record('ui', `通知栏桌面歌词：${state}`);
+    switch (state) {
         case 'off':
             // 开着状态栏条时先换回卡片形态，两者互斥
             config.set('floatingLyric.mode', 'desktop');

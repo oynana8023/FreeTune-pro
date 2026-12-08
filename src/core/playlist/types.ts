@@ -264,6 +264,8 @@ export interface IPlaylist {
      * 当前态在串行队列内读取，故连点不会因读到旧值而丢掉一次
      */
     toggleFavorite(item: MusicItem): Promise<boolean>;
+    /** 收藏到指定态（幂等，重复投递不会来回翻）；返回目标是否成立 */
+    setFavorite(item: MusicItem, favorited: boolean): Promise<boolean>;
     /** 「我喜欢」曲目快照，按其当前排序；损坏时为空 */
     getFavoriteMusic(): readonly MusicItem[];
     /**

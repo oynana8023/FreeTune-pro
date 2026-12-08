@@ -1,6 +1,7 @@
 package com.freetune.player.audio
 
 import android.content.Context
+import android.os.SystemClock
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.annotation.OptIn
@@ -41,6 +42,16 @@ internal class FreeTuneSessionCallback(
     private val onCustomNotificationButton: (String) -> Unit,
 ) : MediaLibrarySession.Callback {
 
+    /**
+     * 同一次点击的重复投递闸：通知 action 会经系统媒体控制与兼容层各回传一次，
+     * 若两次都转给 JS，「收藏」被翻两次回到原状、「解锁」紧接被当成「关闭」。
+     * 一次点击只放行一次，按按钮名去重
+     */
+    private var lastButton: String? = null
+    private var lastButtonAt = 0L
+    private val buttonDedupeWindowMs = 350L
+
+
     override fun onConnect(
         session: MediaSession,
         controller: MediaSession.ControllerInfo,
@@ -75,6 +86,12 @@ internal class FreeTuneSessionCallback(
         if (button == null || !CustomNotificationButtons.isKnown(button)) {
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
         }
+        val now = SystemClock.elapsedRealtime()
+        if (button == lastButton && now - lastButtonAt < buttonDedupeWindowMs) {
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
+        lastButton = button
+        lastButtonAt = now
         onCustomNotificationButton(button)
         return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
     }

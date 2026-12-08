@@ -1221,6 +1221,23 @@ describe('favorite 常驻 + isFavorite / setFavorite', () => {
         expect(playlist.isFavorite({ platform: 'p', id: 'f1' })).toBe(false);
     });
 
+    it('setFavorite 指到目标态：同一次点击重复投递也只收敛一次', async () => {
+        const playlist = await setupFresh();
+        // 通知栏按下时未收藏 → 目标「收藏」；重复投递发来同一个目标
+        const a = playlist.setFavorite(music('f1'), true);
+        const b = playlist.setFavorite(music('f1'), true);
+        expect(await a).toBe(true);
+        expect(await b).toBe(true);
+        expect(playlist.isFavorite({ platform: 'p', id: 'f1' })).toBe(true);
+
+        // 反向同理：目标「取消收藏」，连投两次仍是未收藏
+        const c = playlist.setFavorite(music('f1'), false);
+        const d = playlist.setFavorite(music('f1'), false);
+        expect(await c).toBe(false);
+        expect(await d).toBe(false);
+        expect(playlist.isFavorite({ platform: 'p', id: 'f1' })).toBe(false);
+    });
+
     it('toggleFavorite 在队列被占住时连点两次仍翻转两次', async () => {
         const playlist = await setupFresh();
         // 先塞一个未决操作占住串行队列，逼出「读在入队前」才会有的竞态

@@ -626,18 +626,30 @@ export class Playlist
     }
 
     toggleFavorite(item: MusicItem): Promise<boolean> {
-        return this.#enqueue(() => {
-            this.#assertMusicWritable(FAVORITE_PLAYLIST_ID);
+        return this.#enqueue(() =>
             // 当前态在队列内读：放到入队前读会让连点两次拿到同一个旧值，只翻转一次
-            if (this.#favorite.has(item)) {
-                const { collection } = this.#favorite.remove([item]);
-                this.#commitMusic(FAVORITE_PLAYLIST_ID, collection);
-                return false;
-            }
-            const { collection } = this.#favorite.add([item], Date.now());
-            this.#commitMusic(FAVORITE_PLAYLIST_ID, collection);
-            return true;
-        });
+            this.#applyFavorite(item, !this.#favorite.has(item)),
+        );
+    }
+
+    /**
+     * 收藏到指定态（而非取反）：通知栏这类「按下时已渲染的状态」入口用它，
+     * 一次点击被投递多次也只会收敛到同一目标，不会来回翻
+     */
+    setFavorite(item: MusicItem, favorited: boolean): Promise<boolean> {
+        return this.#enqueue(() => this.#applyFavorite(item, favorited));
+    }
+
+    #applyFavorite(item: MusicItem, favorited: boolean): boolean {
+        this.#assertMusicWritable(FAVORITE_PLAYLIST_ID);
+        if (this.#favorite.has(item) === favorited) {
+            return favorited; // 已是目标态：幂等，不写盘
+        }
+        const { collection } = favorited
+            ? this.#favorite.add([item], Date.now())
+            : this.#favorite.remove([item]);
+        this.#commitMusic(FAVORITE_PLAYLIST_ID, collection);
+        return favorited;
     }
 
     // —— Starred（收藏的远程歌单）——

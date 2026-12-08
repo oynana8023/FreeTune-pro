@@ -4,6 +4,7 @@
  */
 import { appWidget } from '@/core/appWidget';
 import { audioEffect } from '@/core/audioEffect';
+import { config } from '@/core/config';
 import { download } from '@/core/download';
 import { floatingLyric } from '@/core/floatingLyric';
 import { history } from '@/core/history';
@@ -12,6 +13,7 @@ import { mediaLibrary } from '@/core/mediaLibrary';
 import { player } from '@/core/player';
 import { playlist } from '@/core/playlist';
 import { pluginManager } from '@/core/plugin';
+import { sessionLog } from '@/core/sessionLog';
 import { sessionLyric } from '@/core/sessionLyric';
 import { sleepTimer } from '@/core/sleepTimer';
 import Toast from '@/ft/utils/toast';
@@ -36,7 +38,8 @@ import type { PlainKey } from '@/i18n';
 const PLAYBACK_ERROR_TOAST: Partial<Record<PlayerErrorCode, PlainKey>> = {
     invalidItem: 'feedback.playback.invalidItem',
     cellularBlocked: 'feedback.playback.cellularBlocked',
-    // 拉源失败 sourceUnavailable 暂不提示（渠道仍上报，待合适 UI 再定）
+    // 拉源失败：点歌时不会再自动跳走，必须给出「停在这里」的提示，否则点了没声像没反应
+    sourceUnavailable: 'feedback.playback.sourceUnavailable',
 };
 
 /** 启动首步：由 index.js 调；同步装配 + 异步启动，不 await 于渲染 */
@@ -118,6 +121,12 @@ export async function bootstrap(): Promise<void> {
                 throw e;
             }
         }
+    }
+    // 会话运行日志：播放 / 队列 / 收藏 / 设置变化都记进来，退到后台即清空
+    try {
+        sessionLog.setup({ player, playlist, config });
+    } catch {
+        // 日志失败不能挡启动
     }
     // 通知栏自定义按钮（收藏 / 桌面歌词）：放桌面歌词之后，好让歌词按钮态读到已恢复的配置
     syncCustomNotificationButtons();

@@ -407,7 +407,7 @@ const styles = responsiveStyles(() =>
         paddingTop: 0,
     },
     controlsCompact: {
-        height: 44,
+        height: 42,
         paddingHorizontal: 24,
         marginTop: 0,
     },
@@ -424,7 +424,7 @@ const styles = responsiveStyles(() =>
     },
     bottomRowCompact: {
         width: "100%",
-        minHeight: 34,
+        minHeight: 30,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-evenly",
@@ -433,7 +433,7 @@ const styles = responsiveStyles(() =>
     },
     compactAction: {
         width: 46,
-        height: 34,
+        height: 30,
         alignItems: "center",
         justifyContent: "center",
     },

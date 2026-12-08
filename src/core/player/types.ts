@@ -44,6 +44,11 @@ export interface PlayerError {
 export interface PlayOptions {
     /** 优先尝试的本地文件裸路径；不可用时照常回退持久锚点与联网解析 */
     preferredLocalPath?: string;
+    /**
+     * 这次是否用户亲手点的（默认 true）
+     * false = 程序自动续播（如换源重载后的接续）；失败策略会因此改用「自动跳下一首」
+     */
+    userInitiated?: boolean;
 }
 
 /** 外部控制器（车机等）的点播请求 */

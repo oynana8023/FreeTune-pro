@@ -301,7 +301,7 @@ describe('SlotController · 连续失败的节奏', () => {
             makeQueue(items),
         );
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         engine.stop.mockClear();
 
         for (const item of items.slice(0, 5)) {
@@ -321,7 +321,7 @@ describe('SlotController · 连续失败的节奏', () => {
     it('两首歌曲都最终失败后停止，不重复尝试第一首', async () => {
         const { controller, hooks } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         capturedError()({ code: 'E_RESOLVE', item: lastSetAudio().item });
         await flush();
         await finishAutoSkip();
@@ -347,7 +347,7 @@ describe('SlotController · 连续失败的节奏', () => {
             const order = [...queue.items.slice(2), ...queue.items.slice(0, 2)];
             const { controller } = makeController(mode, {}, queue);
             await controller.setup();
-            await controller.play(order[0]!);
+            await controller.play(order[0]!, { userInitiated: false });
 
             for (const [index, item] of order.entries()) {
                 expect(lastSetAudio().item.id).toBe(item.id);
@@ -371,7 +371,7 @@ describe('SlotController · 连续失败的节奏', () => {
     it('同一曲重复报错不重复记账、不重排等待，也不重新加载', async () => {
         const { controller, hooks } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         const current = lastSetAudio().item;
         for (const code of ['E_RESOLVE', 'E_RESOLVE', 'E_SOURCE', 'E_DECODE']) {
             capturedError()({ code, item: current });
@@ -388,7 +388,7 @@ describe('SlotController · 连续失败的节奏', () => {
     it('只记录最终失败，保留当前曲原有的一次音源重试', async () => {
         const { controller, hooks } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         const old = lastSetAudio().item;
         capturedError()({ code: 'E_SOURCE', item: old });
         await flush();
@@ -410,7 +410,7 @@ describe('SlotController · 连续失败的节奏', () => {
     it('下一首预加载失败不提前计入整队失败', async () => {
         const { controller, hooks } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         capturedError()({ code: 'E_RESOLVE', item: lastSetAudio().next! });
         await flush();
         expect(hooks.onError).not.toHaveBeenCalled();
@@ -424,7 +424,7 @@ describe('SlotController · 连续失败的节奏', () => {
     it('成功出声后清空失败记录和等待档位，之前失败的歌可重新尝试', async () => {
         const { controller } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         capturedError()({ code: 'E_RESOLVE', item: lastSetAudio().item });
         await flush();
         await finishAutoSkip();
@@ -441,7 +441,7 @@ describe('SlotController · 连续失败的节奏', () => {
     it('等待期间当前曲成功出声，取消已经排好的跳歌', async () => {
         const { controller } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         capturedError()({ code: 'E_RESOLVE', item: lastSetAudio().item });
         await flush();
         capturedStarted()(lastSetAudio().item);
@@ -456,7 +456,7 @@ describe('SlotController · 连续失败的节奏', () => {
         const { controller, hooks } = makeController();
         hooks.stopOnError = () => true;
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         capturedError()({ code: 'E_SOURCE', item: lastSetAudio().item });
         await flush();
         expect(engine.stop).not.toHaveBeenCalled();
@@ -472,7 +472,7 @@ describe('SlotController · 连续失败的节奏', () => {
         async action => {
             const { controller } = makeController();
             await controller.setup();
-            await controller.play(A);
+            await controller.play(A, { userInitiated: false });
             capturedError()({ code: 'E_RESOLVE', item: lastSetAudio().item });
             await flush();
             const actions: Record<string, () => void | Promise<void>> = {
@@ -495,7 +495,7 @@ describe('SlotController · 连续失败的节奏', () => {
         async action => {
             const { controller, hooks } = makeController();
             await controller.setup();
-            await controller.play(A);
+            await controller.play(A, { userInitiated: false });
             capturedError()({ code: 'E_RESOLVE', item: lastSetAudio().item });
             await flush();
             await finishAutoSkip();
@@ -504,7 +504,7 @@ describe('SlotController · 连续失败的节奏', () => {
             expect(engine.stop).toHaveBeenCalledTimes(1);
 
             if (action === 'play') {
-                await controller.play(B);
+                await controller.play(B, { userInitiated: false });
             } else if (action === 'resume') {
                 await controller.resume();
             } else {
@@ -531,7 +531,7 @@ describe('SlotController · 连续失败的节奏', () => {
         const queue = makeQueue();
         const { controller } = makeController(RepeatMode.Queue, {}, queue);
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         capturedError()({ code: 'E_RESOLVE', item: lastSetAudio().item });
         await flush();
         queue.append([track('c')]);
@@ -551,7 +551,7 @@ describe('SlotController · 连续失败的节奏', () => {
         const queue = makeQueue([A, B, track('c')]);
         const { controller } = makeController(RepeatMode.Queue, {}, queue);
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         capturedError()({ code: 'E_RESOLVE', item: lastSetAudio().item });
         await flush();
         await finishAutoSkip();
@@ -568,7 +568,7 @@ describe('SlotController · 连续失败的节奏', () => {
         const queue = makeQueue();
         const { controller } = makeController(RepeatMode.Queue, {}, queue);
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         capturedError()({ code: 'E_RESOLVE', item: lastSetAudio().item });
         await flush();
         queue.remove(B);
@@ -582,7 +582,7 @@ describe('SlotController · 连续失败的节奏', () => {
         const queue = makeQueue([A, B, track('c')]);
         const { controller } = makeController(RepeatMode.Queue, {}, queue);
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         capturedError()({ code: 'E_RESOLVE', item: lastSetAudio().item });
         await flush();
         await finishAutoSkip();
@@ -610,7 +610,7 @@ describe('SlotController · 连续失败的节奏', () => {
             queue,
         );
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         capturedError()({ code: 'E_RESOLVE', item: lastSetAudio().item });
         await flush();
         const random = jest.spyOn(Math, 'random').mockReturnValue(0);
@@ -640,7 +640,7 @@ describe('SlotController · 连续失败的节奏', () => {
             makeQueue([A, other]),
         );
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         capturedError()({ code: 'E_RESOLVE', item: lastSetAudio().item });
         await flush();
         await finishAutoSkip();
@@ -657,7 +657,7 @@ describe('SlotController · 连续失败的节奏', () => {
             makeQueue([A]),
         );
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         capturedError()({ code: 'E_RESOLVE', item: lastSetAudio().item });
         await flush();
         expect(engine.stop).toHaveBeenCalledTimes(1);
@@ -679,7 +679,7 @@ describe('SlotController · 流量闸拦下', () => {
     it('当前曲被拦：停在本曲、不翻下一首', async () => {
         const { controller, hooks } = makeController(RepeatMode.Queue, blocked);
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         const current = lastSetAudio().item;
         engine.setAudio.mockClear();
 
@@ -698,7 +698,7 @@ describe('SlotController · 流量闸拦下', () => {
     it('原生随后补发的解析错误被既有 stopped 守卫吃掉，不重复上报', async () => {
         const { controller, hooks } = makeController(RepeatMode.Queue, blocked);
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         const current = lastSetAudio().item;
 
         await capturedResolveSource()(current);
@@ -718,7 +718,7 @@ describe('SlotController · 流量闸拦下', () => {
     it('预取的下一首被拦：不上报、不停播', async () => {
         const { controller, hooks } = makeController(RepeatMode.Queue, blocked);
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         const next = lastSetAudio().next as AudioItem;
         engine.stop.mockClear();
 
@@ -737,7 +737,7 @@ describe('SlotController · 流量闸拦下', () => {
             makeQueue([A, B, track('c')]),
         );
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         const current = lastSetAudio().item;
         const next = lastSetAudio().next as AudioItem;
 
@@ -765,7 +765,7 @@ describe('SlotController · 流量闸拦下', () => {
             makeQueue([A, B, track('c')]),
         );
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         const current = lastSetAudio().item;
         const next = lastSetAudio().next as AudioItem;
         await capturedResolveSource()(next);
@@ -797,7 +797,7 @@ describe('SlotController · 流量闸拦下', () => {
             makeQueue([A, B, track('c')]),
         );
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         await capturedResolveSource()(lastSetAudio().item);
         const next = lastSetAudio().next as AudioItem;
         await capturedResolveSource()(next); // 被拦
@@ -820,7 +820,7 @@ describe('SlotController · 流量闸拦下', () => {
             makeQueue([A, B, track('c')]),
         );
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         const current = lastSetAudio().item;
         const next = lastSetAudio().next as AudioItem;
         await capturedResolveSource()(next); // 被拦，记在旧身份上
@@ -851,7 +851,7 @@ describe('SlotController · 流量闸拦下', () => {
             makeQueue([A, B, track('c')]),
         );
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         const current = lastSetAudio().item;
         const next = lastSetAudio().next as AudioItem;
         await capturedResolveSource()(next); // 被拦，记在旧身份上
@@ -887,12 +887,12 @@ describe('SlotController · 流量闸拦下', () => {
             makeQueue([A, B, C, D]),
         );
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         const staleNext = lastSetAudio().next as AudioItem;
         const pending = capturedResolveSource()(staleNext);
 
         // 解析 B 期间切到 C：新的预取槽是 D
-        await controller.play(C);
+        await controller.play(C, { userInitiated: false });
         expect(lastSetAudio().next).toMatchObject({ id: 'd' });
         engine.setNext.mockClear();
 
@@ -919,7 +919,7 @@ describe('SlotController · 流量闸拦下', () => {
             makeQueue([A, B, track('c')]),
         );
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         const prefetched = lastSetAudio().next as AudioItem;
         const pending = capturedResolveSource()(prefetched);
 
@@ -947,7 +947,7 @@ describe('SlotController · 流量闸拦下', () => {
             unavailable,
         );
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         const current = lastSetAudio().item;
 
         await capturedResolveSource()(current);
@@ -982,6 +982,7 @@ describe('SlotController · 本次首选文件', () => {
             await controller.setup();
             await controller.play(A, {
                 preferredLocalPath: '/chosen/a.flac',
+                userInitiated: false,
             });
             const { item: current, next } = lastSetAudio();
             if (!next) {
@@ -1085,7 +1086,7 @@ describe('SlotController · 本次首选文件', () => {
             preferredLocalPath: '/music/a.flac',
         });
 
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         await capturedResolveSource()(lastSetAudio().item);
 
         expect(resolve).toHaveBeenCalledWith(A, 'standard', {
@@ -1100,7 +1101,7 @@ describe('SlotController · 自然晋升', () => {
         const { controller, hooks } = makeController();
         const onCurrentChange = hooks.onCurrentChange as jest.Mock;
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         const ended = lastSetAudio().item;
         const promoted = lastSetAudio().next as AudioItem;
         onCurrentChange.mockClear();
@@ -1132,7 +1133,7 @@ describe('SlotController · 晋升失败的时序', () => {
     it('onError 紧跟 onAudioEnd 到达：按前移后的账本判为 current 并进入恢复，不被当成 next 吞掉', async () => {
         const { controller, hooks } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         const ended = lastSetAudio().item;
         const promoted = lastSetAudio().next as AudioItem;
 
@@ -1151,7 +1152,7 @@ describe('SlotController · 晋升失败的时序', () => {
     it('可重试码走同一时序：失效缓存并用新 slotId 重发晋升项，用户才听得到声音', async () => {
         const { controller, hooks } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         const ended = lastSetAudio().item;
         const promoted = lastSetAudio().next as AudioItem;
         engine.setAudio.mockClear();
@@ -1172,7 +1173,7 @@ describe('SlotController · 内嵌封面', () => {
     it('按 slotId 找回完整曲目交给 Player；对不上账本的迟到事件忽略', async () => {
         const { controller, hooks } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         const current = lastSetAudio().item;
 
         capturedEmbeddedArtwork()(
@@ -1198,13 +1199,16 @@ describe('SlotController · 内嵌封面提取开关', () => {
     it('下发原生的 AudioItem：联网曲目 true，本地歌 false（封面另有 TagLib 链路）', async () => {
         const { controller } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         expect(lastSetAudio().item.extractEmbeddedArtwork).toBe(true);
 
-        await controller.play({
-            ...A,
-            platform: LOCAL_MEDIA_PLATFORM,
-        } as MusicItem);
+        await controller.play(
+            {
+                ...A,
+                platform: LOCAL_MEDIA_PLATFORM,
+            } as MusicItem,
+            { userInitiated: false },
+        );
         expect(lastSetAudio().item.extractEmbeddedArtwork).toBe(false);
     });
 });
@@ -1215,7 +1219,7 @@ describe('SlotController · 进度消费完成时机', () => {
     it('当前 slot 的样本发布完成后才结算', async () => {
         const { controller, hooks } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         const current = lastSetAudio().item;
 
         await capturedProgress()(progress, current.slotId!);
@@ -1226,7 +1230,7 @@ describe('SlotController · 进度消费完成时机', () => {
     it('旧 slot 的样本不发布但仍正常结算', async () => {
         const { controller, hooks } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
 
         await capturedProgress()(progress, 999_999);
 
@@ -1238,7 +1242,7 @@ describe('SlotController · 播完当前曲即停', () => {
     it('置位后撤走原生 next 槽（本曲播完无处可晋升）', async () => {
         const { controller } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         expect(lastSetAudio().next).not.toBeNull(); // 常态下 B 已预取
 
         await controller.setPauseAfterCurrent(true);
@@ -1248,7 +1252,7 @@ describe('SlotController · 播完当前曲即停', () => {
     it('撤销后把逻辑 next 补发回原生（无需重算队列）', async () => {
         const { controller } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         await controller.setPauseAfterCurrent(true);
 
         await controller.setPauseAfterCurrent(false);
@@ -1259,7 +1263,7 @@ describe('SlotController · 播完当前曲即停', () => {
     it('重复置同值不重复下发', async () => {
         const { controller } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         await controller.setPauseAfterCurrent(true);
         const calls = engine.setNext.mock.calls.length;
 
@@ -1270,7 +1274,7 @@ describe('SlotController · 播完当前曲即停', () => {
     it('曲终暂停在下一首（不出声），标志一次性清零', async () => {
         const { controller, hooks } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         await controller.setPauseAfterCurrent(true);
         const endedItem = lastSetAudio().item;
 
@@ -1289,10 +1293,10 @@ describe('SlotController · 播完当前曲即停', () => {
     it('置位期间主动换曲：新 current 同样不带 next（否则要晚一首才停）', async () => {
         const { controller } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         await controller.setPauseAfterCurrent(true);
 
-        await controller.play(B); // 用户主动切歌
+        await controller.play(B, { userInitiated: false }); // 用户主动切歌
         expect(lastSetAudio().next).toBeNull();
 
         // 新 current 自然结束 → 仍暂停在其逻辑 next
@@ -1306,7 +1310,7 @@ describe('SlotController · 播完当前曲即停', () => {
     it('曲终后标志真正清零：第二次曲终不再拦截', async () => {
         const { controller } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         await controller.setPauseAfterCurrent(true);
 
         capturedAudioEnd()(lastSetAudio().item, null);
@@ -1322,7 +1326,7 @@ describe('SlotController · 播完当前曲即停', () => {
     it('桥调用失败时回滚标志，允许重试', async () => {
         const { controller } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         engine.setNext.mockRejectedValueOnce(new Error('bridge down'));
 
         await controller.setPauseAfterCurrent(true); // reconciler 吞掉异常
@@ -1336,7 +1340,7 @@ describe('SlotController · 播完当前曲即停', () => {
     it('撤 next 没赶上（原生仍晋升）时优雅降级：晚一首停，不会失效', async () => {
         const { controller } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         await controller.setPauseAfterCurrent(true);
         engine.setNext.mockClear();
 
@@ -1363,7 +1367,7 @@ describe('SlotController · 播完当前曲即停', () => {
         const { controller, hooks } = makeController();
         const onChange = hooks.onPauseAfterCurrentChange as jest.Mock;
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         onChange.mockClear();
 
         await controller.setPauseAfterCurrent(true);
@@ -1382,7 +1386,7 @@ describe('SlotController · 播完当前曲即停', () => {
         const { controller, hooks } = makeController();
         const onChange = hooks.onPauseAfterCurrentChange as jest.Mock;
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         await controller.setPauseAfterCurrent(true);
         onChange.mockClear();
 
@@ -1407,7 +1411,7 @@ describe('SlotController · 播完当前曲即停', () => {
         const { controller, hooks } = makeController();
         const onChange = hooks.onPauseAfterCurrentChange as jest.Mock;
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         onChange.mockClear();
         engine.setNext.mockRejectedValueOnce(new Error('bridge down'));
 
@@ -1422,7 +1426,7 @@ describe('SlotController · 播完当前曲即停', () => {
         const { controller, hooks } = makeController();
         const onChange = hooks.onPauseAfterCurrentChange as jest.Mock;
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         await controller.setPauseAfterCurrent(true);
         onChange.mockClear();
 
@@ -1433,7 +1437,7 @@ describe('SlotController · 播完当前曲即停', () => {
     it('Single 循环下标志优先：放完这一遍即停，不再循环', async () => {
         const { controller } = makeController(RepeatMode.Single);
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         await controller.setPauseAfterCurrent(true);
         expect(engine.setNext).toHaveBeenLastCalledWith(null);
 
@@ -1450,7 +1454,7 @@ describe('SlotController · 播完当前曲即停', () => {
     it('未置位时原生未晋升仍续播（回归：装载失败恢复路径不受影响）', async () => {
         const { controller } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         const endedItem = lastSetAudio().item;
 
         capturedAudioEnd()(endedItem, null);
@@ -1466,7 +1470,7 @@ describe('SlotController · 原生侧的播放 / 暂停', () => {
     it('耳机暂停后换音质：按暂停意图重载，不自己响起来', async () => {
         const { controller, hooks } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
 
         remotePlayPause('pause');
         await flush();
@@ -1482,7 +1486,7 @@ describe('SlotController · 原生侧的播放 / 暂停', () => {
     it('App 内暂停后用耳机恢复，再遇源错误仍自动跳歌', async () => {
         const { controller } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         await controller.pause();
         engine.play.mockClear();
 
@@ -1499,7 +1503,7 @@ describe('SlotController · 原生侧的播放 / 暂停', () => {
     it('停止态收到远程暂停仍保持停止：之后的恢复重建当前槽', async () => {
         const { controller } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         await controller.stop();
         engine.setAudio.mockClear();
 
@@ -1527,7 +1531,7 @@ describe('SlotController · 重建当前槽沿用原生实际意图（Android）
     it('重建交给原生沿用意图（keepIntent）', async () => {
         const { controller, hooks } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
 
         await reloadSounding(controller, hooks, 'high');
 
@@ -1537,7 +1541,7 @@ describe('SlotController · 重建当前槽沿用原生实际意图（Android）
     it('暂停命令在桥上同步抛错（原生仍在播）：继续出声；随后远程暂停则不出声', async () => {
         const { controller, hooks } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         engine.pause.mockImplementationOnce(() => {
             throw new Error('bridge');
         });
@@ -1553,7 +1557,7 @@ describe('SlotController · 重建当前槽沿用原生实际意图（Android）
     it('远程暂停先在原生执行、App 内恢复在后、暂停事件迟到：继续出声', async () => {
         const { controller, hooks } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         mockNative.playWhenReady = false; // 原生已执行远程暂停，事件尚未送达
 
         await controller.resume();
@@ -1566,7 +1570,7 @@ describe('SlotController · 重建当前槽沿用原生实际意图（Android）
     it('App 内恢复在前、远程暂停在后：不出声', async () => {
         const { controller, hooks } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         await controller.pause();
 
         await controller.resume();
@@ -1579,7 +1583,7 @@ describe('SlotController · 重建当前槽沿用原生实际意图（Android）
     it('远程暂停插在 JS 决定重建之后、原生执行 setAudio 之前：不出声', async () => {
         const { controller, hooks } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         const apply = engine.setAudio.getMockImplementation();
         engine.setAudio.mockImplementationOnce(async (...args) => {
             mockNative.playWhenReady = false; // 耳机暂停先在原生生效
@@ -1592,7 +1596,7 @@ describe('SlotController · 重建当前槽沿用原生实际意图（Android）
     it('切歌的 setAudio 被拒、账本回滚：重建仍沿用原生实际意图', async () => {
         const { controller, hooks } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         mockNative.playWhenReady = false; // 远程暂停，事件丢失
         engine.setAudio.mockRejectedValueOnce(new Error('rejected'));
         await controller.skipToNext();
@@ -1603,7 +1607,7 @@ describe('SlotController · 重建当前槽沿用原生实际意图（Android）
     it('原生已远程停止、停止事件到达前执行的出错重载：不出声', async () => {
         const { controller } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         mockNative.stopped = true; // 原生已自行停止，事件尚未送达
         mockNative.state = 'stopped';
 
@@ -1616,7 +1620,7 @@ describe('SlotController · 重建当前槽沿用原生实际意图（Android）
     it('JS 停止后迟到的远程播放事件：换音质不自响', async () => {
         const { controller, hooks } = makeController();
         await controller.setup();
-        await controller.play(A); // 远程播放早已在原生生效（本就在播）
+        await controller.play(A, { userInitiated: false }); // 远程播放早已在原生生效（本就在播）
         await controller.stop();
         engine.setAudio.mockClear();
 
@@ -1628,7 +1632,7 @@ describe('SlotController · 重建当前槽沿用原生实际意图（Android）
     it('JS 记为停止、远程播放已让原生重新出声（事件丢失）：按原生纠偏，恢复不从头重建', async () => {
         const { controller, hooks } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         await controller.stop();
         mockNative.playWhenReady = true;
         mockNative.stopped = false;
@@ -1645,7 +1649,7 @@ describe('SlotController · 重建当前槽沿用原生实际意图（Android）
     it('出错重载当前槽：沿用原生意图', async () => {
         const { controller } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         mockNative.playWhenReady = false;
 
         capturedError()({ code: 'E_SOURCE', item: lastSetAudio().item });
@@ -1666,7 +1670,7 @@ describe('SlotController · 重建当前槽沿用原生实际意图（Android）
         }));
         const { controller } = makeController(RepeatMode.Queue, { resolve });
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         const first = lastSetAudio().item;
         mockNative.playWhenReady = false;
 
@@ -1681,7 +1685,7 @@ describe('SlotController · 重建当前槽沿用原生实际意图（Android）
     it('出错待跳期间远程暂停（事件丢失）：不自动跳歌', async () => {
         const { controller } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
 
         capturedError()({ code: 'E_RESOLVE', item: lastSetAudio().item });
         await flush();
@@ -1694,7 +1698,7 @@ describe('SlotController · 重建当前槽沿用原生实际意图（Android）
     it('自动跳歌判断在播之后用户才暂停：跳过去的那首不出声', async () => {
         const { controller } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         capturedError()({ code: 'E_RESOLVE', item: lastSetAudio().item });
         await flush();
         const apply = engine.setAudio.getMockImplementation();
@@ -1712,7 +1716,7 @@ describe('SlotController · 重建当前槽沿用原生实际意图（Android）
     it('自动跳歌前查询失败：回退 JS 意图照常跳', async () => {
         const { controller } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         capturedError()({ code: 'E_RESOLVE', item: lastSetAudio().item });
         await flush();
         engine.getPlayWhenReady.mockRejectedValueOnce(new Error('bridge'));
@@ -1727,7 +1731,7 @@ describe('SlotController · 原生停止态与意图校正（Android）', () => 
     it('原生已远程停止、排队的出错重载被原生拒绝：保持停止，之后恢复走停止后重建', async () => {
         const { controller } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         const first = lastSetAudio().item;
         mockNative.stopped = true; // 远程停止已在原生生效，事件尚未处理
         mockNative.state = 'stopped';
@@ -1753,7 +1757,7 @@ describe('SlotController · 原生停止态与意图校正（Android）', () => 
     it('出错待跳期间原生被远程停止：不跳，停止态不被改写', async () => {
         const { controller } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         capturedError()({ code: 'E_DECODE', item: lastSetAudio().item });
         await flush();
         mockNative.stopped = true;
@@ -1769,7 +1773,7 @@ describe('SlotController · 原生停止态与意图校正（Android）', () => 
     it('读到「在播」后紧接着远程停止：重建被拒，不出声并记为停止', async () => {
         const { controller, hooks } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         engine.getPlayWhenReady.mockImplementationOnce(async () => {
             mockNative.stopped = true; // 读完立刻被远程停止
             mockNative.state = 'stopped';
@@ -1790,7 +1794,7 @@ describe('SlotController · 原生停止态与意图校正（Android）', () => 
     it('读到「暂停」后紧接着远程播放：重建沿用原生意图照常出声', async () => {
         const { controller, hooks } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         await controller.pause();
         engine.getPlayWhenReady.mockImplementationOnce(async () => {
             mockNative.playWhenReady = true; // 读完立刻被远程播放
@@ -1813,7 +1817,7 @@ describe('SlotController · iOS 语义（重建沿用原生意图，远程意图
     it('出错重载不静音', async () => {
         const { controller } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
 
         capturedError()({ code: 'E_SOURCE', item: lastSetAudio().item });
         await flush();
@@ -1828,7 +1832,7 @@ describe('SlotController · iOS 语义（重建沿用原生意图，远程意图
     it('换音质已入队后锁屏暂停：重建沿用原生意图，最终不出声', async () => {
         const { controller, hooks } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
 
         hooks.getPreferredQuality = () => 'high';
         const reload = controller.reloadCurrentWithPreferredQuality();
@@ -1842,7 +1846,7 @@ describe('SlotController · iOS 语义（重建沿用原生意图，远程意图
     it('原生先暂停、App 内恢复、旧暂停事件迟到，再出 E_RESOLVE：照常跳下一首', async () => {
         const { controller } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         mockNative.playWhenReady = false; // 原生已执行远程暂停，事件尚未送达
 
         await controller.resume();
@@ -1861,7 +1865,7 @@ describe('SlotController · iOS 语义（重建沿用原生意图，远程意图
     it('出错自动跳歌照常', async () => {
         const { controller } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
 
         capturedError()({ code: 'E_RESOLVE', item: lastSetAudio().item });
         await flush();
@@ -1890,7 +1894,7 @@ describe('SlotController · iOS 语义（重建沿用原生意图，远程意图
     it('锁屏暂停后换音质仍暂停', async () => {
         const { controller, hooks } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
 
         remotePlayPause('pause');
         await flush();
@@ -1918,7 +1922,7 @@ describe('SlotController · 远程停止', () => {
     it('Android：原生仍是停止态才收尾，之后恢复会重建当前槽', async () => {
         const { controller } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         mockNative.stopped = true; // 原生已自行停止
         mockNative.state = 'stopped';
         engine.stop.mockClear();
@@ -1935,7 +1939,7 @@ describe('SlotController · 远程停止', () => {
     it('Android：停止事件迟到、App 已恢复播放：不再停播', async () => {
         const { controller, hooks } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         mockNative.stopped = true;
         mockNative.state = 'stopped';
         await controller.resume(); // 原生恢复
@@ -1957,7 +1961,7 @@ describe('SlotController · 远程停止', () => {
         mockDevice.os = 'ios';
         const { controller } = makeController();
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         engine.stop.mockClear();
 
         capturedRemote()({ command: 'stop' });
@@ -1973,7 +1977,7 @@ describe('SlotController · 当前曲不在队列时切歌', () => {
     it('下一首回落到队首', async () => {
         const { controller } = makeController();
         await controller.setup();
-        await controller.play(C);
+        await controller.play(C, { userInitiated: false });
         expect(lastSetAudio().next).toBeNull();
 
         await controller.skipToNext();
@@ -1983,7 +1987,7 @@ describe('SlotController · 当前曲不在队列时切歌', () => {
     it('上一首回落到队首', async () => {
         const { controller } = makeController();
         await controller.setup();
-        await controller.play(C);
+        await controller.play(C, { userInitiated: false });
 
         await controller.skipToPrevious();
         expect(lastSetAudio().item.id).toBe(A.id);
@@ -1992,7 +1996,7 @@ describe('SlotController · 当前曲不在队列时切歌', () => {
     it('远程下一首同样生效', async () => {
         const { controller } = makeController();
         await controller.setup();
-        await controller.play(C);
+        await controller.play(C, { userInitiated: false });
 
         capturedRemote()({ command: 'next' });
         await flush();
@@ -2016,7 +2020,7 @@ describe('SlotController · 字节缓存键', () => {
         }));
         const { controller } = makeController(RepeatMode.Queue, { resolve });
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
 
         expect(await capturedResolveSource()(lastSetAudio().item)).toEqual(
             expected,
@@ -2053,13 +2057,13 @@ describe('SlotController · 外部控制器点播', () => {
             makeQueue([A, B]),
         );
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         const callsBefore = engine.setAudio.mock.calls.length;
         let release: () => void = () => {};
         engine.setAudio.mockImplementationOnce(
             () => new Promise<void>(resolve => (release = resolve)),
         );
-        const blocking = controller.play(B);
+        const blocking = controller.play(B, { userInitiated: false });
         let valid = true;
         const prepare = jest.fn(() => A);
         const pending = controller.loadForController({
@@ -2091,7 +2095,7 @@ describe('SlotController · 外部控制器点播', () => {
             makeQueue([A, B]),
         );
         await controller.setup();
-        await controller.play(A);
+        await controller.play(A, { userInitiated: false });
         engine.setAudio.mockRejectedValueOnce(new Error('E_BAD_ITEM'));
         const result = await controller.loadForController({
             prepare: () => A,
@@ -2233,5 +2237,60 @@ describe('SlotController · 外部控制器点播', () => {
             isStillValid: () => true,
         });
         expect(result).toEqual({ status: 'failed' });
+    });
+});
+
+describe('SlotController · 用户点歌失败不许自己跳走', () => {
+    it('点歌失败先就地重解析一次，仍失败就停在这首，不排自动跳歌', async () => {
+        const { controller, hooks } = makeController();
+        await controller.setup();
+        await controller.play(A);
+
+        const first = lastSetAudio().item;
+        capturedError()({ code: 'E_RESOLVE', item: first });
+        await flush();
+
+        // 第一次失败：同曲重解析（新 slotId、仍是 A），不会切到 B
+        const retried = lastSetAudio().item;
+        expect(retried.id).toBe('a');
+        expect(retried.slotId).not.toBe(first.slotId);
+
+        capturedError()({ code: 'E_RESOLVE', item: retried });
+        await flush();
+
+        // 第二次仍失败：停住 + 上报，队列里没有任何待执行的跳歌
+        expect(mockPendingDelays.length).toBe(0);
+        expect(engine.stop).toHaveBeenCalled();
+        expect(mockNative.state).toBe('stopped');
+        expect(hooks.onCurrentChange).toHaveBeenLastCalledWith(
+            expect.objectContaining({ id: 'a' }),
+        );
+        expect(hooks.onError).toHaveBeenCalledWith(
+            expect.objectContaining({
+                code: 'sourceUnavailable',
+                item: expect.objectContaining({ id: 'a' }),
+            }),
+        );
+        expect(lastSetAudio().item.id).toBe('a');
+    });
+
+    it('点歌失败后再次点同曲，清掉失败/重试记录，可重新成功起播', async () => {
+        const { controller, hooks } = makeController();
+        await controller.setup();
+        await controller.play(A);
+        const first = lastSetAudio().item;
+        capturedError()({ code: 'E_RESOLVE', item: first });
+        await flush();
+        capturedError()({ code: 'E_RESOLVE', item: lastSetAudio().item });
+        await flush();
+        expect(mockNative.state).toBe('stopped');
+
+        await controller.play(A);
+        capturedStarted()(lastSetAudio().item);
+        await flush();
+
+        expect(lastSetAudio().item.id).toBe('a');
+        expect(mockNative.state).toBe('playing');
+        expect(hooks.onPlaybackStarted).toHaveBeenCalled();
     });
 });

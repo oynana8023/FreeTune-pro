@@ -48,6 +48,11 @@ interface Slot {
     quality: QualityKey;
     /** 本次 load occurrence 的首选文件；运行时态，不下发原生、不持久化 */
     preferredLocalPath?: string;
+    /**
+     * 用户亲手点的这一曲（点歌 / 点上一首下一首）
+     * 失败策略据此区分：用户点的曲停在这一首并提示，不自动跳到别的歌上去（否则点了 A 却在响 B）
+     */
+    userInitiated?: boolean;
 }
 
 /** SlotController 回读 Player 态 + 上报状态的回调 */
@@ -157,6 +162,8 @@ export class SlotController {
                 item,
                 'playing',
                 options?.preferredLocalPath,
+                false,
+                options?.userInitiated ?? true,
             );
         });
     }
@@ -189,7 +196,7 @@ export class SlotController {
             }
             try {
                 this.#onUserCommand();
-                result = await this.#setCurrent(prepare(), 'paused');
+                result = await this.#setCurrent(prepare(), 'paused', undefined, false, true);
             } catch {
                 result = { status: 'failed' };
                 return;
@@ -218,7 +225,7 @@ export class SlotController {
     load(item: MusicItem): Promise<void> {
         return this.#reconcile(async () => {
             this.#onUserCommand();
-            await this.#setCurrent(item, 'paused');
+            await this.#setCurrent(item, 'paused', undefined, false, true);
         });
     }
 
@@ -240,6 +247,7 @@ export class SlotController {
                     this.#current.item,
                     this.#hooks.getPreferredQuality(),
                     this.#current.preferredLocalPath,
+                    this.#current.userInitiated,
                 );
                 this.#current = rebuilt;
                 this.#next = this.#nextSlotFor(rebuilt.item);
@@ -362,6 +370,7 @@ export class SlotController {
                 cur.item,
                 quality,
                 cur.preferredLocalPath,
+                cur.userInitiated,
             );
             await this.#commitRebuild(rebuilt, this.#nextSlotFor(cur.item));
             if (resumePosition > 0) {
@@ -612,6 +621,7 @@ export class SlotController {
         intent: 'playing' | 'paused',
         preferredLocalPath?: string,
         keepNativeIntent = false,
+        userInitiated = false,
     ): Promise<ControllerLoadResult> {
         if (!item.platform || !item.id) {
             // 缺可播标识：不下发原生（原生会 reject E_BAD_ITEM）。是播放意图时上报，别让点击成静默死角
@@ -627,6 +637,7 @@ export class SlotController {
             item,
             this.#hooks.getPreferredQuality(),
             preferredLocalPath,
+            userInitiated,
         );
         const next = this.#nextSlotFor(item);
         this.#current = current;
@@ -720,7 +731,7 @@ export class SlotController {
         ) {
             await this.#advanceToPrefetched();
         } else {
-            await this.#setCurrent(target, 'playing');
+            await this.#setCurrent(target, 'playing', undefined, false, true);
         }
     }
 
@@ -735,6 +746,7 @@ export class SlotController {
         const prevIntent = this.#intent;
         // 用户主动切到它：原生会按这个身份重新加载（被拦时撤过暖槽），此前的流量拦截记录作废
         this.#cellularBlockedSlots.delete(promoted.slotId);
+        promoted.userInitiated = true;
         this.#current = promoted;
         this.#intent = 'playing';
         this.#next = this.#nextSlotFor(promoted.item);
@@ -770,7 +782,9 @@ export class SlotController {
         }
         const retryable =
             code === AudioErrorCode.Source ||
-            code === AudioErrorCode.Unsupported;
+            code === AudioErrorCode.Unsupported ||
+            // 用户亲手点的曲：音源解析失败（多为签名过期 / 风控瞬时拦）先就地重解析一次再判，别让点击白费
+            (slot.userInitiated && code === AudioErrorCode.Resolve);
         if (retryable && !this.#retried.has(cacheKey)) {
             this.#retried.add(cacheKey);
             this.#cache.invalidate(cacheKey); // 失效源 → 重解析拿新鲜结果
@@ -790,6 +804,7 @@ export class SlotController {
             slot.item,
             slot.quality,
             slot.preferredLocalPath,
+            slot.userInitiated,
         );
         await this.#commitRebuild(rebuilt, this.#renewedNext());
     }
@@ -801,6 +816,12 @@ export class SlotController {
         }
         // 本曲重试后仍失败（拉不到可用音源）→ 上报（是否提示由消费端策略决定）；下面照旧停 / 跳
         this.#hooks.onError({ code: 'sourceUnavailable', item: slot.item });
+        // 用户亲手点的这一曲：重试仍失败就停在这一首（配合 toast），不自动跳到别的歌
+        if (slot.userInitiated) {
+            this.#intent = 'stopped';
+            await audioEngine.stop();
+            return;
+        }
         if (this.#hooks.stopOnError()) {
             this.#intent = 'stopped';
             await audioEngine.stop();
@@ -945,6 +966,7 @@ export class SlotController {
                     this.#current.item,
                     this.#current.quality,
                     this.#current.preferredLocalPath,
+                    this.#current.userInitiated,
                 );
                 await this.#commitRebuild(rebuilt, this.#renewedNext());
             } else if (which === 'next' && this.#next?.slotId === slotId) {
@@ -1027,6 +1049,7 @@ export class SlotController {
         item: MusicItem,
         quality: QualityKey,
         preferredLocalPath?: string,
+        userInitiated = false,
     ): Slot {
         const slotId = ++this.#slotSeq;
         const cacheKey = sourceCacheKey(item, quality);
@@ -1050,6 +1073,7 @@ export class SlotController {
             item,
             quality,
             preferredLocalPath,
+            userInitiated,
         };
     }
 

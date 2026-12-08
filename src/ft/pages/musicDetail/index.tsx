@@ -1,3 +1,4 @@
+import Text from "@ft/base/appText";
 import Icon from "@ft/base/icon";
 import StatusBar from "@ft/base/statusBar";
 import { useFoldableLayout, useWindowSize } from "@ft/hooks/useOrientation";
@@ -14,6 +15,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import Config from "@/compat/appConfig";
+import { useCurrentMusic } from "@/compat/trackPlayer";
 
 import Background from "./components/background";
 import Lyric from "./components/content/lyric";
@@ -21,6 +23,7 @@ import PlayerBottom from "./components/shell/PlayerBottom";
 import PlayerHeader from "./components/shell/PlayerHeader";
 import RoundCover from "./components/shell/RoundCover";
 import SongInfo from "./components/shell/SongInfo";
+import usePlayerForeground from "./hooks/usePlayerForeground";
 
 
 /**
@@ -137,31 +140,28 @@ function PortraitPlayerLayout() {
 }
 
 /**
- * 横屏/平板双栏播放器：左「封面 + 控制」/ 右「纯歌词」。
+ * 横屏/平板双栏播放器：顶部「歌名 + 歌手」/ 左「封面 + 控制」/ 右「纯歌词」。
  *
- * - 返回键绝对定位在整页左上角，不占用左右栏的布局空间。
- * - 左右各 50%，中间一道极细分割线暗示分区。
- * - 右栏歌词隐藏底部操作栏（A/循环/搜索/译/更多），只保留歌词滚动。
+ * - 顶部一行：返回键 + 歌名/歌手，与屏幕上沿留呼吸距，不再压在封面上
+ * - 左右各 50%，中间一道极细分割线暗示分区
+ * - 右栏只有滚动歌词（点击进歌词页）
+ * - 左栏：封面吃「顶栏」与「控制区」之间的全部高度，直径由实测倒推；
+ *   控制区贴左栏底部、下方留呼吸距。
+ *   旧算法按短边比例封顶（0.42×360≈151dp），矮横屏上把封面压得很小——
+ *   这正是「横屏封面太小」的根因，故改为「可用高度优先、480dp 绝对封顶」。
  */
 function WidePlayerLayout() {
     const navigate = useNavigate();
     const navigation = useNavigation();
     const palette = useConceptPalette();
+    const musicItem = useCurrentMusic();
+    const fg = usePlayerForeground();
     const { width, height } = useWindowSize();
 
-    /*
-     * 【布局根因修复】旧版用 maxWidth: halfWidth + width:"100%" 约束两栏，
-     * 再用 shortSide*0.46 算封面固定直径。旋转瞬间 useWindowDimensions 可能
-     * 仍是上一帧的竖屏值，halfWidth 变小会把两栏同时压窄；同时封面直径
-     * + 控制区固定高度会超过实际可用高度，flex 居中溢出后内容被挤到左侧，
-     * 表现为「封面溢出 + 控件堆在左边 + 右栏空白」。
-     *
-     * 现在以 onLayout 实测尺寸为唯一布局依据（useWindowDimensions 只做初值
-     * 和变化兜底），两栏只用 flex:1 + minWidth:0 平分，不再设 maxWidth；
-     * 封面直径由左栏实测宽高倒推，并在高度上预留标题/控制区，保证不溢出。
-     */
     const [stage, setStage] = useState({ width, height });
-    const [left, setLeft] = useState({ width: width / 2, height });
+    const [controlH, setControlH] = useState(0);
+    const [headerH, setHeaderH] = useState(0);
+    const [leftW, setLeftW] = useState(width / 2);
 
     useEffect(() => {
         setStage(prev =>
@@ -171,45 +171,38 @@ function WidePlayerLayout() {
         );
     }, [width, height]);
 
-    /*
-     * 【第 3 版：算高度，不再用 flex 抢空间】
-     * 前两版都是让「封面区 / 控制区」按 flex 比例分剩余高度，矮屏上 flex 收缩
-     * 会把控制区压成 0（下面那排键直接消失），封面也会顶到进度条上。
-     * 现在改成：标题、控制区都先实测出真实高度，封面只吃「剩下的」，并给一个
-     * 明确直径 —— 三块是上下排列的固定块，谁也不会压到谁。
-     */
-    const [controlH, setControlH] = useState(0);
+    // 全部用 dp 常量：横屏高度本来就紧，再经 rpx（按短边缩放）会二次放大一圈
+    const PAD_TOP = 4;
+    const PAD_BOTTOM = 8;
+    const GAP_HEADER = 6;
+    const GAP_CONTROL = 10;
+    const HEADER_FALLBACK = 44;
+    const CONTROL_FALLBACK = 104;
+    const TITLE_MAX = 460;
 
-    // 左栏不再放歌名：整块高度只分给「封面」和「控制区」，封面于是能长到近满宽/满高
-    const gap = rpx(6);
-    const availH = (left.height || stage.height) - controlH - gap * 2;
-
-    /*
-     * 【方案 C：实测高度 + 屏幕分档 + 上限封顶】
-     * 旧版取 min(左栏宽×0.96, 可用高)，平板上左栏宽，圆盘就跟着撑满，
-     * 手机上却刚好——同一套常数不可能同时取悦两种屏幕。
-     * 现在：手机/小平板/大平板三档给不同的短边占比与绝对上限，
-     * 再与「左栏宽 0.78」「可用高 0.94」取小，保证既不溢出也不过大。
-     */
-    const shortSide = Math.min(stage.width, stage.height);
-    const cap =
-        shortSide >= 900
-            ? Math.min(0.3 * shortSide, 480)
-            : shortSide >= 600
-              ? Math.min(0.36 * shortSide, 440)
-              : Math.min(0.42 * shortSide, 380);
+    // 实测优先、测不到时用兜底值：首帧不会算出一个巨大的封面再跳小
+    const headerReal = headerH || HEADER_FALLBACK;
+    const controlReal = controlH || CONTROL_FALLBACK;
+    const reserved =
+        PAD_TOP +
+        PAD_BOTTOM +
+        headerReal +
+        GAP_HEADER +
+        controlReal +
+        GAP_CONTROL;
+    const availH = Math.max(120, stage.height - reserved);
     const discDiameter = Math.max(
         120,
-        Math.min(
-            (left.width || stage.width / 2) * 0.78,
-            Math.max(120, availH * 0.94),
-            cap,
-        ),
+        Math.min(leftW * 0.92, availH, TITLE_MAX),
     );
+
+    const title = typeof musicItem?.title === "string" ? musicItem.title : "";
+    const artist =
+        typeof musicItem?.artist === "string" ? musicItem.artist : "";
 
     return (
         <View
-            style={styles.wideRow}
+            style={styles.widePage}
             onLayout={e => {
                 const { width: w, height: h } = e.nativeEvent.layout;
                 if (w > 0 && h > 0) {
@@ -220,72 +213,96 @@ function WidePlayerLayout() {
                     );
                 }
             }}>
-            {/* 左上角返回键：绝对定位，不挤占左右栏 */}
-            <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={i18n.t("common.back")}
-                onPress={() => navigation.goBack()}
-                style={({ pressed }) => [
-                    styles.wideBackBtn,
-                    {
-                        backgroundColor: palette.surfaceGlass,
-                        opacity: pressed ? 0.6 : 1,
-                    },
-                ]}>
-                <Icon name="arrow-left" size={rpx(40)} color={palette.text} />
-            </Pressable>
-
-            {/* 左栏：上封面（点击进歌词页）+ 标题 + 下控制区 */}
+            {/* 顶栏：返回键 + 歌名/歌手（与屏幕上沿留呼吸距） */}
             <View
-                style={styles.wideLeft}
+                style={[styles.wideHeader, { paddingTop: PAD_TOP }]}
                 onLayout={e => {
-                    const { width: w, height: h } = e.nativeEvent.layout;
-                    if (w > 0 && h > 0) {
-                        setLeft(prev =>
-                            prev.width === w && prev.height === h
-                                ? prev
-                                : { width: w, height: h },
-                        );
-                    }
+                    const h = e.nativeEvent.layout.height;
+                    if (h > 0) setHeaderH(h);
                 }}>
-                {/* 横屏左栏不放歌名：省下的高度全部给旋转封面（用户要求封面变小问题） */}
-                {/* 封面区 flex 2：实测自身尺寸后按 min(宽,高) 定直径，占容器约 2/3 */}
-                <View
-                    style={[
-                        styles.wideCoverStage,
-                        { height: discDiameter },
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={i18n.t("common.back")}
+                    onPress={() => navigation.goBack()}
+                    style={({ pressed }) => [
+                        styles.wideBackBtn,
+                        {
+                            backgroundColor: palette.surfaceGlass,
+                            opacity: pressed ? 0.6 : 1,
+                        },
                     ]}>
-                    <RoundCover
-                        diameter={discDiameter}
-                        onPress={() => navigate(ROUTE_PATH.LYRIC_DETAIL)}
+                    <Icon
+                        name="arrow-left"
+                        size={20}
+                        color={palette.text}
                     />
-                </View>
-                <View
-                    style={styles.wideControlBlock}
-                    onLayout={e => {
-                        const h = e.nativeEvent.layout.height;
-                        if (h > 0) setControlH(h);
-                    }}>
-                    <PlayerBottom compact />
+                </Pressable>
+                <View style={styles.wideTitleBlock}>
+                    <Text
+                        numberOfLines={1}
+                        ellipsizeMode="tail"
+                        style={[styles.wideTitle, { color: fg.primary }]}>
+                        {title}
+                    </Text>
+                    {artist ? (
+                        <Text
+                            numberOfLines={1}
+                            ellipsizeMode="tail"
+                            style={[styles.wideArtist, { color: fg.secondary }]}>
+                            {artist}
+                        </Text>
+                    ) : null}
                 </View>
             </View>
 
-            {/* 中间分割线 */}
-            <View
-                style={[
-                    styles.wideDivider,
-                    { backgroundColor: palette.divider },
-                ]}
-            />
+            <View style={styles.wideRow}>
+                {/* 左栏：封面 + 底部控制区 */}
+                <View
+                    style={[
+                        styles.wideLeft,
+                        { paddingTop: GAP_HEADER, paddingBottom: PAD_BOTTOM },
+                    ]}
+                    onLayout={e => {
+                        const { width: w } = e.nativeEvent.layout;
+                        if (w > 0 && w !== leftW) setLeftW(w);
+                    }}>
+                    <View
+                        style={[styles.wideCoverStage, { height: discDiameter }]}>
+                        <RoundCover
+                            diameter={discDiameter}
+                            onPress={() => navigate(ROUTE_PATH.LYRIC_DETAIL)}
+                        />
+                    </View>
+                    <View
+                        style={[
+                            styles.wideControlBlock,
+                            { marginTop: GAP_CONTROL },
+                        ]}
+                        onLayout={e => {
+                            const h = e.nativeEvent.layout.height;
+                            if (h > 0) setControlH(h);
+                        }}>
+                        <PlayerBottom compact />
+                    </View>
+                </View>
 
-            {/* 右栏：只有滚动歌词，点击歌词进歌词页 */}
-            <View style={styles.wideRight}>
-                <Lyric
-                    hideOperations
-                    blankRatio={0.3}
-                    wideMaxWidth={Math.min(stage.width * 0.44, 560)}
-                    onTurnPageClick={() => navigate(ROUTE_PATH.LYRIC_DETAIL)}
+                {/* 中间分割线 */}
+                <View
+                    style={[
+                        styles.wideDivider,
+                        { backgroundColor: palette.divider },
+                    ]}
                 />
+
+                {/* 右栏：只有滚动歌词，点击歌词进歌词页 */}
+                <View style={styles.wideRight}>
+                    <Lyric
+                        hideOperations
+                        blankRatio={0.3}
+                        wideMaxWidth={Math.min(stage.width * 0.44, 560)}
+                        onTurnPageClick={() => navigate(ROUTE_PATH.LYRIC_DETAIL)}
+                    />
+                </View>
             </View>
         </View>
     );
@@ -337,31 +354,55 @@ const styles = responsiveStyles(() =>
         marginTop: rpx(20),
     },
     // ==== 横屏双栏 ====
+    widePage: {
+        flex: 1,
+        width: "100%",
+    },
+    // 顶栏：返回键 + 歌名/歌手同一行，横屏高度紧，不再单开一条纯标题栏
+    wideHeader: {
+        width: "100%",
+        flexDirection: "row",
+        alignItems: "center",
+        paddingHorizontal: 12,
+        columnGap: 8,
+    },
+    wideBackBtn: {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    wideTitleBlock: {
+        flex: 1,
+        minWidth: 0,
+        // 歌名与返回键之间留出间距，文字不被圆底压住
+        paddingRight: 8,
+    },
+    wideTitle: {
+        fontSize: 22,
+        fontWeight: "700",
+        includeFontPadding: false,
+    },
+    wideArtist: {
+        fontSize: 13,
+        marginTop: 2,
+        includeFontPadding: false,
+    },
     wideRow: {
         flex: 1,
         width: "100%",
         flexDirection: "row",
         alignItems: "stretch",
     },
-    wideBackBtn: {
-        position: "absolute",
-        top: rpx(16),
-        left: rpx(20),
-        zIndex: 10,
-        width: rpx(76),
-        height: rpx(76),
-        borderRadius: rpx(38),
-        alignItems: "center",
-        justifyContent: "center",
-    },
     wideLeft: {
         flex: 1,
         // 关键：禁止内容固有宽度把这一栏撑开，保证两栏严格 50/50
         minWidth: 0,
         alignItems: "center",
-        justifyContent: "center",
-        paddingHorizontal: 12,
-        paddingTop: 8,
+        // 封面在上、控制区贴底：把底部的富余空间全部还给封面
+        justifyContent: "space-between",
+        paddingHorizontal: 10,
     },
     wideCoverStage: {
         width: "100%",
@@ -374,7 +415,7 @@ const styles = responsiveStyles(() =>
     },
     wideDivider: {
         width: StyleSheet.hairlineWidth,
-        marginVertical: rpx(32),
+        marginVertical: 16,
     },
     wideRight: {
         flex: 1,
@@ -388,8 +429,6 @@ const styles = responsiveStyles(() =>
         flexGrow: 0,
         flexShrink: 0,
         justifyContent: "center",
-        // 封面与控制区之间留呼吸距，避免控件顶到封面
-        marginTop: rpx(14),
     },
     }),
 );

@@ -772,7 +772,7 @@
     "localMusic.tab.artists": "Artists",
     "localMusic.rootFolder": "Root folder",
     "localMusic.collectionCount": "{count} songs",
-    "errorLog.title": "Error log",
+    "errorLog.title": "Run log",
     "errorLog.empty": "No errors recorded",
     "errorLog.clear": "Clear",
     "errorLog.clearConfirm": "Clear all error records? This cannot be undone.",
@@ -989,5 +989,18 @@
     "panel.createMusicSheet.fail": "Could not create the playlist, please retry",
     "panel.editMusicSheetInfo.toast.updateFail": "Failed to save, please retry",
     "localMusic.emptyCollection": "No local songs yet. Run a scan in Settings",
-    "musicList.locateCurrent": "Go to now playing"
+    "musicList.locateCurrent": "Go to now playing",
+    "sessionLog.hint": "Records every action and state change since this app launch. Clearing happens automatically when the app goes to background.",
+    "sessionLog.export": "Export log",
+    "sessionLog.exported": "Log file created, choose where to save it",
+    "sessionLog.exportFailed": "Export failed: {reason}",
+    "sessionLog.copied": "Copied to clipboard",
+    "sessionLog.clear": "Clear",
+    "sessionLog.empty": "No records in this session",
+    "sessionLog.tag.app": "App",
+    "sessionLog.tag.player": "Playback",
+    "sessionLog.tag.playlist": "Playlist",
+    "sessionLog.tag.config": "Settings",
+    "sessionLog.tag.ui": "Action",
+    "sessionLog.tag.error": "Error"
 }

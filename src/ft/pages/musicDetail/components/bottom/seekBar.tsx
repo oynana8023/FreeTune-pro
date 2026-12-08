@@ -84,10 +84,10 @@ const style = responsiveStyles(() =>
         includeFontPadding: false,
     },
     wrapperCompact: {
-        height: 28,
+        height: 26,
     },
     sliderCompact: {
-        height: 28,
+        height: 26,
     },
     }),
 );

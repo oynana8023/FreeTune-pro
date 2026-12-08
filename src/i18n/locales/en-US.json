@@ -106,7 +106,8 @@
         "operationFailed": "Operation failed",
         "playback": {
             "invalidItem": "This song can’t be played",
-            "cellularBlocked": "Playback over mobile data is turned off"
+            "cellularBlocked": "Playback over mobile data is turned off",
+            "sourceUnavailable": "No playable source for this song right now. Stopped here; tap again to retry"
         },
         "download": {
             "addedToQueue": "Added to the download queue",

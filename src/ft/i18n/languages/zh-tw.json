@@ -772,7 +772,7 @@
     "localMusic.tab.artists": "歌手",
     "localMusic.rootFolder": "根目錄",
     "localMusic.collectionCount": "{count} 首",
-    "errorLog.title": "錯誤紀錄",
+    "errorLog.title": "執行日誌",
     "errorLog.empty": "目前沒有錯誤紀錄",
     "errorLog.clear": "清空",
     "errorLog.clearConfirm": "清空全部錯誤紀錄？此操作無法復原。",
@@ -989,5 +989,18 @@
     "panel.createMusicSheet.fail": "新建歌單失敗，請重試",
     "panel.editMusicSheetInfo.toast.updateFail": "儲存失敗，請重試",
     "localMusic.emptyCollection": "本地還沒有歌曲，去設定裡掃描本地音樂",
-    "musicList.locateCurrent": "定位到正在播放"
+    "musicList.locateCurrent": "定位到正在播放",
+    "sessionLog.hint": "僅記錄本次開啟 App 之後的操作與狀態變化；切到背景會自動清空。",
+    "sessionLog.export": "匯出日誌",
+    "sessionLog.exported": "日誌檔已產生，請選擇儲存位置",
+    "sessionLog.exportFailed": "匯出失敗：{reason}",
+    "sessionLog.copied": "已複製到剪貼簿",
+    "sessionLog.clear": "清空",
+    "sessionLog.empty": "本次工作階段暫無記錄",
+    "sessionLog.tag.app": "應用",
+    "sessionLog.tag.player": "播放",
+    "sessionLog.tag.playlist": "歌單",
+    "sessionLog.tag.config": "設定",
+    "sessionLog.tag.ui": "操作",
+    "sessionLog.tag.error": "錯誤"
 }
