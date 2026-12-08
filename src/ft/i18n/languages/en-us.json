@@ -983,5 +983,12 @@
     "sharePoster.lyricMax": "Up to {max} lyric lines",
     "sharePoster.saveDesc": "Saved to the system gallery under Pictures/FreeTune",
     "home.albumTitle": "New Albums",
-    "common.untitledAlbum": "Untitled album"
+    "common.untitledAlbum": "Untitled album",
+    "mv.loading": "Resolving stream…",
+    "mv.error": "Failed to play this MV",
+    "mv.retry": "Retry",
+    "mv.otherVersions": "Other versions",
+    "panel.musicItemOptions.playMv": "Play MV",
+    "mv.notFound": "No MV found for this song",
+    "home.mvTitle": "Music Videos"
 }

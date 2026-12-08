@@ -983,5 +983,12 @@
     "sharePoster.lyricMax": "最多選 {max} 句歌詞",
     "sharePoster.saveDesc": "儲存到系統相簿，Pictures/FreeTune",
     "home.albumTitle": "新碟速遞",
-    "common.untitledAlbum": "未命名專輯"
+    "common.untitledAlbum": "未命名專輯",
+    "mv.loading": "正在取得播放位址…",
+    "mv.error": "MV 播放失敗",
+    "mv.retry": "重試",
+    "mv.otherVersions": "同曲其他版本",
+    "panel.musicItemOptions.playMv": "播放 MV",
+    "mv.notFound": "找不到這首歌的 MV",
+    "home.mvTitle": "MV 精選"
 }

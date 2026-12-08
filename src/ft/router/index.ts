@@ -48,6 +48,8 @@ export const ROUTE_PATH = {
     LYRIC_EDITOR: "lyric-editor",
     /** 评论页 */
     MUSIC_COMMENTS: "music-comments",
+    /** MV 播放页 */
+    MV_DETAIL: "mv-detail",
     /** 搜索页 */
     SEARCH_PAGE: "search-page",
     /** 本地歌单页 */
@@ -113,6 +115,10 @@ export interface RouterParams extends RouterParamsBase {
         musicItem?: IMusic.IMusicItem;
     };
     "music-comments": {
+        musicItem?: IMusic.IMusicItem;
+    };
+    "mv-detail": {
+        mvItem: IMv.IMvItem;
         musicItem?: IMusic.IMusicItem;
     };
     "search-page": {

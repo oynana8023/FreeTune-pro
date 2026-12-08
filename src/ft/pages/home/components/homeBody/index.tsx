@@ -32,6 +32,7 @@ import PluginManager from "@/compat/pluginManager";
 
 
 import AlbumSection from "./albumSection";
+import MvSection from "./mvSection";
 import { CardRail, SheetCard } from "./cardRail";
 import FeaturedRanks, { isFeaturedRankTitle } from "./featuredRanks";
 import GenreBlindBoxCard from "./genreBlindBox";
@@ -43,7 +44,7 @@ import SectionHeader from "./sectionHeader";
 const REQ_TIMEOUT = 6000;
 
 /** 下拉刷新需要等待的板块数量（Banner / 推荐歌单 / 排行榜） */
-const SECTION_COUNT = 4;
+const SECTION_COUNT = 5;
 
 type SectionRefreshProps = {
     /** 递增令牌，变化时强制该板块重新拉数据 */
@@ -153,6 +154,10 @@ export default function HomeBody() {
                     onRefreshDone={onSectionDone}
                 />
                 <AlbumSection
+                    refreshToken={refreshToken}
+                    onRefreshDone={onSectionDone}
+                />
+                <MvSection
                     refreshToken={refreshToken}
                     onRefreshDone={onSectionDone}
                 />

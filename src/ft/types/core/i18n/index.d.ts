@@ -730,6 +730,7 @@ export interface ILanguageData {
     "basicSettings.minDuration.value": string;
     "basicSettings.autoScan": string;
     "panel.musicItemOptions.sharePoster": string;
+    "panel.musicItemOptions.playMv": string;
     "musicComment.hot": string;
     "basicSettings.appWidget.background": string;
     "basicSettings.appWidget.system": string;
@@ -897,7 +898,8 @@ export interface ILanguageData {
     "home.recommendLoading": string; // 正在加载推荐歌单…
     "home.recommendEmpty": string; // 暂无推荐歌单，下拉刷新重试
     "home.rankTitle": string;
-    "home.albumTitle": string; // 音乐排行 · 独属于你
+    "home.albumTitle": string;
+    "home.mvTitle": string; // 音乐排行 · 独属于你
     "home.rankItemFallback": string; // 排行榜
     "home.rankNoPlugin": string; // 安装音乐源插件后，这里会展示热门排行榜
     "home.rankLoading": string; // 正在加载排行榜…
@@ -1052,6 +1054,11 @@ export interface ILanguageData {
     "sheet.expand": string;
     "sheet.collapse": string;
     "sheet.untitled": string;
+    "mv.loading": string;
+    "mv.error": string;
+    "mv.retry": string;
+    "mv.otherVersions": string;
+    "mv.notFound": string;
     "mySheets.title": string;
     "mySheets.empty": string;
     "starredSheets.title": string;

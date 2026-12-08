@@ -7,6 +7,7 @@ import { showDialog } from "@ft/components/dialogs/useDialog";
 import PanelBase from "@ft/components/panels/base/panelBase";
 import LocalMusicSheet from "@ft/core/localMusicSheet";
 import lyricManager from "@ft/core/lyricManager";
+import { getMvid, listMusicMVs } from "@ft/core/mv";
 import mediaCache from "@ft/core/mediaCache";
 import musicHistory from "@ft/core/musicHistory";
 import { useI18N } from "@ft/i18n";
@@ -17,7 +18,7 @@ import { iconSizeConst } from "@ft/tokens/uiConst";
 import { getMediaExtraProperty } from "@ft/utils/mediaExtra";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import Toast from "@ft/utils/toast";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { FlatList } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -57,6 +58,32 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
 
     const downloaded = LocalMusicSheet.isLocalMusic(musicItem);
     const associatedLrc = getMediaExtraProperty(musicItem, "associatedLrc");
+
+    /*
+     * MV 入口按需探测：列表打开时异步问一次音源有没有 mvid，
+     * 有才显示「播放 MV」。不阻塞面板打开，也不对不支持的音源画空入口。
+     */
+    const [mvId, setMvId] = useState<number | null>(null);
+    useEffect(() => {
+        let alive = true;
+        getMvid(musicItem).then(id => {
+            if (alive) setMvId(id);
+        });
+        return () => {
+            alive = false;
+        };
+    }, [musicItem]);
+
+    const openMv = async () => {
+        hidePanel();
+        const list = await listMusicMVs(musicItem, 1);
+        const first = list[0];
+        if (!first) {
+            Toast.warn(t("mv.notFound"));
+            return;
+        }
+        navigate(ROUTE_PATH.MV_DETAIL, { mvItem: first, musicItem });
+    };
 
     // 搜索某个歌手 / 专辑：跳到搜索页自动带关键词并定位到对应标签
     const searchMedia = (keyword: string, type: ICommon.SupportMediaType) => {
@@ -114,6 +141,12 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
             icon: "check-circle-outline",
             title: t("panel.musicItemOptions.downloaded"),
             show: !!downloaded,
+        },
+        {
+            icon: "play",
+            show: !!mvId,
+            title: t("panel.musicItemOptions.playMv"),
+            onPress: openMv,
         },
         {
             icon: "album-outline",
