@@ -15,7 +15,12 @@ import React, { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import Config from "@/compat/appConfig";
-import { floatingLyric } from "@/core/floatingLyric";
+import {
+    DESKTOP_FONT_SIZE_STEPS,
+    STATUS_BAR_FONT_SIZE_STEPS,
+    floatingLyric,
+    resolveFontSize,
+} from "@/core/floatingLyric";
 
 /** 悬浮歌词形态：桌面歌词卡（可拖拽） / 状态栏条（贴顶部一条） */
 type LyricMode = "desktop" | "statusBar";
@@ -60,6 +65,11 @@ export default function DesktopLyricStyle() {
             ? "statusBar"
             : "desktop",
     );
+    /** 字号档位表：跟着当前形态走，滑块与原生共用同一份 */
+    const steps =
+        mode === "desktop"
+            ? DESKTOP_FONT_SIZE_STEPS
+            : STATUS_BAR_FONT_SIZE_STEPS;
     const [color, setColor] = useState<string>(
         Config.getConfig<string>("floatingLyric.textColor") ?? "#FFE7BC",
     );
@@ -385,24 +395,29 @@ export default function DesktopLyricStyle() {
                             />
                         </ListItem>
 
-                        {/* 字号：两种形态值域不同（桌面 12~24，状态栏 12~18） */}
+                        {/* 字号：两种形态各有自己的档位表，滑动值吸附到档位，
+                            避免「面板显示 15、原生实际 14」这种看得见却不对数的错位 */}
                         <View style={styles.sliderBlock}>
                             <ThemeText style={styles.label}>
                                 {t("panel.desktopLyricStyle.fontSize")}（
-                                {Math.round(fontSize)}）
+                                {resolveFontSize(fontSize, steps)}）
                             </ThemeText>
                             <Slider
                                 style={styles.slider}
                                 minimumTrackTintColor={colors.primary}
                                 maximumTrackTintColor={colors.placeholder}
                                 thumbTintColor={colors.primary}
-                                minimumValue={12}
-                                maximumValue={mode === "desktop" ? 24 : 18}
+                                minimumValue={Math.min(...steps)}
+                                maximumValue={Math.max(...steps)}
                                 step={1}
-                                value={fontSize}
+                                value={resolveFontSize(fontSize, steps)}
                                 onValueChange={val => {
-                                    setFontSize(val);
-                                    Config.setConfig(sizeKey, val);
+                                    const snapped = resolveFontSize(
+                                        val,
+                                        steps,
+                                    );
+                                    setFontSize(snapped);
+                                    Config.setConfig(sizeKey, snapped);
                                 }}
                             />
                         </View>

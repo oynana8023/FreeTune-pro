@@ -112,14 +112,16 @@ function BottomIcon(props: IBottomIconProps) {
     const palette = useConceptPalette();
     return (
         <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={title}
             onPress={onPress}
             style={[style.bottomIconWrapper, { backgroundColor: palette.accent }]}>
+            {/* 只让外层 Pressable 接点击：Icon 自己也带 onPress 会变成一次点击触发两次 */}
             <Icon
                 name={icon}
                 color={palette.onAccent}
                 style={color === "textSecondary" ? style.opacity_06 : undefined}
                 size={iconSizeConst.big}
-                onPress={onPress}
             />
             <ThemeText
                 fontSize="subTitle"
