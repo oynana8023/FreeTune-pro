@@ -3,6 +3,7 @@ import ListEmpty from "@ft/base/listEmpty";
 import ListFooter from "@ft/base/listFooter";
 import useColors from "@ft/hooks/useColors";
 import { useIsWideLayout } from "@ft/hooks/useOrientation";
+import { useI18N } from "@ft/i18n";
 import { RequestStateCode } from "@ft/tokens/commonConst";
 import { iconSizeConst } from "@ft/tokens/uiConst";
 import { MAX_CONTENT_WIDTH, MUSIC_BAR_RESERVE } from "@ft/tokens/uiTokens";
@@ -63,7 +64,8 @@ export default function MusicList(props: IMusicListProps) {
         onRetry,
         onLoadMore,
         highlightMusicItem,
-    } = props;    
+    } = props;
+    const { t } = useI18N();    
     const colors = useColors();
     // 宽屏（侧栏模式）下内容列限宽居中：歌曲行拉满 1000dp 会让眼睛横穿整屏
     const isWide = useIsWideLayout();
@@ -185,6 +187,8 @@ export default function MusicList(props: IMusicListProps) {
             {showBadge && (
                 <View style={styles.badge} pointerEvents="box-none">
                     <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={t("musicList.locateCurrent")}
                         style={[styles.badgeButton, { backgroundColor: colors.notification }]}
                         onPress={scrollToHighlight}
                     >

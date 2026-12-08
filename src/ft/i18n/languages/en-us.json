@@ -997,5 +997,6 @@
     "panel.desktopLyricStyle.groupAppearance": "Appearance",
     "panel.createMusicSheet.fail": "Could not create the playlist, please retry",
     "panel.editMusicSheetInfo.toast.updateFail": "Failed to save, please retry",
-    "localMusic.emptyCollection": "No local songs yet. Run a scan in Settings"
+    "localMusic.emptyCollection": "No local songs yet. Run a scan in Settings",
+    "musicList.locateCurrent": "Go to now playing"
 }

@@ -39,6 +39,8 @@ interface IListItemProps {
     children?: ReactNode;
     onPress?: () => void;
     onLongPress?: () => void;
+    /** 读屏标签；不传时由行内文字自动拼读 */
+    accessibilityLabel?: string;
 }
 
 const defaultPadding = rpx(24);
@@ -62,6 +64,7 @@ function ListItem(props: IListItemProps) {
         children,
         onPress,
         onLongPress,
+        accessibilityLabel,
     } = props;
 
     const defaultStyle: StyleProp<ViewStyle> = {
@@ -75,6 +78,9 @@ function ListItem(props: IListItemProps) {
     return (
         <TouchableHighlight
             style={styles.container}
+            // 整行是按钮的语义：读屏会读出「按钮 + 行内文字」，长按另报
+            accessibilityRole={onPress ? "button" : undefined}
+            accessibilityLabel={accessibilityLabel}
             underlayColor={colors.listActive}
             onPress={onPress}
             onLongPress={onLongPress}>

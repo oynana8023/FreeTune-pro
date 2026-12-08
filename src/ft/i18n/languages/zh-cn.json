@@ -997,5 +997,6 @@
     "panel.desktopLyricStyle.groupAppearance": "外观",
     "panel.createMusicSheet.fail": "新建歌单失败，请重试",
     "panel.editMusicSheetInfo.toast.updateFail": "保存失败，请重试",
-    "localMusic.emptyCollection": "本地还没有歌曲，去设置里扫描本地音乐"
+    "localMusic.emptyCollection": "本地还没有歌曲，去设置里扫描本地音乐",
+    "musicList.locateCurrent": "定位到正在播放"
 }

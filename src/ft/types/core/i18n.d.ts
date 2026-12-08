@@ -989,6 +989,7 @@ export interface ILanguageData {
     "musicBar.loading": string;
     "musicBar.playPause": string;
     "musicBar.playlist": string;
+    "musicList.locateCurrent": string; // 定位到正在播放
     "surprise.title": string;
     "surprise.sub": string;
     "surprise.playAll": string;
