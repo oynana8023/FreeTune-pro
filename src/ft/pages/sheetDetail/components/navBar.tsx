@@ -28,6 +28,8 @@ export default function () {
                     {
                         icon: "pencil-outline",
                         title: t("sheetDetail.editSheetInfo"),
+                        // 「喜欢」不是普通歌单，没有名字/封面可改
+                        show: id !== "favorite",
                         onPress() {
                             showPanel("EditMusicSheetInfo", {
                                 musicSheet: musicSheet,
