@@ -1,4 +1,3 @@
-import Text from "@ft/base/appText";
 import Icon from "@ft/base/icon";
 import StatusBar from "@ft/base/statusBar";
 import { useFoldableLayout, useWindowSize } from "@ft/hooks/useOrientation";
@@ -15,7 +14,6 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import Config from "@/compat/appConfig";
-import { useCurrentMusic } from "@/compat/trackPlayer";
 
 import Background from "./components/background";
 import Lyric from "./components/content/lyric";
@@ -23,7 +21,6 @@ import PlayerBottom from "./components/shell/PlayerBottom";
 import PlayerHeader from "./components/shell/PlayerHeader";
 import RoundCover from "./components/shell/RoundCover";
 import SongInfo from "./components/shell/SongInfo";
-import usePlayerForeground from "./hooks/usePlayerForeground";
 
 
 /**
@@ -181,17 +178,17 @@ function WidePlayerLayout() {
      * 现在改成：标题、控制区都先实测出真实高度，封面只吃「剩下的」，并给一个
      * 明确直径 —— 三块是上下排列的固定块，谁也不会压到谁。
      */
-    const [titleH, setTitleH] = useState(0);
     const [controlH, setControlH] = useState(0);
 
-    const gap = rpx(12);
-    const availH = (left.height || stage.height) - titleH - controlH - gap * 2;
+    // 左栏不再放歌名：整块高度只分给「封面」和「控制区」，封面于是能长到近满宽/满高
+    const gap = rpx(10);
+    const availH = (left.height || stage.height) - controlH - gap * 2;
     const discDiameter = Math.max(
-        88,
+        120,
         Math.min(
-            (left.width || stage.width / 2) * 0.9,
-            Math.max(88, availH),
-            520,
+            (left.width || stage.width / 2) * 0.96,
+            Math.max(120, availH),
+            640,
         ),
     );
 
@@ -236,15 +233,7 @@ function WidePlayerLayout() {
                         );
                     }
                 }}>
-                {/* 横屏左栏：歌名在【封面顶部】——封面下不再压歌名（旧版放下方
-                    既挤占封面又不符合用户预期）。标题与封面之间留出呼吸间隙，不顶拢。 */}
-                <View
-                    onLayout={e => {
-                        const h = e.nativeEvent.layout.height;
-                        if (h > 0) setTitleH(h);
-                    }}>
-                    <WideSongTitle />
-                </View>
+                {/* 横屏左栏不放歌名：省下的高度全部给旋转封面（用户要求封面变小问题） */}
                 {/* 封面区 flex 2：实测自身尺寸后按 min(宽,高) 定直径，占容器约 2/3 */}
                 <View
                     style={[
@@ -283,26 +272,6 @@ function WidePlayerLayout() {
                     onTurnPageClick={() => navigate(ROUTE_PATH.LYRIC_DETAIL)}
                 />
             </View>
-        </View>
-    );
-}
-
-/** 横屏左栏歌曲标题 */
-function WideSongTitle() {
-    const musicItem = useCurrentMusic();
-    const fg = usePlayerForeground();
-    return (
-        <View style={styles.titleGroup}>
-            <Text
-                numberOfLines={1}
-                style={[styles.wideTitle, { color: fg.primary }]}>
-                {musicItem?.title ?? "--"}
-            </Text>
-            <Text
-                numberOfLines={1}
-                style={[styles.wideArtist, { color: fg.secondary }]}>
-                {musicItem?.artist ?? ""}
-            </Text>
         </View>
     );
 }
@@ -398,24 +367,6 @@ const styles = responsiveStyles(() =>
         minWidth: 0,
         paddingHorizontal: 8,
     },
-    // 标题位于封面顶部：改 bottom 间距与封面拉开呼吸位，不贴拢封面
-    titleGroup: {
-        width: "100%",
-        alignItems: "center",
-        // 贴住安全区顶部：横屏高度紧张，标题不再往下压
-        marginTop: 0,
-        marginBottom: rpx(6),
-    },
-    wideTitle: {
-        fontSize: rpx(30),
-        fontWeight: "800",
-        includeFontPadding: false,
-    },
-    wideArtist: {
-        fontSize: rpx(21),
-        marginTop: rpx(3),
-        includeFontPadding: false,
-    },
     wideControlBlock: {
         width: "100%",
         // 控制区按内容自身高度参与布局（实测后上报），不再 flex 抢高度
@@ -423,7 +374,7 @@ const styles = responsiveStyles(() =>
         flexShrink: 0,
         justifyContent: "center",
         // 封面与控制区之间留呼吸距，避免控件顶到封面
-        marginTop: rpx(10),
+        marginTop: rpx(14),
     },
     }),
 );

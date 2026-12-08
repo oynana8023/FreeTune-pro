@@ -138,7 +138,11 @@ export default function PlayerBottom({ compact = false }: IProps) {
                         styles.mainBtn,
                         compact && styles.mainBtnCompact,
                         {
-                            backgroundColor: fg.glassBg,
+                            // 竖屏保留玻璃圆底；横屏 compact 去掉外框，只留图标本身，
+                            // 把空间让给封面（用户要求「暂停键外面那层底色容器不要」）
+                            backgroundColor: compact
+                                ? "transparent"
+                                : fg.glassBg,
                             opacity: pressed ? 0.7 : 1,
                         },
                     ]}>
@@ -150,7 +154,7 @@ export default function PlayerBottom({ compact = false }: IProps) {
                     ) : (
                         <Icon
                             name={paused ? "play" : "pause"}
-                            size={compact ? rpx(44) : rpx(72)}
+                            size={compact ? rpx(40) : rpx(72)}
                             color={fg.primary}
                         />
                     )}
@@ -397,23 +401,27 @@ const styles = responsiveStyles(() =>
     // 黄金比例重排：主播放键适度缩小(72→64)，侧键缩小(52→48)但拉开水平间距，
     // 三键整体宽度基本不变而视觉更透气；底栏图标放大间距，避免挤成一团。
     wrapperCompact: {
-        paddingBottom: 4,
+        paddingBottom: 2,
+        // 进度条与三键之间留呼吸距（去掉了主键底色容器，需要靠间距撑开）
+        paddingTop: 4,
     },
     controlsCompact: {
-        height: 70,
+        height: 54,
         // 加大两侧留白，让三键在左栏中居中且不过分撑满
-        paddingHorizontal: 32,
+        paddingHorizontal: 28,
+        marginTop: 8,
     },
     sideBtnCompact: {
-        width: 48,
-        height: 48,
+        width: 42,
+        height: 42,
     },
     mainBtnCompact: {
-        width: 64,
-        height: 64,
-        borderRadius: 32,
+        // 无底色容器：尺寸按图标触控区算，比竖屏小很多
+        width: 52,
+        height: 52,
+        borderRadius: 26,
         // 主播放键与侧键之间留出呼吸距
-        marginHorizontal: 26,
+        marginHorizontal: 22,
     },
     bottomRowCompact: {
         width: "100%",

@@ -79,6 +79,10 @@ export async function bootstrapFreeTune(): Promise<void> {
                 Boolean(Config.getConfig("floatingLyric.enabled")),
             setEnabled: async (enabled: boolean) => {
                 if (enabled) {
+                    // 开启即解锁：锁定态会隐藏浮层上的所有按键，若沿用上次的锁定，
+                    // 用户从通知栏/设置打开后又只能去浮层……而浮层是锁死的，
+                    // 表现为「怎么点都在上锁」。开关本身就是意图，先解锁再显示。
+                    Config.setConfig("floatingLyric.desktop.locked", false);
                     await floatingLyric.enable();
                 } else {
                     floatingLyric.disable();

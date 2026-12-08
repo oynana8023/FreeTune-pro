@@ -123,7 +123,10 @@ export default function () {
                         },
                     },
                 ]}>
-                {t("common.sheet")}
+                {/* 默认歌单就是「喜欢」：标题按页面语义显示「喜欢」，不再显示泛义的「歌单」 */}
+                {id === "favorite"
+                    ? t("mine.quickFavorite")
+                    : musicSheet.title || t("common.sheet")}
             </AppBar>
         </>
     );

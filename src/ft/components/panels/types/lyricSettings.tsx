@@ -13,7 +13,7 @@ import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 
-import { useAppConfig } from "@/compat/appConfig";
+import Config, { useAppConfig } from "@/compat/appConfig";
 import TrackPlayer from "@/compat/trackPlayer";
 import { floatingLyric } from "@/core/floatingLyric";
 
@@ -71,6 +71,8 @@ export default function LyricSettings() {
                     floatingLyric.disable();
                     Toast.success(t("lyricSettings.closed"));
                 } else {
+                    // 开启即解锁（锁定态下浮层按键全隐藏，用户会以为开关失效）
+                    Config.setConfig("floatingLyric.desktop.locked", false);
                     // 上游 enable 自带权限检查：无悬浮窗权限时会发事件让 UI 引导授权
                     await floatingLyric.enable();
                     Toast.success(t("lyricSettings.opened"));

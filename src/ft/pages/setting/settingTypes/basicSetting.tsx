@@ -841,6 +841,8 @@ function LyricSetting() {
         async newValue => {
             try {
                 if (newValue) {
+                    // 开启即解锁：锁定态浮层不可操作，开关本身就是用户意图
+                    Config.setConfig("floatingLyric.desktop.locked", false);
                     // 上游 enable 自带权限检查（无权限时发事件引导授权）
                     await floatingLyric.enable();
                     Toast.warn(t("basicSettings.lyric.foregroundHint"));
