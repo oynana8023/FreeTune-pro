@@ -459,20 +459,8 @@ export interface ILanguageData {
     "noPlugin.description": string; // 无插件描述
 
     // 对话框相关 - 存储权限
-    "dialog.checkStorage.title": string; // 存储权限
-    "dialog.checkStorage.content.0": string; // 存储权限内容0
-    "dialog.checkStorage.content.1": string; // 存储权限内容1
-    "dialog.checkStorage.content.2": string; // 存储权限内容2
-    "dialog.checkStorage.content.3": string; // 存储权限内容3
-    "dialog.checkStorage.button.grantPermission": string; // 去授予权限
-    "dialog.checkStorage.button.doNotShowAgain": string; // 不再提示
 
     // 对话框相关 - 下载
-    "dialog.downloadDialog.title": string; // 发现新版本
-    "dialog.downloadDialog.skipThisVersion": string; // 跳过此版本
-    "dialog.downloadDialog.downloadUsingBrowser": string; // 从浏览器下载
-    "dialog.downloadDialog.backupUrl": string; // 备用链接
-    "dialog.editSheetDetail.sheetName": string; // 歌单名
     "dialog.subscriptionPluginDialog.title": string; // 订阅
     "dialog.markdownDialog.openExternalLink": string; // Markdown对话框打开外部链接
     "dialog.markdownDialog.clickToShowImage": string; // 点击展示图片
@@ -650,7 +638,6 @@ export interface ILanguageData {
     "panel.importMusicSheet.autoPlaceholder": string;
     "panel.importMusicSheet.pickPlatform": string;
     "panel.importMusicSheet.emptyInput": string; // 空输入提示
-    "toast.updateSheetSuccess": string;
     "toast.openUrlFail": string;
     "toast.noTranslation": string;
     "home.genreBlindBox": string;
@@ -1006,17 +993,6 @@ export interface ILanguageData {
     "error.issuesLabel": string;
     "error.issuesLocal": string; // 反馈日志说明
     "error.issuesHint": string;
-
-    "download.failDownload": string;
-    "download.failInstall": string;
-    "download.downloading": string;
-    "download.installing": string;
-    "download.done": string;
-    "download.retry": string;
-    "download.start": string;
-    "download.newVersion": string;
-    "download.newVersionSub": string;
-    "download.permissionHint": string;
     "nav.discover": string;
     "nav.search": string;
     "nav.refresh": string;
