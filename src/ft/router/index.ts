@@ -50,6 +50,10 @@ export const ROUTE_PATH = {
     MUSIC_COMMENTS: "music-comments",
     /** MV 播放页 */
     MV_DETAIL: "mv-detail",
+    /** 海报歌词选择页 */
+    POSTER_LYRIC_PICK: "poster-lyric",
+    /** 海报底图选择页 */
+    POSTER_IMAGE_PICK: "poster-image",
     /** 搜索页 */
     SEARCH_PAGE: "search-page",
     /** 本地歌单页 */
@@ -119,6 +123,15 @@ export interface RouterParams extends RouterParamsBase {
     };
     "mv-detail": {
         mvItem: IMv.IMvItem;
+        musicItem?: IMusic.IMusicItem;
+    };
+    "poster-lyric": {
+        musicItem?: IMusic.IMusicItem;
+        /** 歌词编辑页带过来的整首词 */
+        lyrics?: string[];
+        selected?: string[];
+    };
+    "poster-image": {
         musicItem?: IMusic.IMusicItem;
     };
     "search-page": {

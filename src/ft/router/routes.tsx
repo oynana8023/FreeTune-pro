@@ -14,6 +14,8 @@ import MusicDetail from "@ft/pages/musicDetail";
 import MusicListEditor from "@ft/pages/musicListEditor";
 import MusicTimeline from "@ft/pages/musicTimeline";
 import MvDetail from "@ft/pages/mvDetail";
+import PosterImagePicker from "@ft/pages/posterImagePicker";
+import PosterLyricPicker from "@ft/pages/posterLyricPicker";
 import MySheets from "@ft/pages/mySheets";
 import Permissions from "@ft/pages/permissions";
 import PluginSheetDetail from "@ft/pages/pluginSheetDetail";
@@ -52,6 +54,14 @@ export const routes: Array<IRoutes> = [
     {
         path: ROUTE_PATH.MV_DETAIL,
         component: MvDetail,
+    },
+    {
+        path: ROUTE_PATH.POSTER_LYRIC_PICK,
+        component: PosterLyricPicker,
+    },
+    {
+        path: ROUTE_PATH.POSTER_IMAGE_PICK,
+        component: PosterImagePicker,
     },
     {
         path: ROUTE_PATH.MUSIC_COMMENTS,
