@@ -95,9 +95,15 @@ export default function EditMusicSheetInfo(props: IEditSheetDetailProps) {
         MusicSheet.updateMusicSheetBase(musicSheet.id, {
             coverImg: newCoverImg ? addRandomHash(newCoverImg) : undefined,
             title: _title,
-        }).then(() => {
-            Toast.success(t("panel.editMusicSheetInfo.toast.updateSuccess"));
-        });
+        })
+            .then(() => {
+                Toast.success(t("panel.editMusicSheetInfo.toast.updateSuccess"));
+            })
+            .catch(e => {
+                // 写库失败不能静默：面板已关，用户只能靠这条提示知道没保存上
+                Toast.warn(t("panel.editMusicSheetInfo.toast.updateFail"));
+                errorLog("歌单信息保存失败", e);
+            });
         hidePanel();
     }
 

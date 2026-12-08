@@ -1040,5 +1040,7 @@
     "panel.desktopLyricStyle.locked": "鎖定",
     "panel.desktopLyricStyle.lockedHint": "鎖定後歌詞不可拖動、按鍵隱藏，點一下歌詞出現「點此解鎖」",
     "panel.desktopLyricStyle.lockedAlwaysOn": "狀態欄歌詞始終鎖定，不可拖動",
-    "panel.desktopLyricStyle.groupAppearance": "外觀"
+    "panel.desktopLyricStyle.groupAppearance": "外觀",
+    "panel.createMusicSheet.fail": "新建歌單失敗，請重試",
+    "panel.editMusicSheetInfo.toast.updateFail": "儲存失敗，請重試"
 }

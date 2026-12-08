@@ -4,7 +4,9 @@ import useColors from "@ft/hooks/useColors";
 import { useI18N } from "@ft/i18n";
 import { APP_FONT_FAMILY } from "@ft/tokens/font";
 import { fontSizeConst } from "@ft/tokens/uiConst";
+import { errorLog } from "@ft/utils/log";
 import rpx, { vmax , responsiveStyles } from "@ft/utils/rpx";
+import Toast from "@ft/utils/toast";
 import React, { useState } from "react";
 import { StyleSheet } from "react-native";
 import { TextInput } from "react-native-gesture-handler";
@@ -26,6 +28,8 @@ export default function CreateMusicSheet(props: ICreateMusicSheetProps) {
     const { onSheetCreated, onCancel, defaultName = t("panel.createMusicSheet.title") } = props;
 
     const [input, setInput] = useState("");
+    // 提交中禁止再次点击「确认」：addSheet 是异步的，连点会建出两个同名歌单
+    const [submitting, setSubmitting] = useState(false);
     const colors = useColors();
 
     return (
@@ -40,11 +44,24 @@ export default function CreateMusicSheet(props: ICreateMusicSheetProps) {
                             onCancel ? onCancel() : hidePanel();
                         }}
                         onOk={async () => {
-                            const sheetId = await MusicSheet.addSheet(
-                                input || defaultName,
-                            );
-                            onSheetCreated?.(sheetId);
-                            hidePanel();
+                            if (submitting) {
+                                return;
+                            }
+                            setSubmitting(true);
+                            try {
+                                const sheetId = await MusicSheet.addSheet(
+                                    input || defaultName,
+                                );
+                                onSheetCreated?.(sheetId);
+                                hidePanel();
+                            } catch (e) {
+                                // 存储写入失败（磁盘满 / MMKV 异常）时给一次提示，
+                                // 不静默关闭面板，否则用户以为歌单建好了
+                                Toast.warn(t("panel.createMusicSheet.fail"));
+                                errorLog("新建歌单失败", e);
+                            } finally {
+                                setSubmitting(false);
+                            }
                         }}
                     />
                     <TextInput

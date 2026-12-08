@@ -1040,5 +1040,7 @@
     "panel.desktopLyricStyle.locked": "锁定",
     "panel.desktopLyricStyle.lockedHint": "锁定后歌词不可拖动、按键隐藏，点一下歌词出现「点此解锁」",
     "panel.desktopLyricStyle.lockedAlwaysOn": "状态栏歌词始终锁定，不可拖动",
-    "panel.desktopLyricStyle.groupAppearance": "外观"
+    "panel.desktopLyricStyle.groupAppearance": "外观",
+    "panel.createMusicSheet.fail": "新建歌单失败，请重试",
+    "panel.editMusicSheetInfo.toast.updateFail": "保存失败，请重试"
 }

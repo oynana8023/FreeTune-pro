@@ -499,7 +499,10 @@ export interface ILanguageData {
     "panel.createMusicSheet.title": string; // 新建歌单
     "panel.editMusicSheetInfo.title": string; // 编辑歌单信息
     "panel.editMusicSheetInfo.sheetName": string; // 歌单名
-    "panel.editMusicSheetInfo.toast.updateSuccess": string; // 更新歌单信息成功    // 面板相关 - 图片查看器
+    "panel.editMusicSheetInfo.toast.updateSuccess": string; // 更新歌单信息成功
+    "panel.editMusicSheetInfo.toast.updateFail": string; // 保存失败
+
+    // 面板相关 - 图片查看器
     "panel.imageViewer.saveImage": string; // 保存图片
     "panel.imageViewer.saveImageSuccess": string; // 图片已保存
     "panel.imageViewer.saveImageFail": string; // 保存图片失败
@@ -507,6 +510,7 @@ export interface ILanguageData {
     // 面板相关 - 颜色选择器
     "panel.colorPicker.title": string; // 选择颜色
     "panel.createMusicSheet.inputLabel": string; // 输入框
+    "panel.createMusicSheet.fail": string;
     "panel.importMusicSheet.title": string; // 导入歌单
     "panel.importMusicSheet.placeholder": string; // 输入目标歌单
     "panel.importMusicSheet.importing": string; // 正在导入中
