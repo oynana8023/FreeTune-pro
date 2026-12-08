@@ -116,6 +116,7 @@ export interface ILanguageData {
     "localMusic.scanLocalMusic": string; // 扫描本地音乐
     "localMusic.beginScan": string; // 开始扫描
     "localMusic.downloadList": string; // 下载列表
+    "localMusic.emptyCollection": string; // 本地分组空态
     "localMusic.tab.all": string;
     "localMusic.tab.folders": string;
     "localMusic.tab.albums": string;

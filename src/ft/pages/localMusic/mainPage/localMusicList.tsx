@@ -1,3 +1,4 @@
+import Empty from "@ft/base/empty";
 import HorizontalSafeAreaView from "@ft/base/horizontalSafeAreaView";
 import Icon, { IIconName } from "@ft/base/icon";
 import ListItem from "@ft/base/listItem";
@@ -106,6 +107,10 @@ export default function LocalMusicList({ view = "all" }: { view?: "all" | Collec
             <FlashList
                 data={groups}
                 keyExtractor={group => `${view}-${group.key}`}
+                // 分组视图（专辑/歌手/文件夹）没有列表级空态，扫不到歌时原来是整页空白
+                ListEmptyComponent={
+                    <Empty content={t("localMusic.emptyCollection")} />
+                }
                 renderItem={({ item }) => (
                     <CollectionRow
                         view={view}

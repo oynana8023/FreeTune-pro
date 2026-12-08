@@ -1042,5 +1042,6 @@
     "panel.desktopLyricStyle.lockedAlwaysOn": "狀態欄歌詞始終鎖定，不可拖動",
     "panel.desktopLyricStyle.groupAppearance": "外觀",
     "panel.createMusicSheet.fail": "新建歌單失敗，請重試",
-    "panel.editMusicSheetInfo.toast.updateFail": "儲存失敗，請重試"
+    "panel.editMusicSheetInfo.toast.updateFail": "儲存失敗，請重試",
+    "localMusic.emptyCollection": "本地還沒有歌曲，去設定裡掃描本地音樂"
 }
