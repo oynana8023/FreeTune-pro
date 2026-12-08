@@ -1,10 +1,12 @@
 import Icon from "@ft/base/icon";
 import IconButton from "@ft/base/iconButton";
 import Loading from "@ft/base/loading";
+import ListEmpty from "@ft/base/listEmpty";
 import Tag from "@ft/base/tag";
 import ThemeText from "@ft/base/themeText";
 import useColors from "@ft/hooks/useColors";
 import { useI18N } from "@ft/i18n";
+import { RequestStateCode } from "@ft/tokens/commonConst";
 import { fontSizeConst } from "@ft/tokens/uiConst";
 import { isSameMediaItem } from "@ft/utils/mediaUtils";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
@@ -143,6 +145,7 @@ export default function Body(props: IBodyProps) {
                 extraData={{ currentMusicItem }}
                 data={playList}
                 initialScrollIndex={initIndex}
+                ListEmptyComponent={<ListEmpty state={RequestStateCode.FINISHED} />}
                 renderItem={renderItem}
             />
         </View>
