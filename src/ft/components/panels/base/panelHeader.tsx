@@ -2,7 +2,7 @@ import Divider from "@ft/base/divider";
 import ThemeText from "@ft/base/themeText";
 import i18n from "@ft/i18n";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
-import React from "react";
+import React, { useCallback, useState } from "react";
 import { StyleProp, StyleSheet, View, ViewStyle } from "react-native";
 import { TouchableOpacity } from "react-native-gesture-handler";
 
@@ -11,7 +11,8 @@ interface IPanelHeaderProps {
     cancelText?: string;
     okText?: string;
     onCancel?: () => void;
-    onOk?: () => void;
+    /** 允许返回 Promise：提交期间按钮置灰，避免连点重复提交 */
+    onOk?: () => void | Promise<unknown>;
     hideButtons?: boolean;
     hideDivider?: boolean;
     style?: StyleProp<ViewStyle>;
@@ -30,6 +31,30 @@ export default function PanelHeader(props: IPanelHeaderProps) {
         style,
         renderRight,
     } = props;
+
+    const [pending, setPending] = useState(false);
+
+    const handleOk = useCallback(() => {
+        if (pending) {
+            return;
+        }
+        let result: void | Promise<unknown>;
+        try {
+            result = onOk?.();
+        } catch {
+            // 同步抛错的面板自己会 toast；这里只保证不冒泡成红屏
+            return;
+        }
+        // 同步的 onOk（如关面板、切开关）不进入 pending；异步的才锁按钮
+        if (result && typeof (result as Promise<unknown>).then === "function") {
+            setPending(true);
+            // 用 then 双分支而不是 finally：finally 会把 rejection 透传成未处理拒绝
+            (result as Promise<unknown>).then(
+                () => setPending(false),
+                () => setPending(false),
+            );
+        }
+    }, [onOk, pending]);
 
     return (
         <>
@@ -54,8 +79,13 @@ export default function PanelHeader(props: IPanelHeaderProps) {
                     </View>
                 ) : hideButtons ? null : (
                     <TouchableOpacity
-                        style={[styles.button, styles.rightButton]}
-                        onPress={onOk}>
+                        style={[
+                            styles.button,
+                            styles.rightButton,
+                            pending ? styles.buttonPending : null,
+                        ]}
+                        disabled={pending}
+                        onPress={handleOk}>
                         <ThemeText fontWeight="medium" fontColor="primary">
                             {okText || i18n.t("common.confirm")}
                         </ThemeText>
@@ -87,6 +117,9 @@ const styles = responsiveStyles(() =>
     title: {
         flex: 1,
         textAlign: "center",
+    },
+    buttonPending: {
+        opacity: 0.5,
     },
     }),
 );

@@ -135,14 +135,14 @@ export const DESKTOP_SHELL_MIN_WIDTH = breakpoints.desktopShellMinWidth;
 export const GRID_GUTTER = 12;
 
 /**
- * 底部播放条（MusicBar）占位高度，单位 rpx（设计稿单位，不是 dp）。
+ * 底部播放条（MusicBar）与列表末尾之间的呼吸间距，单位 rpx（设计稿单位，不是 dp）。
  *
- * MusicBar 内部是 124rpx 高胶囊 + 6rpx 上留白 + 10rpx 下留白，合计 140rpx；
- * 再留 10rpx 呼吸感 → 150rpx。页面列表用 `paddingBottom: rpx(MUSIC_BAR_RESERVE)` 让最后一项
- * 能滚出播放条，不被胶囊压住。这里只存 rpx 数值，页面调用时才换算，
+ * 注意：MusicBar 是页面 flex 列里的**普通流内元素**（`outer` 自带 6rpx 上 / 10rpx 下留白，
+ * 胶囊 124rpx），它自己就占位，不会盖住列表。所以这里不需要「整条高度」的占位，
+ * 只留一点收尾留白，避免最后一行紧贴胶囊。这里只存 rpx 数值，页面调用时才换算，
  * 避免像 radius/spacing 那样在模块加载时把尺寸定死。
  */
-export const MUSIC_BAR_RESERVE = 150;
+export const MUSIC_BAR_RESERVE = 24;
 
 export default {
     radius,

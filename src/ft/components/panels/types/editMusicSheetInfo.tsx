@@ -36,6 +36,7 @@ export default function EditMusicSheetInfo(props: IEditSheetDetailProps) {
 
     const [coverImg, setCoverImg] = useState(musicSheet?.coverImg);
     const [title, setTitle] = useState(musicSheet?.title);
+    const [submitting, setSubmitting] = useState(false);
 
     const onChangeCoverPress = async () => {
         try {
@@ -57,7 +58,11 @@ export default function EditMusicSheetInfo(props: IEditSheetDetailProps) {
     }
 
     async function onConfirm() {
-    // 判断是否相同
+    // 防连点：写库 + 拷封面图是异步的，双击会写两遍
+        if (submitting) {
+            return;
+        }
+        // 判断是否相同
         if (
             coverImg === musicSheet?.coverImg &&
       title === musicSheet?.title
@@ -91,20 +96,21 @@ export default function EditMusicSheetInfo(props: IEditSheetDetailProps) {
         if (!_title?.length) {
             _title = musicSheet.title;
         }
-        // 更新歌单信息
-        MusicSheet.updateMusicSheetBase(musicSheet.id, {
-            coverImg: newCoverImg ? addRandomHash(newCoverImg) : undefined,
-            title: _title,
-        })
-            .then(() => {
-                Toast.success(t("panel.editMusicSheetInfo.toast.updateSuccess"));
-            })
-            .catch(e => {
-                // 写库失败不能静默：面板已关，用户只能靠这条提示知道没保存上
-                Toast.warn(t("panel.editMusicSheetInfo.toast.updateFail"));
-                errorLog("歌单信息保存失败", e);
+        // 更新歌单信息：成功才关面板，失败留在原地，用户可以改完再点一次
+        setSubmitting(true);
+        try {
+            await MusicSheet.updateMusicSheetBase(musicSheet.id, {
+                coverImg: newCoverImg ? addRandomHash(newCoverImg) : undefined,
+                title: _title,
             });
-        hidePanel();
+            Toast.success(t("panel.editMusicSheetInfo.toast.updateSuccess"));
+            hidePanel();
+        } catch (e) {
+            Toast.warn(t("panel.editMusicSheetInfo.toast.updateFail"));
+            errorLog("歌单信息保存失败", e);
+        } finally {
+            setSubmitting(false);
+        }
     }
 
     return (
@@ -140,10 +146,12 @@ export default function EditMusicSheetInfo(props: IEditSheetDetailProps) {
                 </View>
                 <TouchableOpacity
                     activeOpacity={0.6}
+                    disabled={submitting}
                     onPress={onConfirm}
                     style={[
                         {
                             backgroundColor: colors.primary,
+                            opacity: submitting ? 0.6 : 1,
                         },
                         style.button,
                     ]}>
