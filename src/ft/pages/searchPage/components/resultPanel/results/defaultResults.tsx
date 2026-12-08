@@ -15,7 +15,7 @@ export default function DefaultResults() {
 const style = responsiveStyles(() =>
     StyleSheet.create({
     wrapper: {
-        width: rpx(750),
+        width: "100%",
     },
     }),
 );

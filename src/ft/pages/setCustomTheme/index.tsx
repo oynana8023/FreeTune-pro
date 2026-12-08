@@ -40,7 +40,7 @@ export default function SetCustomTheme() {
 const styles = responsiveStyles(() =>
     StyleSheet.create({
     container: {
-        width: rpx(750),
+        width: "100%",
     },
     submit: {
         justifyContent: "center",

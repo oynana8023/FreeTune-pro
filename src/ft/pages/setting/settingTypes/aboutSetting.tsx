@@ -118,7 +118,7 @@ const style = responsiveStyles(() =>
         flexDirection: "row",
     },
     header: {
-        width: rpx(750),
+        width: "100%",
         height: rpx(400),
         justifyContent: "center",
         alignItems: "center",
