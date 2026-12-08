@@ -1,4 +1,27 @@
 /**
+ * 扩展方法（非 MusicFree 协议，只有部分音源实现）：
+ * 取编译后的 definition 直接调用，不做 normalize；
+ * 音源没实现时返回 null，调用方据此隐藏入口。
+ */
+async function callExtension(
+    ctx: MethodContext,
+    name: string,
+    args: unknown[],
+): Promise<unknown> {
+    await ctx.ensureLoaded();
+    const def = ctx.getDefinition() as Record<string, unknown> | undefined;
+    const fn = def?.[name];
+    if (typeof fn !== 'function') {
+        return null;
+    }
+    try {
+        return (await fn.apply(def, args)) ?? null;
+    } catch {
+        return null;
+    }
+}
+
+/**
  * 方法调用归口：PluginImpl 与 localPlugin 共用的类型化门面
  * 单方法 = ensureLoaded() → 取 definition 方法（无则回退 deprecated 旧名）→ normalizeArgs → 调用 → normalizeResult / defaultResult
  * 只做规范化；缓存·重试·mediaMeta·本地歌词包在归口外（core/player·lyric·mediaMeta）
@@ -7,6 +30,7 @@ import {
     deprecatedMethodFallbacks,
     methodNormalizers,
     type MethodNormalizer,
+    type NormalizedMethodName,
 } from './normalizer';
 
 import type { PluginMethods } from './types';
@@ -29,7 +53,7 @@ type PluginFn = (...args: unknown[]) => unknown;
 /** 解析实际调用的插件函数：优先规范名，缺失则回退 deprecated 旧名 */
 function resolveFn(
     def: PluginDefinition | undefined,
-    method: keyof PluginMethods,
+    method: NormalizedMethodName,
 ): PluginFn | undefined {
     const record = def as Record<string, unknown> | undefined;
     const direct = record?.[method];
@@ -48,7 +72,7 @@ function resolveFn(
 /** 归口单次调用：懒编译 → 解析函数 → 出站整形 → 调用 → 入站整形 / 兜底 */
 async function callPluginMethod<R>(
     ctx: MethodContext,
-    method: keyof PluginMethods,
+    method: NormalizedMethodName,
     args: unknown[],
 ): Promise<R> {
     await ctx.ensureLoaded();
@@ -106,5 +130,12 @@ export function buildMethods(ctx: MethodContext): PluginMethods {
             callPluginMethod(ctx, 'importMusicItem', [urlLike]),
         importPlaylist: urlLike =>
             callPluginMethod(ctx, 'importPlaylist', [urlLike]),
+        // 音源扩展方法（MV / 写真）：夏风插件提供，老插件没有则返回 null
+        getMusicMVs: (item, page = 1) =>
+            callExtension(ctx, 'getMusicMVs', [item, page]),
+        getVideoUrl: (item, quality = 'high') =>
+            callExtension(ctx, 'getVideoUrl', [item, quality]),
+        getArtistImages: (item, page = 1) =>
+            callExtension(ctx, 'getArtistImages', [item, page]),
     };
 }

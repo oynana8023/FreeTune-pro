@@ -1023,5 +1023,6 @@
     "poster2.effect.shadow": "投影",
     "poster2.effect.outline": "描边",
     "poster2.effect.glow": "柔光",
-    "poster2.mask": "暗角强度"
+    "poster2.mask": "暗角强度",
+    "newAlbum.empty": "没有获取到新碟"
 }

@@ -42,10 +42,12 @@ export async function getMvid(musicItem: IMusic.IMusicItem): Promise<number> {
             | { mvid?: number }
             | null;
         const mvid = Number(info?.mvid ?? 0) || Number((musicItem as any).mvid ?? 0) || 0;
-        mvidCache.set(key, mvid);
+        // 0 也缓存没意义（音源接口经常不下发 mvid），下次调用再问一次
+        if (mvid > 0) {
+            mvidCache.set(key, mvid);
+        }
         return mvid;
     } catch {
-        mvidCache.set(key, 0);
         return 0;
     }
 }

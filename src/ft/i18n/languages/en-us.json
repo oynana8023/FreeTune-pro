@@ -1023,5 +1023,6 @@
     "poster2.effect.shadow": "Shadow",
     "poster2.effect.outline": "Outline",
     "poster2.effect.glow": "Glow",
-    "poster2.mask": "Vignette"
+    "poster2.mask": "Vignette",
+    "newAlbum.empty": "No new releases"
 }

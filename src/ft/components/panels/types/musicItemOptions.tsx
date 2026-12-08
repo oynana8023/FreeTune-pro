@@ -7,7 +7,7 @@ import { showDialog } from "@ft/components/dialogs/useDialog";
 import PanelBase from "@ft/components/panels/base/panelBase";
 import LocalMusicSheet from "@ft/core/localMusicSheet";
 import lyricManager from "@ft/core/lyricManager";
-import { getMvid, listMusicMVs } from "@ft/core/mv";
+import { getMvid, hasMvSupport, listMusicMVs } from "@ft/core/mv";
 import mediaCache from "@ft/core/mediaCache";
 import musicHistory from "@ft/core/musicHistory";
 import { useI18N } from "@ft/i18n";
@@ -60,23 +60,22 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
     const associatedLrc = getMediaExtraProperty(musicItem, "associatedLrc");
 
     /*
-     * MV 入口按需探测：列表打开时异步问一次音源有没有 mvid，
-     * 有才显示「播放 MV」。不阻塞面板打开，也不对不支持的音源画空入口。
+     * MV 入口：只在音源支持 MV 两个扩展方法时出现。
+     *
+     * 以前这里靠 getMusicInfo 的 mvid 做门控，但音源返回的 mvid 经常是 0
+     * （接口不下发 mvid），入口就直接消失了 —— 用户表现为「根本找不到 MV」。
+     * 现在入口按「音源能力」判定，点击时才真去查；查不到再给明确提示。
      */
-    const [mvId, setMvId] = useState<number | null>(null);
-    useEffect(() => {
-        let alive = true;
-        getMvid(musicItem).then(id => {
-            if (alive) setMvId(id);
-        });
-        return () => {
-            alive = false;
-        };
-    }, [musicItem]);
-
+    const mvSupported = hasMvSupport(musicItem);
     const openMv = async () => {
         hidePanel();
-        const list = await listMusicMVs(musicItem, 1);
+        let list = await listMusicMVs(musicItem, 1);
+        if (!list.length) {
+            const mvid = await getMvid(musicItem);
+            if (mvid > 0) {
+                list = await listMusicMVs(musicItem, 1);
+            }
+        }
         const first = list[0];
         if (!first) {
             Toast.warn(t("mv.notFound"));
@@ -144,7 +143,7 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
         },
         {
             icon: "play",
-            show: !!mvId,
+            show: mvSupported,
             title: t("panel.musicItemOptions.playMv"),
             onPress: openMv,
         },

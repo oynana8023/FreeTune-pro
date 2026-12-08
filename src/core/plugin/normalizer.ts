@@ -268,12 +268,21 @@ export function normalizeSearchTypes(raw: unknown): MediaType[] | undefined {
 }
 
 /**
+ * 需要「入站/出站规范化」的协议方法。
+ * 扩展方法（MV / 写真）不经过这层门面，故从映射里排除。
+ */
+export type NormalizedMethodName = Exclude<
+    keyof PluginMethods,
+    'getMusicMVs' | 'getVideoUrl' | 'getArtistImages'
+>;
+
+/**
  * 单方法规范化器（K 维强类型）：
  * - args 入参 = 该方法真实签名（调用点已知，强类型）
  * - result 入参 = unknown（插件返回不可信 + 容 deprecated 旧形状 cast）
  * - result 出参 / defaultResult = 该方法真实返回（我们产出，强类型兑正确性）
  */
-interface TypedMethodNormalizer<K extends keyof PluginMethods> {
+interface TypedMethodNormalizer<K extends NormalizedMethodName> {
     /** 出站：整形传给插件的参数（如 search 的 sheet↔playlist wire） */
     normalizeArgs?(
         args: Parameters<PluginMethods[K]>,
@@ -300,7 +309,7 @@ export interface MethodNormalizer {
  * 'sheet' 方言与旧结果字段（sheetItem）只活在本文件内，不外泄到内部类型 / hooks / UX
  */
 export const methodNormalizers: {
-    [K in keyof PluginMethods]: TypedMethodNormalizer<K>;
+    [K in NormalizedMethodName]: TypedMethodNormalizer<K>;
 } = {
     search: {
         // 出站：插件声明 supportedSearchType 含 'sheet'（旧插件）则把 'playlist' 换发 'sheet'

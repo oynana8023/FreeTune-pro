@@ -402,6 +402,8 @@ export class SourceResolver {
         // TODO 错误恢复的“已试候选”上下文（跳过失败过的 url/音质/插件继续回退）在 slots 错误处理处接入
         const direction = this.#config.get('basic.playQualityOrder') ?? 'asc';
         const order = getQualityFallbackOrder(quality, direction);
+        let sawNone = false;
+        let sawError = false;
         for (const [index, q] of order.entries()) {
             if (Date.now() >= deadline) {
                 return null;
@@ -419,6 +421,11 @@ export class SourceResolver {
                 return null; // 后端卡住：别的档走同一后端，再试只会耗光预算
             }
             if (result.kind === 'none' || result.kind === 'error') {
+                if (result.kind === 'none') {
+                    sawNone = true;
+                } else {
+                    sawError = true;
+                }
                 continue; // 这一档没有 / 这一档报错：换下一档
             }
             const ms = result.source;
@@ -436,6 +443,37 @@ export class SourceResolver {
                             plugin.definition?.cacheControl,
                         ),
                 };
+            }
+        }
+        /*
+         * 四档全部「正常返回空」时的补访：音源后端限流/抽风会瞬时返回空（不是抛错），
+         * 隔一秒再问目标档通常就能拿到。只补一次，预算不足就放弃。
+         */
+        if (sawNone && !sawError && Date.now() + RETRY_DELAY_MS * 5 < deadline) {
+            await delay(RETRY_DELAY_MS * 5, { runInBackground: true });
+            const retry = await this.#callGetMediaSource(
+                plugin,
+                item,
+                quality,
+                deadline,
+                false,
+            );
+            if (retry.kind === 'source') {
+                const source = buildAudioSource(retry.source);
+                if (source) {
+                    return {
+                        resolved: {
+                            source,
+                            streamType: detectStreamType(source.url),
+                            quality: retry.source.quality ?? quality,
+                        },
+                        maxAge:
+                            retry.source.maxAge ??
+                            mapLegacyCacheControlToMaxAge(
+                                plugin.definition?.cacheControl,
+                            ),
+                    };
+                }
             }
         }
         return null;

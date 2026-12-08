@@ -20,6 +20,7 @@ import {
 import { errorLog, trace } from "@ft/utils/log";
 import { CACHE_TTL, isFresh, readEnvelope } from "@ft/utils/queryCache";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
+import { normalizeSheetTags } from "@ft/utils/sheetTags";
 import { resolveTopListCover } from "@ft/utils/topListCover";
 import { useAtomValue } from "jotai";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -149,11 +150,11 @@ export default function HomeBody() {
                     refreshToken={refreshToken}
                     onRefreshDone={onSectionDone}
                 />
-                <TopListSection
+                <AlbumSection
                     refreshToken={refreshToken}
                     onRefreshDone={onSectionDone}
                 />
-                <AlbumSection
+                <TopListSection
                     refreshToken={refreshToken}
                     onRefreshDone={onSectionDone}
                 />
@@ -266,35 +267,66 @@ function SheetsSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
                 [],
                 null,
             ).catch(() => null);
-            const firstTag = tags?.data?.[0] ?? { title: "", id: "" };
-            // 前台限时结束转圈；请求本身在后台继续跑完并落地缓存（不因超时中断）
-            await withTimeoutKeepFetching(
-                Promise.resolve(
+            // 音源实际返回两种形态（扁平 tag 数组 / 分组），统一归一化后再取第一个真实标签
+            const normalized = normalizeSheetTags(tags);
+            /**
+             * 候选标签：pinned 优先，然后所有标签，最后兜底空标签（音源按空标签返回它的默认推荐）。
+             * 音源对某些分类会返回空列表（接口限流 / 分类不存在），所以逐个试到有数据为止，
+             * 而不是第一个标签空着就整块消失。
+             */
+            const candidates = [
+                ...normalized.pinned,
+                ...normalized.flat,
+                { title: "", id: "" },
+            ].filter((tag, index, arr) => {
+                const key = String(tag?.id ?? tag?.title ?? "");
+                return (
+                    arr.findIndex(
+                        other =>
+                            String(other?.id ?? other?.title ?? "") === key,
+                    ) === index
+                );
+            });
+
+            let sheetsResult: IMusic.IMusicSheetItemBase[] | null = null;
+            for (const tag of candidates.slice(0, 4)) {
+                try {
                     // 旧协议 getRecommendSheetsByTag / 上游 getRecommendPlaylistsByTag
-                    PluginManager.callPluginMethod<any>(
-                        plugins[0]!,
-                        ["getRecommendSheetsByTag", "getRecommendPlaylistsByTag"],
-                        [firstTag, 1],
+                    const res = await withTimeout(
+                        Promise.resolve(
+                            PluginManager.callPluginMethod<any>(
+                                plugins[0]!,
+                                [
+                                    "getRecommendSheetsByTag",
+                                    "getRecommendPlaylistsByTag",
+                                ],
+                                [tag, 1],
+                                null,
+                            ),
+                        ),
+                        REQ_TIMEOUT,
                         null,
-                    ),
-                ).catch(() => null),
-                REQ_TIMEOUT,
-                null,
-                res => {
+                    );
                     if (res?.data?.length) {
-                        const data = {
-                            sheets: res.data.slice(0, 8),
-                            hash: plugins[0]!.hash,
-                        } as SheetsCacheData;
-                        // 后台落地：写缓存 + 通知页面刷新（不依赖 alive）
-                        writeDiscoverCache(cacheKey, data);
-                        if (alive) {
-                            setPluginHash(data.hash);
-                            setSheets(data.sheets);
-                        }
+                        sheetsResult = res.data.slice(0, 8);
+                        break;
                     }
-                },
-            );
+                } catch {
+                    // 换下一个标签
+                }
+            }
+
+            if (sheetsResult) {
+                const data = {
+                    sheets: sheetsResult,
+                    hash: plugins[0]!.hash,
+                } as SheetsCacheData;
+                writeDiscoverCache(cacheKey, data);
+                if (alive) {
+                    setPluginHash(data.hash);
+                    setSheets(data.sheets);
+                }
+            }
             finish();
         })();
         return () => {

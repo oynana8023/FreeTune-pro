@@ -1059,6 +1059,7 @@ export interface ILanguageData {
     "mv.retry": string;
     "mv.otherVersions": string;
     "mv.notFound": string;
+    "newAlbum.empty": string;
     "posterLyric.title": string;
     "posterLyric.confirm": string;
     "posterLyric.selected": string;

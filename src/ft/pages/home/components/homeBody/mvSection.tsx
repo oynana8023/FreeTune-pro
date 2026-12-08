@@ -19,12 +19,12 @@ import FastImage from "@ft/base/fastImage";
 import { ImgAsset } from "@ft/tokens/assetsConst";
 
 import PluginManager from "@/compat/pluginManager";
-import { getMvid, listMusicMVs } from "@ft/core/mv";
+import { listMusicMVs } from "@ft/core/mv";
 
 import SectionHeader from "./sectionHeader";
 
 const MAX_CARDS = 6;
-const PROBE_COUNT = 8;
+const PROBE_COUNT = 20;
 const PROBE_CONCURRENCY = 4;
 
 interface IProps {
@@ -69,15 +69,16 @@ export default function MvSection({ refreshToken, onRefreshDone }: IProps) {
                         .slice(0, PROBE_COUNT);
                     if (!songs.length) continue;
 
-                    // 小并发探测 mvid：4 路并发，够快也不会把音源打急
+                    /*
+                     * 直接按歌曲查 MV：音源即使拿不到 mvid，也会按「标题+歌手」
+                     * 搜一次 MV。以前先卡 mvid>0 才查，结果整块永远是空的。
+                     */
                     const found: IMv.IMvItem[] = [];
                     let cursor = 0;
                     const worker = async () => {
                         while (cursor < songs.length && found.length < MAX_CARDS) {
                             const song = songs[cursor++];
                             if (!song) continue;
-                            const mvid = await getMvid(song);
-                            if (!mvid) continue;
                             const list = await listMusicMVs(song, 1);
                             const first = list[0];
                             if (first && found.length < MAX_CARDS) {

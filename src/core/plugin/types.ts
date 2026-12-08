@@ -121,6 +121,13 @@ export interface PluginMethods {
     ): Promise<PaginationResponse<Comment>>;
     importMusicItem(urlLike: string): Promise<MusicItem | null>;
     importPlaylist(urlLike: string): Promise<MusicItem[] | null>;
+    /**
+     * 扩展方法：音源侧 MV 列表 / MV 实时播放地址 / 歌手写真。
+     * 不是 MusicFree 协议必备项，未实现时返回 null。
+     */
+    getMusicMVs?(item: unknown, page?: number): Promise<unknown>;
+    getVideoUrl?(item: unknown, quality?: string): Promise<unknown>;
+    getArtistImages?(item: unknown, page?: number): Promise<unknown>;
 }
 
 /** 插件方法名（源资格/能力查询按方法集表达） */

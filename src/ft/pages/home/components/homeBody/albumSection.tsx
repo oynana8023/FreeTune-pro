@@ -20,6 +20,25 @@ import SectionHeader from "./sectionHeader";
 /** 分组标题的匹配词：各家音源叫法不同，命中任一即视为新碟分组 */
 const ALBUM_GROUP_HINTS = ["新碟", "新专辑", "new album"];
 
+/**
+ * 新碟速递卡片在音源里是 `source: "netease_album"`，
+ * 而 getAlbumInfo 只认 `source: "netease"`，直接传原对象进专辑页必然空。
+ * 这里做一次适配：source 归一 + 封面字段归一。
+ */
+export function toAlbumDetailItem(
+    item: IMusic.IMusicSheetItemBase,
+): Record<string, unknown> {
+    const source = String(item.source ?? item.platform ?? "netease");
+    return {
+        ...item,
+        source: source === "netease_album" ? "netease" : source,
+        platform: "netease",
+        coverImg: item.coverImg ?? item.artwork,
+        artwork: item.artwork ?? item.coverImg,
+        worksNum: item.worksNum,
+    };
+}
+
 interface IProps {
     refreshToken: number;
     onRefreshDone?: () => void;
@@ -78,7 +97,7 @@ export default function AlbumSection({ refreshToken, onRefreshDone }: IProps) {
                 <SectionHeader
                     title={t("home.albumTitle")}
                     actionText={t("home.allWithArrow")}
-                    onAction={() => navigate(ROUTE_PATH.TOP_LIST)}
+                    onAction={() => navigate(ROUTE_PATH.NEW_ALBUM_LIST)}
                 />
             </View>
             <CardRail>
@@ -89,7 +108,9 @@ export default function AlbumSection({ refreshToken, onRefreshDone }: IProps) {
                         cover={item.coverImg ?? item.artwork}
                         onPress={() =>
                             navigate(ROUTE_PATH.ALBUM_DETAIL, {
-                                albumItem: item as unknown as IAlbum.IAlbumItem,
+                                albumItem: toAlbumDetailItem(
+                                    item,
+                                ) as unknown as IAlbum.IAlbumItem,
                             })
                         }
                     />

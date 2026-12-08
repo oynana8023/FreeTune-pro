@@ -2,6 +2,7 @@ import TypeTag from "@ft/base/typeTag";
 import { hidePanel, showPanel } from "@ft/components/panels/usePanel";
 import { useI18N } from "@ft/i18n";
 import useRecommendList from "@ft/pages/recommendSheets/hooks/useRecommendListTags";
+import { normalizeSheetTags } from "@ft/utils/sheetTags";
 import globalStyle from "@ft/tokens/globalStyle";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import React, { memo, useMemo, useState } from "react";
@@ -33,8 +34,9 @@ function SheetBody(props: IProps) {
     // 第一个tag
     const [firstTag, setFirstTag] = useState<ICommon.IUnique>(defaultTag);
 
-    // 所有tag
-    const tags = useRecommendList(hash);
+    // 所有tag（音源可能返回扁平数组或分组，统一归一化后再用）
+    const rawTags = useRecommendList(hash);
+    const tags = useMemo(() => normalizeSheetTags(rawTags), [rawTags]);
 
     return (
         <View style={globalStyle.fwflex1}>
@@ -49,8 +51,8 @@ function SheetBody(props: IProps) {
                     onPress={() => {
                         // 拉起浮层
                         showPanel("SheetTags", {
-                            tags: tags?.data ?? [],
-                            onTagPressed(tag) {
+                            tags: tags.flat as any,
+                            onTagPressed(tag: ICommon.IUnique) {
                                 setSelectedTag(tag);
                                 setFirstTag(tag);
                                 hidePanel();
@@ -58,13 +60,13 @@ function SheetBody(props: IProps) {
                         });
                     }}
                 />
-                {(tags?.pinned ?? []).map(_ => (
+                {tags.pinned.map(_ => (
                     <TypeTag
                         key={`pinned-${_.id}`}
                         title={_?.title ?? ""}
                         selected={selectedTag.id === _.id}
                         onPress={() => {
-                            setSelectedTag(_);
+                            setSelectedTag(_ as unknown as ICommon.IUnique);
                         }}
                     />
                 ))}

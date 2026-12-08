@@ -54,6 +54,8 @@ export const ROUTE_PATH = {
     POSTER_LYRIC_PICK: "poster-lyric",
     /** 海报底图选择页 */
     POSTER_IMAGE_PICK: "poster-image",
+    /** 新碟速递列表页 */
+    NEW_ALBUM_LIST: "new-album-list",
     /** 搜索页 */
     SEARCH_PAGE: "search-page",
     /** 本地歌单页 */
@@ -134,6 +136,7 @@ export interface RouterParams extends RouterParamsBase {
     "poster-image": {
         musicItem?: IMusic.IMusicItem;
     };
+    "new-album-list": Record<string, never>;
     "search-page": {
         /** 外部传入的搜索关键词（如点歌手/专辑名跳转搜索） */
         keyword?: string;
