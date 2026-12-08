@@ -2,6 +2,7 @@ import { SkeletonSongRow } from "@ft/base/skeleton";
 import ThemeText from "@ft/base/themeText";
 import { useI18N } from "@ft/i18n";
 import { RequestStateCode } from "@ft/tokens/commonConst";
+import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import React from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
@@ -14,6 +15,7 @@ export default function ListEmpty(props: IEmptyProps) {
     const { state, onRetry } = props;
 
     const { t } = useI18N();
+    const palette = useConceptPalette();
 
     if (state === RequestStateCode.FINISHED || state === RequestStateCode.PARTLY_DONE) {
         return <View style={style.wrapper}>
@@ -35,7 +37,9 @@ export default function ListEmpty(props: IEmptyProps) {
             <ThemeText fontSize="title">
                 {t("common.error")}
             </ThemeText>
-            <TouchableOpacity onPress={onRetry} style={style.retryButton}>
+            <TouchableOpacity
+                onPress={onRetry}
+                style={[style.retryButton, { backgroundColor: palette.accentSoft }]}>
                 <ThemeText>{t("common.clickToRetry")}</ThemeText>
             </TouchableOpacity>
         </View>;
@@ -62,7 +66,6 @@ const style = responsiveStyles(() =>
         paddingVertical: rpx(24),
         paddingHorizontal: rpx(48),
         borderRadius: rpx(36),
-        backgroundColor: "rgba(223, 123, 69, 0.14)",
     },
     }),
 );

@@ -49,6 +49,8 @@ export interface IConceptPalette {
     divider: string;
     /** 卡片阴影色 */
     shadow: string;
+    /** 遮罩层（对话框/面板背后压暗） */
+    scrim: string;
     /** 圆形图标按钮底色 */
     iconButtonBg: string;
     /** 底部 Tab 底色 */
@@ -80,6 +82,7 @@ export const conceptLight: IConceptPalette = {
     warn: "#DF7B45",
     divider: "rgba(150,105,70,0.12)",
     shadow: "rgba(150,105,70,0.12)",
+    scrim: "rgba(44,29,20,0.50)",
     iconButtonBg: "rgba(255,255,255,0.82)",
     tabBarBg: "rgba(255,255,255,0.92)",
     accentGradient: ["#E8935F", "#DF7B45"],
@@ -106,6 +109,7 @@ export const conceptDark: IConceptPalette = {
     warn: "#F0A26E",
     divider: "rgba(255,255,255,0.08)",
     shadow: "rgba(0,0,0,0.34)",
+    scrim: "rgba(0,0,0,0.55)",
     iconButtonBg: "rgba(255,255,255,0.08)",
     tabBarBg: "rgba(33,25,21,0.94)",
     accentGradient: ["#F0A26E", "#E0795A"],

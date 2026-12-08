@@ -3,6 +3,7 @@ import ThemeText from "@ft/base/themeText";
 import useColors from "@ft/hooks/useColors";
 import useOrientation from "@ft/hooks/useOrientation";
 import { timingConfig } from "@ft/tokens/commonConst";
+import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import { fontSizeConst } from "@ft/tokens/uiConst";
 import rpx, { vh, vw , responsiveStyles } from "@ft/utils/rpx";
 import React, { ReactNode, useEffect, useMemo, useRef } from "react";
@@ -33,6 +34,7 @@ function Dialog(props: IDialogProps) {
 
     const sharedShowValue = useSharedValue(0);
     const colors = useColors();
+    const palette = useConceptPalette();
     const backHandlerRef = useRef<NativeEventSubscription | undefined>(undefined);
     const orientation = useOrientation();
 
@@ -97,7 +99,13 @@ function Dialog(props: IDialogProps) {
             <TouchableWithoutFeedback
                 style={styles.container}
                 onPress={onDismiss}>
-                <Animated.View style={[styles.container, containerStyle]} />
+                <Animated.View
+                    style={[
+                        styles.container,
+                        containerStyle,
+                        { backgroundColor: palette.scrim },
+                    ]}
+                />
             </TouchableWithoutFeedback>
             <Animated.View
                 style={[
@@ -282,7 +290,6 @@ const styles = responsiveStyles(() =>
         height: "100%",
         left: 0,
         top: 0,
-        backgroundColor: "rgba(44, 29, 20, 0.5)",
     },
     dialogContainer: {
         position: "absolute",

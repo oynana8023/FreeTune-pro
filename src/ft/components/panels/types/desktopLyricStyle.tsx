@@ -377,7 +377,10 @@ export default function DesktopLyricStyle() {
                             <View
                                 style={[
                                     styles.colorSwatch,
-                                    { backgroundColor: color },
+                                    {
+                                        backgroundColor: color,
+                                        borderColor: palette.divider,
+                                    },
                                 ]}
                             />
                         </ListItem>
@@ -509,8 +512,7 @@ const styles = responsiveStyles(() =>
             height: rpx(40),
             borderRadius: rpx(12),
             borderWidth: rpx(2),
-            borderColor: "rgba(0,0,0,0.08)",
-        },
+            },
         sliderBlock: {
             paddingHorizontal: rpx(24),
             paddingVertical: rpx(16),

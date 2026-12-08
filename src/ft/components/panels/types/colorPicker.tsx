@@ -248,6 +248,7 @@ export default function ColorPicker(props: IColorPickerProps) {
                                 <View
                                     style={[
                                         styles.slThumb,
+                                        { borderColor: palette.divider },
                                         slThumbStyle,
                                     ]}
                                 />
@@ -276,6 +277,7 @@ export default function ColorPicker(props: IColorPickerProps) {
                                 <View
                                     style={[
                                         styles.hueThumb,
+                                        { borderColor: palette.divider },
                                         hueThumbStyle,
                                     ]}
                                 />
@@ -302,6 +304,7 @@ export default function ColorPicker(props: IColorPickerProps) {
                                 <View
                                     style={[
                                         styles.hueThumb,
+                                        { borderColor: palette.divider },
                                         alphaThumbStyle,
                                     ]}
                                 />
@@ -314,7 +317,11 @@ export default function ColorPicker(props: IColorPickerProps) {
                         </GestureDetector>
                     </View>
                     <View style={styles.showArea}>
-                        <View style={[styles.showBar]}>
+                        <View
+                            style={[
+                                styles.showBar,
+                                { borderColor: palette.divider },
+                            ]}>
                             <Image
                                 resizeMode="repeat"
                                 source={ImgAsset.transparentBg}
@@ -330,7 +337,14 @@ export default function ColorPicker(props: IColorPickerProps) {
                             />
                         </View>
                         <TextInput
-                            style={[styles.colorInput, { color: palette.text, backgroundColor: palette.surface }]}
+                            style={[
+                                styles.colorInput,
+                                {
+                                    color: palette.text,
+                                    backgroundColor: palette.surface,
+                                    borderColor: palette.divider,
+                                },
+                            ]}
                             value={inputValue}
                             onChangeText={handleColorInputChange}
                             onSubmitEditing={handleColorInputSubmit}
@@ -395,7 +409,6 @@ const styles = responsiveStyles(() =>
         borderRadius: rpx(12),
         borderWidth: rpx(3),
         borderStyle: "solid",
-        borderColor: "rgba(150,105,70,0.28)",
         zIndex: 3,
     },
     hueThumb: {
@@ -406,14 +419,12 @@ const styles = responsiveStyles(() =>
         top: 0,
         borderWidth: rpx(3),
         borderStyle: "solid",
-        borderColor: "rgba(150,105,70,0.28)",
     },
     showBar: {
         width: rpx(76),
         height: rpx(50),
         borderWidth: 1,
         borderStyle: "solid",
-        borderColor: "rgba(150,105,70,0.28)",
     },
     showBarContent: {
         width: "100%",
@@ -446,7 +457,6 @@ const styles = responsiveStyles(() =>
         minWidth: rpx(150),
         height: rpx(40),
         borderWidth: 1,
-        borderColor: "rgba(150,105,70,0.28)",
         borderRadius: rpx(4),
         paddingHorizontal: rpx(12),
         paddingVertical: 0,

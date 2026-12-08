@@ -49,7 +49,13 @@ export default function SimpleDialog(props: ISimpleDialogProps) {
         ] as any);
 
     return (
-        <Dialog onDismiss={hideDialog}>
+        <Dialog
+            onDismiss={() => {
+                // 点遮罩 / 返回键同样算「取消」：Promise 化的调用方要拿到 false，
+                // 否则 showConfirm 永远不 resolve，调用方那段代码就停在那里
+                onCancel?.();
+                hideDialog();
+            }}>
             <Dialog.Title withDivider>{title}</Dialog.Title>
             <Dialog.Content needScroll>{content}</Dialog.Content>
             <Dialog.Actions actions={actions} />

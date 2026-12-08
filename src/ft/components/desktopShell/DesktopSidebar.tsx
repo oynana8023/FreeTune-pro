@@ -242,7 +242,12 @@ function DesktopSidebar() {
                     {t(group.title)}
                 </Text>
             ) : (
-                <View style={styles.groupDivider} />
+                <View
+                    style={[
+                        styles.groupDivider,
+                        { backgroundColor: palette.divider },
+                    ]}
+                />
             )}
             {group.items.map(item => (
                 <NavItem key={item.key} item={item} collapsed={collapsed} />
@@ -263,7 +268,11 @@ function DesktopSidebar() {
                 },
             ]}>
             {/* 顶部：暖阳黑猫品牌位 + 折叠按钮 */}
-            <View style={styles.brandWrap}>
+            <View
+                style={[
+                    styles.brandWrap,
+                    { borderBottomColor: palette.divider },
+                ]}>
                 <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={
@@ -450,7 +459,6 @@ const styles = StyleSheet.create({
         minHeight: 84,
         paddingVertical: 8,
         borderBottomWidth: StyleSheet.hairlineWidth,
-        borderBottomColor: "rgba(0,0,0,0.04)",
     },
     brand: {
         flexDirection: "row",
@@ -501,7 +509,6 @@ const styles = StyleSheet.create({
     },
     groupDivider: {
         height: StyleSheet.hairlineWidth,
-        backgroundColor: "rgba(0,0,0,0.05)",
         marginHorizontal: 8,
         marginBottom: 6,
     },

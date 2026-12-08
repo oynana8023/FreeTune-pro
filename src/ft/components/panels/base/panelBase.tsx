@@ -215,7 +215,12 @@ export default function (props: IPanelBaseProps) {
                     snapPoint.value = withTiming(0, timingConfig);
                 }}>
                 <Animated.View
-                    style={[style.maskWrapper, style.mask, maskAnimated]}
+                    style={[
+                        style.maskWrapper,
+                        style.mask,
+                        { backgroundColor: palette.scrim },
+                        maskAnimated,
+                    ]}
                 />
             </Pressable>
             {keyboardAvoidBehavior === "none" ? (
@@ -244,8 +249,7 @@ const style = responsiveStyles(() =>
         zIndex: 15000,
     },
     mask: {
-        // 暖棕调遮罩，比纯黑更贴合暖阳主题
-        backgroundColor: "#2C1D14",
+        // 底色由 palette.scrim 提供（暖棕 / 纯黑随主题切换），这里只留透明度动画位
         opacity: 0.5,
     },
     wrapper: {

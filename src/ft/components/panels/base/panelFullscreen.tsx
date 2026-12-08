@@ -164,7 +164,12 @@ export default function (props: IPanelFullScreenProps) {
                         snapPoint.value = withTiming(0, timingConfig);
                     }}>
                     <Animated.View
-                        style={[style.maskWrapper, style.mask, maskAnimated]}
+                        style={[
+                            style.maskWrapper,
+                            style.mask,
+                            { backgroundColor: palette.scrim },
+                            maskAnimated,
+                        ]}
                     />
                 </Pressable>
             ) : null}
@@ -202,8 +207,7 @@ const style = StyleSheet.create({
         zIndex: 15000,
     },
     mask: {
-        // 暖棕调遮罩，比纯黑更贴合暖阳主题
-        backgroundColor: "#2C1D14",
+        // 底色由 palette.scrim 提供，随主题在暖棕/纯黑之间切换
         opacity: 0.5,
     },
     wrapper: {
