@@ -33,9 +33,16 @@ export default function useTopListDetail(
             } else {
                 setRequestState(RequestStateCode.PENDING_REST_PAGE);
             }
-            const result = await PluginManager.getByHash(
-                pluginHash,
-            )?.methods?.getTopListDetail(topListItem, pageRef.current);
+            // hash 拿不到（旧链路/缓存数据）时退回按 platform 反查插件，避免整页直接报错
+            const plugin =
+                (pluginHash
+                    ? PluginManager.getByHash(pluginHash)
+                    : undefined) ??
+                PluginManager.getByMedia(topListItem);
+            const result = await plugin?.methods?.getTopListDetail(
+                topListItem,
+                pageRef.current,
+            );
             if (!result) {
                 throw new Error();
             }
