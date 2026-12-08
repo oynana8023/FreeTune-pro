@@ -775,7 +775,8 @@ export interface ILanguageData {
     "mine.viewStats": string; // 查看听歌统计 ›
     "mine.newSheet": string; // 新建歌单
     "mine.importSheet": string; // 导入歌单
-    "mine.untitledSheet": string; // 未命名歌单
+    "mine.untitledSheet": string;
+    "common.untitledAlbum": string; // 未命名歌单
     "mine.emptyMine": string; // 点右上角的「+」新建一个歌单
     "mine.emptyStarred": string; // 在插件歌单页点收藏，歌单会出现在这里
     "mine.starredArtist": string; // 收藏的歌单
@@ -895,7 +896,8 @@ export interface ILanguageData {
     "home.recommendNoPlugin": string; // 安装音乐源插件后，这里会展示推荐的歌单
     "home.recommendLoading": string; // 正在加载推荐歌单…
     "home.recommendEmpty": string; // 暂无推荐歌单，下拉刷新重试
-    "home.rankTitle": string; // 音乐排行 · 独属于你
+    "home.rankTitle": string;
+    "home.albumTitle": string; // 音乐排行 · 独属于你
     "home.rankItemFallback": string; // 排行榜
     "home.rankNoPlugin": string; // 安装音乐源插件后，这里会展示热门排行榜
     "home.rankLoading": string; // 正在加载排行榜…

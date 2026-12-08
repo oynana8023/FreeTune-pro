@@ -981,5 +981,7 @@
     "error.issuesLocal": "請複製下方日誌並回饋給開發者",
     "sharePoster.pickLyric": "從目前歌詞選句子（已選 {count}/{max}）",
     "sharePoster.lyricMax": "最多選 {max} 句歌詞",
-    "sharePoster.saveDesc": "儲存到系統相簿，Pictures/FreeTune"
+    "sharePoster.saveDesc": "儲存到系統相簿，Pictures/FreeTune",
+    "home.albumTitle": "新碟速遞",
+    "common.untitledAlbum": "未命名專輯"
 }

@@ -31,6 +31,7 @@ import PluginManager from "@/compat/pluginManager";
 
 
 
+import AlbumSection from "./albumSection";
 import { CardRail, SheetCard } from "./cardRail";
 import FeaturedRanks, { isFeaturedRankTitle } from "./featuredRanks";
 import GenreBlindBoxCard from "./genreBlindBox";
@@ -42,7 +43,7 @@ import SectionHeader from "./sectionHeader";
 const REQ_TIMEOUT = 6000;
 
 /** 下拉刷新需要等待的板块数量（Banner / 推荐歌单 / 排行榜） */
-const SECTION_COUNT = 3;
+const SECTION_COUNT = 4;
 
 type SectionRefreshProps = {
     /** 递增令牌，变化时强制该板块重新拉数据 */
@@ -151,6 +152,10 @@ export default function HomeBody() {
                     refreshToken={refreshToken}
                     onRefreshDone={onSectionDone}
                 />
+                <AlbumSection
+                    refreshToken={refreshToken}
+                    onRefreshDone={onSectionDone}
+                />
             </View>
         </ScrollView>
     );
@@ -244,6 +249,19 @@ function SheetsSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
         }
 
         (async () => {
+            /*
+             * 推荐歌单必须带「标签对象」调用：
+             * 旧实现直接塞 {title:"", id:""}，音源侧拿不到有效标签就直接返回空，
+             * 于是发现页永远显示「安装插件后展示」。这里改成先取标签列表、
+             * 用第一个真实标签去请求，标签拿不到时才退回空标签（仍兼容不返回标签的插件）。
+             */
+            const tags = await PluginManager.callPluginMethod<any>(
+                plugins[0]!,
+                ["getRecommendSheetTags", "getRecommendPlaylistTags"],
+                [],
+                null,
+            ).catch(() => null);
+            const firstTag = tags?.data?.[0] ?? { title: "", id: "" };
             // 前台限时结束转圈；请求本身在后台继续跑完并落地缓存（不因超时中断）
             await withTimeoutKeepFetching(
                 Promise.resolve(
@@ -251,7 +269,7 @@ function SheetsSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
                     PluginManager.callPluginMethod<any>(
                         plugins[0]!,
                         ["getRecommendSheetsByTag", "getRecommendPlaylistsByTag"],
-                        [{ title: "", id: "" }, 1],
+                        [firstTag, 1],
                         null,
                     ),
                 ).catch(() => null),

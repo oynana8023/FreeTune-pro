@@ -313,7 +313,9 @@ function DesktopSidebar() {
             </ScrollView>
 
             {/* 底部：当前播放歌曲卡片
-                折叠态收成：封面 + 播放/暂停两个按钮（竖排），保留核心控制 */}
+                折叠态**不渲染**：窄栏里那块封面+按钮会一直占着底部，
+                用户要求收起后底部彻底干净（展开后再恢复完整播放卡） */}
+            {collapsed ? null : (
             <View style={styles.footer}>
                 <View
                     style={[
@@ -433,6 +435,7 @@ function DesktopSidebar() {
                     ) : null}
                 </View>
             </View>
+            )}
         </View>
     );
 }

@@ -1,0 +1,111 @@
+/**
+ * 板块：新碟速递
+ *
+ * 数据来自音源 `getTopLists()` 里的「新碟速递」分组（网易云的「新碟上架」）。
+ * 音源不提供专辑能力（探测不到该分组）时**整块不渲染**，
+ * 而不是留一个永远空的板块。
+ */
+import { useI18N } from "@ft/i18n";
+import { ROUTE_PATH, useNavigate } from "@ft/router";
+import { errorLog } from "@ft/utils/log";
+import rpx, { responsiveStyles } from "@ft/utils/rpx";
+import React, { useEffect, useRef, useState } from "react";
+import { StyleSheet, View } from "react-native";
+
+import PluginManager from "@/compat/pluginManager";
+
+import { CardRail, SheetCard } from "./cardRail";
+import SectionHeader from "./sectionHeader";
+
+/** 分组标题的匹配词：各家音源叫法不同，命中任一即视为新碟分组 */
+const ALBUM_GROUP_HINTS = ["新碟", "新专辑", "new album"];
+
+interface IProps {
+    refreshToken: number;
+    onRefreshDone?: () => void;
+}
+
+export default function AlbumSection({ refreshToken, onRefreshDone }: IProps) {
+    const { t } = useI18N();
+    const navigate = useNavigate();
+    const onDoneRef = useRef(onRefreshDone);
+    onDoneRef.current = onRefreshDone;
+    const [albums, setAlbums] = useState<IMusic.IMusicSheetItemBase[]>([]);
+
+    useEffect(() => {
+        let alive = true;
+        const plugins = PluginManager.getSortedPluginsWithAbility("getTopLists");
+        if (!plugins.length) {
+            setAlbums([]);
+            onDoneRef.current?.();
+            return;
+        }
+        (async () => {
+            for (const plugin of plugins) {
+                try {
+                    const groups = await plugin.methods?.getTopLists?.();
+                    const group = (groups ?? []).find(g => {
+                        const title = String(g?.title ?? "").toLowerCase();
+                        return ALBUM_GROUP_HINTS.some(hint =>
+                            title.includes(hint.toLowerCase()),
+                        );
+                    });
+                    const list = (group?.data ?? [])
+                        .filter(item => item?.id)
+                        .slice(0, 12);
+                    if (list.length) {
+                        if (alive) setAlbums(list);
+                        break;
+                    }
+                } catch (e) {
+                    errorLog("新碟速递拉取失败", `${plugin.hash} ${String(e)}`);
+                }
+            }
+            onDoneRef.current?.();
+        })();
+        return () => {
+            alive = false;
+        };
+    }, [refreshToken]);
+
+    if (!albums.length) {
+        return null;
+    }
+
+    return (
+        <View style={styles.section}>
+            <View style={styles.sectionHeaderWrapper}>
+                <SectionHeader
+                    title={t("home.albumTitle")}
+                    actionText={t("home.allWithArrow")}
+                    onAction={() => navigate(ROUTE_PATH.TOP_LIST)}
+                />
+            </View>
+            <CardRail>
+                {albums.map(item => (
+                    <SheetCard
+                        key={`${item.platform}-${item.id}`}
+                        title={item.title ?? t("common.untitledAlbum")}
+                        cover={item.coverImg ?? item.artwork}
+                        onPress={() =>
+                            navigate(ROUTE_PATH.ALBUM_DETAIL, {
+                                albumItem: item as unknown as IAlbum.IAlbumItem,
+                            })
+                        }
+                    />
+                ))}
+            </CardRail>
+        </View>
+    );
+}
+
+const styles = responsiveStyles(() =>
+    StyleSheet.create({
+        section: {
+            marginTop: rpx(24),
+        },
+        sectionHeaderWrapper: {
+            paddingHorizontal: rpx(16),
+        },
+    }),
+);

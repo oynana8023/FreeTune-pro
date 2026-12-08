@@ -183,12 +183,27 @@ function WidePlayerLayout() {
     // 左栏不再放歌名：整块高度只分给「封面」和「控制区」，封面于是能长到近满宽/满高
     const gap = rpx(6);
     const availH = (left.height || stage.height) - controlH - gap * 2;
+
+    /*
+     * 【方案 C：实测高度 + 屏幕分档 + 上限封顶】
+     * 旧版取 min(左栏宽×0.96, 可用高)，平板上左栏宽，圆盘就跟着撑满，
+     * 手机上却刚好——同一套常数不可能同时取悦两种屏幕。
+     * 现在：手机/小平板/大平板三档给不同的短边占比与绝对上限，
+     * 再与「左栏宽 0.78」「可用高 0.94」取小，保证既不溢出也不过大。
+     */
+    const shortSide = Math.min(stage.width, stage.height);
+    const cap =
+        shortSide >= 900
+            ? Math.min(0.3 * shortSide, 480)
+            : shortSide >= 600
+              ? Math.min(0.36 * shortSide, 440)
+              : Math.min(0.42 * shortSide, 380);
     const discDiameter = Math.max(
         120,
         Math.min(
-            (left.width || stage.width / 2) * 0.96,
-            Math.max(120, availH),
-            640,
+            (left.width || stage.width / 2) * 0.78,
+            Math.max(120, availH * 0.94),
+            cap,
         ),
     );
 
