@@ -5,6 +5,8 @@ import { atom, useSetAtom } from "jotai";
 import { useEffect } from "react";
 import { useWindowDimensions } from "react-native";
 
+import { breakpoints } from "@/design/tokens/breakpoints";
+
 /**
  * 屏幕形态 / 断点系统（FreeTune 改造）
  *
@@ -29,8 +31,6 @@ export interface SizeClasses {
     horizontal: SizeClass;
     vertical: SizeClass;
 }
-
-import { breakpoints } from "@/design/tokens/breakpoints";
 
 /** 阈值只在 @/design/tokens/breakpoints 定义一次，这里只是取别名 */
 const COMPACT_MAX = breakpoints.compactMax;
