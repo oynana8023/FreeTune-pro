@@ -15,7 +15,8 @@ import globalStyle from "@ft/tokens/globalStyle";
 import React from "react";
 import { StyleSheet, View } from "react-native";
 
-import { SharePosterBody } from "@ft/components/panels/types/sharePoster";
+import { SharePosterBody } from "./components/posterBody";
+
 
 export default function PosterEditor() {
     const { musicItem, musicSheet, lyricLines } = useParams<"poster-editor">();

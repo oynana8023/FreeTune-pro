@@ -10,10 +10,10 @@ import { useLyricState } from "@ft/core/lyricManager";
 import { writePosterDraft, songKeyOf } from "@ft/core/posterDraft";
 import { useI18N } from "@ft/i18n";
 import { useParams } from "@ft/router";
-import { useNavigation } from "@react-navigation/native";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import Toast from "@ft/utils/toast";
+import { useNavigation } from "@react-navigation/native";
 import React, { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 

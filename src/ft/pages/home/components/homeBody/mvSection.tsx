@@ -2,24 +2,26 @@
  * 板块：MV 精选
  *
  * 音源没有「热门 MV 榜」这种接口（协议里 MV 只能按歌曲查），
- * 所以这里用最省请求的取法：拿第一个榜单的第一页歌，
- * 并发探测前 8 首的 mvid，命中就取该歌的 MV 列表首条，凑满 6 条展示。
+ * 所以这里用最省请求的取法：拿第一个榜单第一页的歌，
+ * 并发探测前 20 首（有 mvid 直接对版构造，没有才走严格标题搜索），
+ * 命中就取该歌第一条 MV，凑满 6 条展示。
  *
  * 音源不支持 getMusicMVs / getVideoUrl，或一条都没探测到时，整块隐藏。
  */
+import FastImage from "@ft/base/fastImage";
+import { listMusicMVs } from "@ft/core/mv";
 import { useI18N } from "@ft/i18n";
 import { ROUTE_PATH, useNavigate } from "@ft/router";
+import { ImgAsset } from "@ft/tokens/assetsConst";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import { errorLog } from "@ft/utils/log";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
-import FastImage from "@ft/base/fastImage";
-import { ImgAsset } from "@ft/tokens/assetsConst";
 
 import PluginManager from "@/compat/pluginManager";
-import { listMusicMVs } from "@ft/core/mv";
+
 
 import SectionHeader from "./sectionHeader";
 

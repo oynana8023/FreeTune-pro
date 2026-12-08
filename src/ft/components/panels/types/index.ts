@@ -19,7 +19,6 @@ import SearchLrc from "./searchLrc";
 import SetFontSize from "./setFontSize";
 import SetLyricOffset from "./setLyricOffset";
 import SetUserVariables from "./setUserVariables";
-import SharePoster from "./sharePoster";
 import SheetTags from "./sheetTags";
 import SimpleInput from "./simpleInput";
 import SimpleSelect from "./simpleSelect";
@@ -37,7 +36,6 @@ export default {
     /** 当前播放列表 */
     PlayList: PlayList,
     /** 分享海报 */
-    SharePoster,
     /** 歌单集合批量管理 */
     PlaylistEditor,
     /** 关联歌词 */

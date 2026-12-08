@@ -55,8 +55,14 @@ export async function fetchAlbumSongsFallback(
     const url =
         `${GD_API}?types=search&source=netease&name=${encodeURIComponent(keyword)}` +
         `&count=40&pages=1`;
+    // 外部接口必须带超时：卡住时专辑页会一直转圈，比空列表更难用
+    const controller =
+        typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = controller
+        ? setTimeout(() => controller.abort(), 8000)
+        : null;
     try {
-        const res = await fetch(url);
+        const res = await fetch(url, controller ? { signal: controller.signal } : undefined);
         if (!res.ok) {
             return [];
         }
@@ -97,5 +103,7 @@ export async function fetchAlbumSongsFallback(
         return songs;
     } catch {
         return [];
+    } finally {
+        if (timer) clearTimeout(timer);
     }
 }

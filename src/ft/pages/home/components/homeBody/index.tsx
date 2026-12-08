@@ -33,10 +33,10 @@ import PluginManager from "@/compat/pluginManager";
 
 
 import AlbumSection from "./albumSection";
-import MvSection from "./mvSection";
 import { CardRail, SheetCard } from "./cardRail";
 import FeaturedRanks, { isFeaturedRankTitle } from "./featuredRanks";
 import GenreBlindBoxCard from "./genreBlindBox";
+import MvSection from "./mvSection";
 import SectionHeader from "./sectionHeader";
 
 

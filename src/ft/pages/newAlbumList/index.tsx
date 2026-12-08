@@ -1,9 +1,9 @@
 /**
  * 新碟速递列表页
  *
- * 数据依旧来自音源 `getTopLists()` 的「新碟速递」分组（网易云官方新专辑）。
- * 首页那个横向卡片区的「全部」就进这里，而不是之前的排行榜页
- * ——那是个明显的错链（点进去是榜单，和新碟毫无关系）。
+ * 首页横向卡片区「全部」的目标页。数据取法统一在 `@ft/core/newReleases`，
+ * 与首页那块共用同一份逻辑，避免两处各写一遍取数 + 各自漏 platform。
+ * 之前「全部」错链到排行榜页（点进去是榜单，与新碟无关）。
  */
 import AppBar from "@ft/base/appBar";
 import ConceptBackground from "@ft/base/conceptBackground";
@@ -13,24 +13,18 @@ import Loading from "@ft/base/loading";
 import StatusBar from "@ft/base/statusBar";
 import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
 import MusicBar from "@ft/components/musicBar";
+import { loadNewReleases, toAlbumDetailItem } from "@ft/core/newReleases";
 import { useBreakpoint } from "@ft/hooks/useOrientation";
 import { useI18N } from "@ft/i18n";
 import { ROUTE_PATH, useNavigate } from "@ft/router";
 import { ImgAsset } from "@ft/tokens/assetsConst";
+import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import globalStyle from "@ft/tokens/globalStyle";
 import { MAX_CONTENT_WIDTH } from "@ft/tokens/uiTokens";
-import { useConceptPalette } from "@ft/tokens/conceptTokens";
-import { trace } from "@ft/utils/log";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
-import React, { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
 import { FlashList } from "@shopify/flash-list";
-
-import PluginManager from "@/compat/pluginManager";
-
-import { toAlbumDetailItem } from "@ft/pages/home/components/homeBody/albumSection";
-
-const ALBUM_GROUP_HINTS = ["新碟", "新专辑", "new album"];
+import React, { useEffect, useState } from "react";
+import { Pressable, StyleSheet, Text } from "react-native";
 
 export default function NewAlbumList() {
     const { t } = useI18N();
@@ -44,35 +38,15 @@ export default function NewAlbumList() {
 
     useEffect(() => {
         let alive = true;
-        (async () => {
-            const plugins =
-                PluginManager.getSortedPluginsWithAbility("getTopLists");
-            for (const plugin of plugins) {
-                try {
-                    const groups = await plugin.methods?.getTopLists?.();
-                    const group = (groups ?? []).find(g => {
-                        const title = String(g?.title ?? "").toLowerCase();
-                        return ALBUM_GROUP_HINTS.some(hint =>
-                            title.includes(hint.toLowerCase()),
-                        );
-                    });
-                    const list = (group?.data ?? []).filter(item => item?.id);
-                    trace("[newAlbum] " + plugin.hash + " albums=" + list.length);
-                    if (list.length) {
-                        if (alive) {
-                            setAlbums(list);
-                            setAlbumPlatform(String(plugin.platform ?? ""));
-                        }
-                        return;
-                    }
-                } catch {
-                    // 换下一个音源
-                }
-            }
-            if (alive) setAlbums([]);
-        })().finally(() => {
-            if (alive) setLoading(false);
-        });
+        loadNewReleases()
+            .then(({ items, platform }) => {
+                if (!alive) return;
+                setAlbums(items);
+                setAlbumPlatform(platform);
+            })
+            .finally(() => {
+                if (alive) setLoading(false);
+            });
         return () => {
             alive = false;
         };

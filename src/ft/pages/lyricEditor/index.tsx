@@ -15,7 +15,6 @@ import StatusBar from "@ft/base/statusBar";
 import ThemeText from "@ft/base/themeText";
 import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
 import { showDialog } from "@ft/components/dialogs/useDialog";
-import { showPanel } from "@ft/components/panels/usePanel";
 import { useI18N } from "@ft/i18n";
 import { ROUTE_PATH, useNavigate, useParams } from "@ft/router";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";

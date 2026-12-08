@@ -56,7 +56,7 @@ export async function getMvid(musicItem: IMusic.IMusicItem): Promise<number> {
 function normalizeName(text?: string): string {
     return String(text ?? "")
         .replace(/[\s\u3000]/g, "")
-        .replace(/[（(\[【][^)）\]】]*[)）\]】]/g, "")
+        .replace(/[（(【][^)）】]*[)）】]/g, "")
         .replace(/[·・,，、.。!！\-_/]/g, "")
         .toLowerCase();
 }

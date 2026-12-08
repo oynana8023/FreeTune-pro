@@ -23,9 +23,9 @@ import useOrientation, { useWindowSize } from "@ft/hooks/useOrientation";
 import { useI18N } from "@ft/i18n";
 import { ROUTE_PATH, useNavigate, useParams } from "@ft/router";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
-import NativeSystem from "@/native/specs/NativeSystem";
 import { errorLog } from "@ft/utils/log";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
+import { useNavigation } from "@react-navigation/native";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     ActivityIndicator,
@@ -35,8 +35,9 @@ import {
     View,
 } from "react-native";
 import Svg, { Path } from "react-native-svg";
-import { useNavigation } from "@react-navigation/native";
 import Video, { type VideoRef } from "react-native-video";
+
+import NativeSystem from "@/native/specs/NativeSystem";
 
 type PlayState = "loading" | "playing" | "error";
 
@@ -148,7 +149,8 @@ export default function MvDetail() {
     const applyFullscreen = useCallback((next: boolean) => {
         setFull(next);
         try {
-            NativeSystem.setScreenOrientation(next ? "landscape" : "portrait");
+            // 退出全屏交回系统自动方向，别把用户强按在竖屏
+            NativeSystem.setScreenOrientation(next ? "landscape" : "auto");
             NativeSystem.setImmersiveSystemBars(next);
         } catch {
             // 原生桥不可用（极端情况）时只做布局切换，不影响播放
@@ -249,7 +251,9 @@ export default function MvDetail() {
                     <View
                         style={[
                             styles.controlBar,
-                            { bottom: isLandscape || full ? 24 : 8 },
+                            isLandscape || full
+                                ? styles.controlBarWide
+                                : styles.controlBarNarrow,
                         ]}>
                         <Pressable
                             hitSlop={10}
@@ -426,6 +430,8 @@ const styles = responsiveStyles(() =>
         root: { flex: 1, backgroundColor: "#0E0B09" },
         videoWrap: { alignItems: "center", justifyContent: "flex-start" },
         videoWrapLandscape: { flex: 1, justifyContent: "center" },
+        controlBarWide: { bottom: 24 },
+        controlBarNarrow: { bottom: 8 },
         controlBar: {
             position: "absolute",
             left: 0,

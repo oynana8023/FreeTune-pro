@@ -1,5 +1,5 @@
 /**
- * 分享海报 2.0
+ * 分享海报内容（2.0）
  *
  * 渲染方式换成「真实 RN 视图 + react-native-view-shot 截图」：
  * SVG 手画不支持文本换行、模糊与字体特效，换成真实视图后
@@ -13,25 +13,9 @@
  * 保存：仍走 MediaStore（Pictures/FreeTune），相册立即可见；
  * 分享：expo-sharing 需要 file:// URI。
  */
-import { useAtomValue } from "jotai";
-import { Image as ExpoImage } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
-import * as Sharing from "expo-sharing";
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import {
-    ActivityIndicator,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    View,
-} from "react-native";
-import { captureRef } from "react-native-view-shot";
 
 import ListItem from "@ft/base/listItem";
 import ThemeText from "@ft/base/themeText";
-import PanelBase from "@ft/components/panels/base/panelBase";
-import PanelHeader from "@ft/components/panels/base/panelHeader";
 import { getArtistImages, type IArtistImage } from "@ft/core/artistImages";
 import { useCurrentLyricItem } from "@ft/core/lyricManager";
 import {
@@ -50,6 +34,20 @@ import { ROUTE_PATH, useNavigate } from "@ft/router";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import rpx, { responsiveStyles, vw } from "@ft/utils/rpx";
 import Toast from "@ft/utils/toast";
+import { Image as ExpoImage } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
+import * as Sharing from "expo-sharing";
+import { useAtomValue } from "jotai";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+    ActivityIndicator,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    Text,
+    View,
+} from "react-native";
+import { captureRef } from "react-native-view-shot";
 
 import { saveImageToPictures } from "@/infra/sharedStorage";
 
@@ -584,7 +582,7 @@ function ChipRow({
 
 const styles = responsiveStyles(() =>
     StyleSheet.create({
-        bodyScroll: { flexShrink: 1 },
+        bodyScroll: { flex: 1 },
         bodyContent: { paddingBottom: rpx(24) },
         previewBox: {
             alignSelf: "center",
@@ -664,24 +662,3 @@ const styles = responsiveStyles(() =>
         },
     }),
 );
-
-
-/** 兼容旧入口：面板里仍可打开同一套内容 */
-export default function SharePoster(props: ISharePosterProps) {
-    const { t } = useI18N();
-    const { musicItem } = props;
-    return (
-        <PanelBase
-            renderBody={() => (
-                <>
-                    <PanelHeader hideButtons title={t("sharePoster.title")} />
-                    <SharePosterBody
-                        musicItem={musicItem}
-                        musicSheet={props.musicSheet}
-                        lyricLines={props.lyricLines}
-                    />
-                </>
-            )}
-        />
-    );
-}

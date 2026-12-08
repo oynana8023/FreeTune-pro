@@ -35,12 +35,16 @@ export interface INormalizedSheetTags {
     flat: ISheetTag[];
 }
 
+/** 有效标签：对象、且不是分组（分组带 data 数组），并至少有一个可用于请求的字段 */
 function isTag(value: unknown): value is ISheetTag {
     if (!value || typeof value !== "object") {
         return false;
     }
     const tag = value as ISheetTag;
-    return !Array.isArray((tag as { data?: unknown }).data);
+    if (Array.isArray((tag as { data?: unknown }).data)) {
+        return false;
+    }
+    return Boolean(tag.id || tag.source || tag.name || tag.title);
 }
 
 export function normalizeSheetTags(result: unknown): INormalizedSheetTags {
@@ -83,11 +87,4 @@ export function normalizeSheetTags(result: unknown): INormalizedSheetTags {
     const pinned = (Array.isArray(raw.pinned) ? raw.pinned : []).filter(isTag);
 
     return { pinned, groups, flat };
-}
-
-/** 取第一个可用标签（首页「宝藏歌单」只用它拉一页） */
-export function firstSheetTag(
-    normalized: INormalizedSheetTags,
-): ISheetTag | undefined {
-    return normalized.pinned[0] ?? normalized.flat[0];
 }

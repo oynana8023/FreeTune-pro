@@ -7,9 +7,9 @@ import { showDialog } from "@ft/components/dialogs/useDialog";
 import PanelBase from "@ft/components/panels/base/panelBase";
 import LocalMusicSheet from "@ft/core/localMusicSheet";
 import lyricManager from "@ft/core/lyricManager";
-import { getMvid, hasMvSupport, listMusicMVs } from "@ft/core/mv";
 import mediaCache from "@ft/core/mediaCache";
 import musicHistory from "@ft/core/musicHistory";
+import { hasMvSupport, listMusicMVs } from "@ft/core/mv";
 import { useI18N } from "@ft/i18n";
 import { ROUTE_PATH, useNavigate } from "@ft/router";
 import { ImgAsset } from "@ft/tokens/assetsConst";
@@ -18,7 +18,7 @@ import { iconSizeConst } from "@ft/tokens/uiConst";
 import { getMediaExtraProperty } from "@ft/utils/mediaExtra";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import Toast from "@ft/utils/toast";
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { StyleSheet, View } from "react-native";
 import { FlatList } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -69,13 +69,8 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
     const mvSupported = hasMvSupport(musicItem);
     const openMv = async () => {
         hidePanel();
-        let list = await listMusicMVs(musicItem, 1);
-        if (!list.length) {
-            const mvid = await getMvid(musicItem);
-            if (mvid > 0) {
-                list = await listMusicMVs(musicItem, 1);
-            }
-        }
+        // listMusicMVs 内部已先解析 mvid（有就直接对版构造，没有才走严格标题搜索）
+        const list = await listMusicMVs(musicItem, 1);
         const first = list[0];
         if (!first) {
             Toast.warn(t("mv.notFound"));
