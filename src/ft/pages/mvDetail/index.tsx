@@ -118,6 +118,8 @@ export default function MvDetail() {
     const [full, setFull] = useState(false);
     const [current, setCurrent] = useState(0);
     const [duration, setDuration] = useState(0);
+    /** 视频原始宽高比（onLoad 回带）：竖屏按它定画面盒高度，不留多余黑边 */
+    const [videoAspect, setVideoAspect] = useState(0);
     /** 拖动进度条时用本地值，避免被 onProgress 抢回去 */
     const [dragging, setDragging] = useState(false);
     const [dragValue, setDragValue] = useState(0);
@@ -234,19 +236,44 @@ export default function MvDetail() {
         seekTo(locationX / w);
     };
 
-    /** 抽屉高度：竖屏约半屏，横屏略高一点好读评论 */
+    /** 竖屏画面盒高度：按视频原始比例，最多占屏高 72%（下方留给评论） */
+    const portraitStageH = useMemo(() => {
+        if (isLandscape) {
+            return 0;
+        }
+        const ratio = videoAspect > 0 ? videoAspect : 16 / 9;
+        return Math.min(
+            Math.round(width / ratio),
+            Math.round(height * 0.72),
+        );
+    }, [isLandscape, videoAspect, width, height]);
+
+    /** 抽屉高度：横屏约半屏；竖屏紧接画面盒下沿，把剩余高度全给评论 */
     const sheetHeight = useMemo(() => {
         if (!sheetOpen) return 0;
         if (isLandscape) {
             return Math.round(height * (isTablet ? 0.42 : 0.52));
         }
-        return Math.round(height * 0.46);
-    }, [sheetOpen, isLandscape, isTablet, height]);
+        const rest = height - portraitStageH;
+        return rest > 240 ? rest : Math.round(height * 0.46);
+    }, [sheetOpen, isLandscape, isTablet, height, portraitStageH]);
+
+    /** 控制条贴着画面下沿：竖屏在画面盒底 / 评论上沿，横屏在抽屉上沿 */
+    const barBottom = useMemo(() => {
+        if (isLandscape) {
+            return (sheetOpen && !full ? sheetHeight : 0) + insets.bottom + rpx(10);
+        }
+        return (
+            (sheetOpen ? sheetHeight : Math.max(0, height - portraitStageH)) +
+            rpx(10)
+        );
+    }, [isLandscape, sheetOpen, full, sheetHeight, insets.bottom, height, portraitStageH]);
+
 
     if (!mvItem) {
         return (
             <View style={styles.root}>
-                <StatusBar barStyle="light-content" />
+                <StatusBar hidden barStyle="light-content" />
                 <View style={styles.centerMask}>
                     <ThemeText style={styles.maskText}>
                         {t("mv.notFound")}
@@ -258,47 +285,52 @@ export default function MvDetail() {
 
     return (
         <View style={styles.root}>
-            <StatusBar barStyle="light-content" />
+            <StatusBar hidden barStyle="light-content" />
 
-            {/* 视频：整屏铺满（cover）；平板限宽居中，避免超宽屏拉成一条 */}
-            <Video
-                ref={videoRef}
-                source={
-                    source
-                        ? { uri: source.uri, headers: source.headers }
-                        : undefined
-                }
-                style={
-                    full || !isTablet
-                        ? styles.videoFill
-                        : [
-                              styles.videoTablet,
-                              { width: Math.min(width, 1280), height },
-                          ]
-                }
-                resizeMode="contain"
-                paused={paused || !source}
-                controls={false}
-                playInBackground={false}
-                progressUpdateInterval={250}
-                onProgress={(e: any) => {
-                    if (dragging) return;
-                    setCurrent(Number(e?.currentTime ?? 0));
-                }}
-                onLoad={(e: any) => {
-                    setState("playing");
-                    setDuration(Number(e?.duration ?? 0));
-                }}
-                onEnd={() => {
-                    setPaused(true);
-                    setCurrent(total);
-                }}
-                onError={(e: any) => {
-                    const msg = e?.error?.localizedDescription ?? t("mv.error");
-                    setFailed(String(msg));
-                    setState("error");
-                }}
-            />
+            {/* 可视区：评论抽屉打开时画面只在上方区域内居中，不被抽屉压住 */}
+            <View
+                style={[
+                    styles.videoStage,
+                    isLandscape
+                        ? { bottom: 0 }
+                        : { height: portraitStageH },
+                ]}>
+                <Video
+                    ref={videoRef}
+                    source={
+                        source
+                            ? { uri: source.uri, headers: source.headers }
+                            : undefined
+                    }
+                    style={styles.videoFill}
+                    resizeMode="contain"
+                    paused={paused || !source}
+                    controls={false}
+                    playInBackground={false}
+                    progressUpdateInterval={250}
+                    onProgress={(e: any) => {
+                        if (dragging) return;
+                        setCurrent(Number(e?.currentTime ?? 0));
+                    }}
+                    onLoad={(e: any) => {
+                        setState("playing");
+                        setDuration(Number(e?.duration ?? 0));
+                        const ns = e?.naturalSize;
+                        if (ns?.width > 0 && ns?.height > 0) {
+                            setVideoAspect(ns.width / ns.height);
+                        }
+                    }}
+                    onEnd={() => {
+                        setPaused(true);
+                        setCurrent(total);
+                    }}
+                    onError={(e: any) => {
+                        const msg = e?.error?.localizedDescription ?? t("mv.error");
+                        setFailed(String(msg));
+                        setState("error");
+                    }}
+                />
+            </View>
 
             {/* 顶部渐隐，保证返回键与标题在亮画面上也看得清 */}
             <View style={styles.topScrim} pointerEvents="none" />
@@ -338,20 +370,12 @@ export default function MvDetail() {
                     <View
                         style={[
                             styles.bottomScrim,
-                            { bottom: sheetOpen ? sheetHeight : 0 },
+                            { bottom: isLandscape && !sheetOpen ? 0 : barBottom },
                         ]}
                         pointerEvents="none"
                     />
                     <View
-                        style={[
-                            styles.controlBar,
-                            {
-                                bottom:
-                                    (sheetOpen ? sheetHeight : 0) +
-                                    insets.bottom +
-                                    rpx(10),
-                            },
-                        ]}>
+                        style={[styles.controlBar, { bottom: barBottom }]}>
                         <Pressable
                             accessibilityRole="button"
                             accessibilityLabel={t("musicBar.playPause")}
@@ -604,6 +628,12 @@ export default function MvDetail() {
 const styles = responsiveStyles(() =>
     StyleSheet.create({
         root: { flex: 1, backgroundColor: "#0E0B09" },
+        videoStage: {
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+        },
         videoFill: {
             position: "absolute",
             top: 0,

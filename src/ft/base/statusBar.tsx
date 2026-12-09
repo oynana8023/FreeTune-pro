@@ -7,6 +7,8 @@ import { StatusBar, StatusBarProps, StyleSheet, View } from "react-native";
 interface IStatusBarProps
     extends Omit<StatusBarProps, "backgroundColor"> {
     backgroundColor?: string;
+    /** 沉浸页（视频 / 全屏）：不画占位条，直接藏掉系统状态栏，避免画面上沿一条异色框 */
+    hidden?: boolean;
 }
 
 export default function (props: IStatusBarProps) {
@@ -14,7 +16,7 @@ export default function (props: IStatusBarProps) {
     const { dark } = Theme.useTheme();
     // RN 0.88 起 StatusBar 不再接受 backgroundColor（强制 edge-to-edge），
     // 底色统一由下方占位 View 承担，保证视觉不变。
-    const { barStyle } = props;
+    const { barStyle, hidden } = props;
     const backgroundColor = props.backgroundColor;
     // 暖阳亮色底部是浅杏（#FBE3C6），白色图标几乎不可见：
     // 未显式指定时按主题推导（旧版硬写 light-content，在亮色下看不清，这里修正）
@@ -23,6 +25,11 @@ export default function (props: IStatusBarProps) {
         () => ({ backgroundColor: backgroundColor ?? palette.gradient[0] }),
         [backgroundColor, palette.gradient],
     );
+
+    if (hidden) {
+        // 沉浸页：连占位条一起收掉，画面顶到屏幕最上沿（系统栏由沉浸式统一隐藏）
+        return <StatusBar hidden barStyle={resolvedBarStyle} />;
+    }
 
     return (
         <>
