@@ -221,6 +221,8 @@ export interface IPluginManager {
     getByPlatform(platform: string): Plugin | undefined;
     /** 按 item.platform 解析 */
     getByMediaItem(item: MediaBase): Plugin | undefined;
+    /** 取源用哪个插件（替代源优先）；播放与下载共用 */
+    pickSourcePlugin(item: MediaBase): Plugin | undefined;
     /**
      * 支持搜索的已启用插件（按用户 order 升序）；传 type 再筛支持该搜索类型的
      * 命令式读取；React 侧用 useSearchablePlugins（响应插件增删 / 排序 / 启停）

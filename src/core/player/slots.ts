@@ -1,3 +1,4 @@
+import { sessionLog } from '@/core/sessionLog';
 import { os } from '@/infra/device';
 import { delay } from '@/infra/timer';
 import {
@@ -50,7 +51,7 @@ interface Slot {
     preferredLocalPath?: string;
     /**
      * 用户亲手点的这一曲（点歌 / 点上一首下一首）
-     * 失败策略据此区分：用户点的曲停在这一首并提示，不自动跳到别的歌上去（否则点了 A 却在响 B）
+     * 失败策略据此区分：用户点的曲停在这一首并提示，不自动跳到别的歌
      */
     userInitiated?: boolean;
 }
@@ -108,6 +109,8 @@ export class SlotController {
     readonly #retried = new Set<string>();
     /** 作为次曲被流量闸拦下的 load（slotId）；见 #onCellularBlocked */
     readonly #cellularBlockedSlots = new Set<number>();
+    /** 预取拉源失败的次曲 load（slotId）：原生切过去会复用这次失败、不再拉源，故切歌换新身份、晋升后的 E_RESOLVE 重拉一次 */
+    readonly #prefetchFailedSlots = new Set<number>();
     /** 出错延迟跳的取消句柄（可取消：用户命令 / 暂停 / seek / dispose 时取消） */
     #skipAbort: AbortController | null = null;
     /**
@@ -196,7 +199,13 @@ export class SlotController {
             }
             try {
                 this.#onUserCommand();
-                result = await this.#setCurrent(prepare(), 'paused', undefined, false, true);
+                result = await this.#setCurrent(
+                    prepare(),
+                    'paused',
+                    undefined,
+                    false,
+                    true,
+                );
             } catch {
                 result = { status: 'failed' };
                 return;
@@ -443,11 +452,21 @@ export class SlotController {
             return null;
         }
         if (!outcome.ok) {
+            sessionLog.record(
+                'player',
+                `取源失败(${outcome.reason}) ${match.slot.item.title} · platform=${match.slot.item.platform} · id=${match.slot.item.id} · quality=${match.slot.quality}`,
+            );
             if (outcome.reason === 'cellularBlocked') {
                 this.#onCellularBlocked(match.slot.slotId);
+            } else if (match.which === 'next') {
+                this.#rememberSlot(
+                    this.#prefetchFailedSlots,
+                    match.slot.slotId,
+                );
             }
             return null;
         }
+        this.#prefetchFailedSlots.delete(match.slot.slotId);
         const resolved = outcome.source;
         const builtType = audioItem.streamType ?? StreamType.Progressive;
         if (resolved.streamType !== builtType) {
@@ -724,10 +743,12 @@ export class SlotController {
             return;
         }
         // 目标正是已预取的 #next（非 Single 前进常见）→ 复用其 slot 保 slotId 一致 → Android 快路径无缝
+        // 预取时拉源失败的不复用：复用会把那次失败原样带过来，换新身份当场重拉
         if (
             delta > 0 &&
             this.#next &&
-            isSameMediaRef(this.#next.item, target)
+            isSameMediaRef(this.#next.item, target) &&
+            !this.#prefetchFailedSlots.has(this.#next.slotId)
         ) {
             await this.#advanceToPrefetched();
         } else {
@@ -783,8 +804,10 @@ export class SlotController {
         const retryable =
             code === AudioErrorCode.Source ||
             code === AudioErrorCode.Unsupported ||
-            // 用户亲手点的曲：音源解析失败（多为签名过期 / 风控瞬时拦）先就地重解析一次再判，别让点击白费
-            (slot.userInitiated && code === AudioErrorCode.Resolve);
+            (code === AudioErrorCode.Resolve &&
+                (this.#prefetchFailedSlots.delete(slot.slotId) ||
+                    // 用户亲手点的曲：解析失败先就地重解析一次
+                    slot.userInitiated === true));
         if (retryable && !this.#retried.has(cacheKey)) {
             this.#retried.add(cacheKey);
             this.#cache.invalidate(cacheKey); // 失效源 → 重解析拿新鲜结果
@@ -816,9 +839,13 @@ export class SlotController {
         }
         // 本曲重试后仍失败（拉不到可用音源）→ 上报（是否提示由消费端策略决定）；下面照旧停 / 跳
         this.#hooks.onError({ code: 'sourceUnavailable', item: slot.item });
-        // 用户亲手点的这一曲：重试仍失败就停在这一首（配合 toast），不自动跳到别的歌
+        // 用户亲手点的这一曲：重试仍失败就停在这一首（配合提示），不自动跳到别的歌
         if (slot.userInitiated) {
             this.#intent = 'stopped';
+            sessionLog.record(
+                'error',
+                `取源彻底失败：${slot.item.title} - ${slot.item.artist} · 停在本曲不跳`,
+            );
             await audioEngine.stop();
             return;
         }
@@ -995,7 +1022,7 @@ export class SlotController {
     #onCellularBlocked(slotId: number): void {
         this.#reconcile(async () => {
             if (this.#next?.slotId === slotId) {
-                this.#rememberCellularBlocked(slotId);
+                this.#rememberSlot(this.#cellularBlockedSlots, slotId);
                 await audioEngine.setNext(null);
                 return;
             }
@@ -1003,14 +1030,14 @@ export class SlotController {
         });
     }
 
-    /** 记下被流量闸拦下的次曲 load；顺手清掉已不在两槽里的旧记录，集合至多两项 */
-    #rememberCellularBlocked(slotId: number): void {
-        for (const id of this.#cellularBlockedSlots) {
+    /** 记下某次次曲 load（流量闸拦下 / 预取拉源失败）；顺手清掉已不在两槽里的旧记录，集合至多两项 */
+    #rememberSlot(slots: Set<number>, slotId: number): void {
+        for (const id of slots) {
             if (id !== this.#current?.slotId && id !== this.#next?.slotId) {
-                this.#cellularBlockedSlots.delete(id);
+                slots.delete(id);
             }
         }
-        this.#cellularBlockedSlots.add(slotId);
+        slots.add(slotId);
     }
 
     /** 流量闸拦下当前曲：上报、停在本曲（slotId 不是当前曲或已停止则不动） */
@@ -1138,6 +1165,10 @@ export class SlotController {
         if (!match) {
             return; // 旧 load 的迟到错误 / 已被取代 → 按 slotId 忽略
         }
+        sessionLog.record(
+            'error',
+            `原生播放错误(${error.code}) ${match.slot.item.title} · platform=${match.slot.item.platform} · quality=${match.slot.quality}`,
+        );
         if (match.which === 'next') {
             // 次曲预取失败：只失效其源（best-effort）。真正恢复在它成为 current 时由原生补发的 onError(current) 驱动
             // （契约：失败槽晋升为 current 必发 onError(current)——Android 上媒体项的加载错只在它成为正在播的那一项时才抛出

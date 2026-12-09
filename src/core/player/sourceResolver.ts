@@ -6,7 +6,7 @@ import { getNetworkClass, onNetworkClassChange } from '@/infra/network';
 import { delay, TimeoutError, withTimeout } from '@/infra/timer';
 import { StreamType, type AudioSource } from '@/native/audioEngine';
 import {
-    localPathToUri,
+    localAnchorToUri,
     isLocalPlatform,
     pickSimilarMusic,
     QUALITY_KEYS,
@@ -266,7 +266,7 @@ export class SourceResolver {
             return {
                 ok: true,
                 source: {
-                    source: { url: localPathToUri(local.path) },
+                    source: { url: localAnchorToUri(local.path) },
                     streamType: StreamType.Progressive,
                     // 本地文件的实际音质；扫描来的文件无音质档概念，此时回显请求档
                     quality: local.quality ?? quality,
@@ -313,7 +313,7 @@ export class SourceResolver {
         if (this.#config.get('basic.useCelluarNetworkPlay') ?? false) {
             return false;
         }
-        // 本地曲库的歌恒是 file://（localPlugin 直接回 item.url）：mediaMeta 锚点丢了也不该按联网拦，
+        // 本地曲库的歌恒是 file://（localPlugin 直接回 item.url（0.x 旧条目为其记录的路径））：mediaMeta 锚点丢了也不该按联网拦，
         // 否则文件其实还在却提示「已关闭移动网络播放」，或文件真没了却报错原因
         if (isLocalPlatform(item.platform)) {
             return false;
@@ -352,13 +352,7 @@ export class SourceResolver {
         deadline: number,
     ): Promise<Candidate | null> {
         // 1. 有效解析插件：配了替代源（且它能解析）就换成它喂同一 item，否则本插件（parser-swap，对齐 legacy）
-        const altPlatform = this.#plugins.getAlternative(item.platform);
-        const altPlugin = altPlatform
-            ? this.#plugins.getByPlatform(altPlatform)
-            : undefined;
-        const parser = altPlugin?.supportedMethods.has('getMediaSource')
-            ? altPlugin
-            : this.#plugins.getByMediaItem(item);
+        const parser = this.#plugins.pickSourcePlugin(item);
         if (parser) {
             const r = await this.#tryPluginSource(
                 parser,
@@ -402,8 +396,6 @@ export class SourceResolver {
         // TODO 错误恢复的“已试候选”上下文（跳过失败过的 url/音质/插件继续回退）在 slots 错误处理处接入
         const direction = this.#config.get('basic.playQualityOrder') ?? 'asc';
         const order = getQualityFallbackOrder(quality, direction);
-        let sawNone = false;
-        let sawError = false;
         for (const [index, q] of order.entries()) {
             if (Date.now() >= deadline) {
                 return null;
@@ -421,11 +413,6 @@ export class SourceResolver {
                 return null; // 后端卡住：别的档走同一后端，再试只会耗光预算
             }
             if (result.kind === 'none' || result.kind === 'error') {
-                if (result.kind === 'none') {
-                    sawNone = true;
-                } else {
-                    sawError = true;
-                }
                 continue; // 这一档没有 / 这一档报错：换下一档
             }
             const ms = result.source;
@@ -443,37 +430,6 @@ export class SourceResolver {
                             plugin.definition?.cacheControl,
                         ),
                 };
-            }
-        }
-        /*
-         * 四档全部「正常返回空」时的补访：音源后端限流/抽风会瞬时返回空（不是抛错），
-         * 隔一秒再问目标档通常就能拿到。只补一次，预算不足就放弃。
-         */
-        if (sawNone && !sawError && Date.now() + RETRY_DELAY_MS * 5 < deadline) {
-            await delay(RETRY_DELAY_MS * 5, { runInBackground: true });
-            const retry = await this.#callGetMediaSource(
-                plugin,
-                item,
-                quality,
-                deadline,
-                false,
-            );
-            if (retry.kind === 'source') {
-                const source = buildAudioSource(retry.source);
-                if (source) {
-                    return {
-                        resolved: {
-                            source,
-                            streamType: detectStreamType(source.url),
-                            quality: retry.source.quality ?? quality,
-                        },
-                        maxAge:
-                            retry.source.maxAge ??
-                            mapLegacyCacheControlToMaxAge(
-                                plugin.definition?.cacheControl,
-                            ),
-                    };
-                }
             }
         }
         return null;

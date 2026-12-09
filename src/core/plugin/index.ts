@@ -18,6 +18,7 @@ import { localPlugin } from './localPlugin';
 import { PluginMeta } from './meta';
 import { PluginImpl } from './plugin';
 import { compile, createSandboxEnv } from './sandbox';
+import { sourcePluginOf } from './sourcePlugin';
 import { PluginSourceStore } from './sourceStore';
 import { getPlugins, setPlugins } from './store';
 
@@ -505,6 +506,9 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
     getByMediaItem(item: MediaBase): Plugin | undefined {
         return this.getByPlatform(item.platform);
     }
+
+    /** 取源用哪个插件（替代源优先）；播放与下载共用同一判据 */
+    pickSourcePlugin = (item: MediaBase) => sourcePluginOf(this, item);
 
     getSearchablePlugins(type?: MediaType): Plugin[] {
         const plugins = getPlugins();

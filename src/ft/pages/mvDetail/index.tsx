@@ -7,9 +7,10 @@
  * 【取链规则】音源返回的 MV 地址带时效签名（约 2 秒失效），
  * 所以进页面才取、重试也重新取，任何缓存都会白屏。
  *
- * 【画面】视频 resizeMode="cover" 铺满整屏——竖屏也是整屏，
- * 不再是「顶部 16:9 + 下方一大片黑」。进页面即进沉浸式（藏状态栏/导航栏）；
- * 横屏键只负责把方向锁成横屏，沉浸式本来就常开。
+ * 【画面】视频按原始比例整幅显示（resizeMode="contain"）——竖屏也看完整画面，
+ * 不再裁掉上下/左右；黑边来自画面比例差，不是「只占一半」。
+ * 进页面即进沉浸式（藏状态栏/导航栏）；全屏键把方向锁成横屏并进入纯画面全屏
+ * （藏顶栏与评论抽屉，只留浮层控制条，等同视频软件的全屏）。
  *
  * 【评论】竖屏时底部升起评论抽屉（同曲评论，可直接边看边刷），视频在抽屉背后继续整屏播放；
  * 横屏默认收起抽屉，点控制条上的评论键可浮出。
@@ -197,10 +198,13 @@ export default function MvDetail() {
         };
     }, []);
 
-    /** 横屏键：锁方向（沉浸式已常开） */
+    /** 全屏键：锁方向 + 进纯画面全屏（藏顶栏与评论抽屉，只留控制条浮层） */
     const toggleFullscreen = useCallback(() => {
         const next = !full;
         setFull(next);
+        if (next) {
+            setSheetOpen(false);
+        }
         try {
             NativeSystem.setScreenOrientation(next ? "landscape" : "auto");
             NativeSystem.setImmersiveSystemBars(true);
@@ -269,7 +273,7 @@ export default function MvDetail() {
                           ]
                         : styles.videoFill
                 }
-                resizeMode="cover"
+                resizeMode="contain"
                 paused={paused || !source}
                 controls={false}
                 playInBackground={false}
@@ -296,7 +300,13 @@ export default function MvDetail() {
             {/* 顶部渐隐，保证返回键与标题在亮画面上也看得清 */}
             <View style={styles.topScrim} pointerEvents="none" />
 
-            <View style={[styles.topBar, { top: insets.top + rpx(8) }]}>
+            <View
+                style={[
+                    styles.topBar,
+                    { top: insets.top + rpx(8) },
+                    full ? styles.hidden : null,
+                ]}
+                pointerEvents={full ? "none" : "auto"}>
                 <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={t("common.back")}
@@ -468,7 +478,7 @@ export default function MvDetail() {
             ) : null}
 
             {/* 评论抽屉：视频在它背后继续整屏播放 */}
-            {sheetOpen ? (
+            {sheetOpen && !full ? (
                 <View
                     style={[
                         styles.sheet,
@@ -598,6 +608,8 @@ const styles = responsiveStyles(() =>
             bottom: 0,
         },
         videoTablet: { position: "absolute", top: 0, alignSelf: "center" },
+        /** 全屏时藏顶栏（保留占位不影响手势，靠 pointerEvents 关掉触摸） */
+        hidden: { opacity: 0 },
         topScrim: {
             position: "absolute",
             top: 0,
