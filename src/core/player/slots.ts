@@ -436,38 +436,45 @@ export class SlotController {
         if (this.#disposed) {
             return null;
         }
-        let match = this.#slotBySlotId(audioItem.slotId);
-        if (!match) {
-            // 老逻辑这里直接返 null（= 静默 E_RESOLVE，界面上就是「点了不放、连本地也失败」）。
-            // 原生若没带回认可的 slotId（字段丢失 / 旧 load / 桥接时序），就按当前槽兑底并留痕，别整片空白。
-            if (!this.#current) {
-                sessionLog.record(
-                    'error',
-                    `取源对账失败(slotId=${String(audioItem.slotId)}) 且无当前槽`,
-                );
-                return null;
-            }
+        const match = this.#slotBySlotId(audioItem.slotId);
+        // 账本里查不到这个 slotId（换歌时序 / 旧 load）：**按原生带来的曲目本身解析**。
+        // 绝不能拿「当前槽」顶包——那会把上一首的源喂给新歌（播错歌 + 字节缓存按错 cacheKey 拼 → 403/416）。
+        const orphanItem = match
+            ? null
+            : ({
+                  platform: audioItem.platform,
+                  id: audioItem.id,
+                  title: audioItem.title ?? '',
+                  artist: audioItem.artist ?? '',
+                  album: audioItem.album,
+                  artwork: audioItem.artwork,
+                  duration: audioItem.duration,
+              } as MusicItem);
+        if (orphanItem) {
             sessionLog.record(
                 'error',
-                `取源对账失败(slotId=${String(audioItem.slotId)}) 按当前槽兑底：${this.#current.item.title}`,
+                `取源对账失败(slotId=${String(audioItem.slotId)}) 按请求曲目解析：${orphanItem.title} · id=${orphanItem.id}`,
             );
-            match = { slot: this.#current, which: 'current' };
         }
         let outcome: Awaited<ReturnType<SourceResolver['resolve']>>;
+        const targetItem = match ? match.slot.item : (orphanItem as MusicItem);
+        const targetQuality = match
+            ? match.slot.quality
+            : (this.#current?.quality ?? ('standard' as Slot['quality']));
         try {
             outcome = await this.#resolver.resolve(
-                match.slot.item,
-                match.slot.quality,
+                targetItem,
+                targetQuality,
                 {
                     allowSimilarFallback: true,
-                    preferredLocalPath: match.slot.preferredLocalPath,
+                    preferredLocalPath: match?.slot.preferredLocalPath,
                 },
             );
         } catch (e: any) {
             // 解析抛错（不是「拿不到源」而是代码炸了）：写进日志，别静默变成 E_RESOLVE
             sessionLog.record(
                 'error',
-                `取源异常：${match.slot.item.title} - ${match.slot.item.artist} · ${String(e?.message ?? e)}`,
+                `取源异常：${targetItem.title} - ${targetItem.artist} · ${String(e?.message ?? e)}`,
             );
             return null;
         }
@@ -477,21 +484,31 @@ export class SlotController {
         if (!outcome.ok) {
             sessionLog.record(
                 'player',
-                `取源失败(${outcome.reason}) ${match.slot.item.title} · platform=${match.slot.item.platform} · id=${match.slot.item.id} · quality=${match.slot.quality}`,
+                `取源失败(${outcome.reason}) ${targetItem.title} · platform=${targetItem.platform} · id=${targetItem.id} · quality=${targetQuality}`,
             );
-            if (outcome.reason === 'cellularBlocked') {
-                this.#onCellularBlocked(match.slot.slotId);
-            } else if (match.which === 'next') {
-                this.#rememberSlot(
-                    this.#prefetchFailedSlots,
-                    match.slot.slotId,
-                );
+            if (match) {
+                if (outcome.reason === 'cellularBlocked') {
+                    this.#onCellularBlocked(match.slot.slotId);
+                } else if (match.which === 'next') {
+                    this.#rememberSlot(
+                        this.#prefetchFailedSlots,
+                        match.slot.slotId,
+                    );
+                }
             }
             return null;
         }
-        this.#prefetchFailedSlots.delete(match.slot.slotId);
+        if (match) {
+            this.#prefetchFailedSlots.delete(match.slot.slotId);
+        }
         const resolved = outcome.source;
         const builtType = audioItem.streamType ?? StreamType.Progressive;
+        if (!match) {
+            // 无账本可对：直接把拿到的源交回原生，不做「重发该槽」的死循环
+            return resolved.approximate
+                ? { ...resolved.source, cacheByKey: false }
+                : resolved.source;
+        }
         if (resolved.streamType !== builtType) {
             sessionLog.record(
                 'player',
