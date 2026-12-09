@@ -934,6 +934,7 @@
     "mv.comments": "评论",
     "mv.hideComments": "收起评论",
     "mv.fullscreen": "全屏",
+    "mv.exitFullscreen": "退出全屏",
     "mv.commentsUnsupported": "当前音源不提供这首歌的评论",
     "home.mvTitle": "MV 精选",
     "posterLyric.title": "选择歌词",

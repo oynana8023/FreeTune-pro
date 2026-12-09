@@ -1037,6 +1037,7 @@ export interface ILanguageData {
     "mv.comments": string;
     "mv.hideComments": string;
     "mv.fullscreen": string;
+    "mv.exitFullscreen": string;
     "mv.commentsUnsupported": string;
     "newAlbum.empty": string;
     "posterLyric.title": string;

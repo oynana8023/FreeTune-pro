@@ -934,6 +934,7 @@
     "mv.comments": "Comments",
     "mv.hideComments": "Hide comments",
     "mv.fullscreen": "Fullscreen",
+    "mv.exitFullscreen": "Exit full screen",
     "mv.commentsUnsupported": "This source does not provide comments for this song",
     "home.mvTitle": "Music Videos",
     "posterLyric.title": "Pick lyrics",
