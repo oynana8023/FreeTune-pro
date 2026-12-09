@@ -798,4 +798,81 @@ describe('缓存键是否精确', () => {
             },
         });
     });
+
+    it('同插件换源：qq 上游整片取不到时用网易云候选顶上，并标为不精确', async () => {
+        const search = jest.fn().mockResolvedValue({
+            data: [
+                { platform: 'demo', id: 'qq:other', title: 't' },
+                { platform: 'demo', id: 'netease:9', title: 't', artist: 'a' },
+            ],
+        });
+        const getMediaSource = jest.fn((it: MusicItem) =>
+            Promise.resolve(
+                String(it.id).startsWith('netease:')
+                    ? { url: 'https://cdn/ne.mp3' }
+                    : null,
+            ),
+        );
+        const plugin = {
+            platform: 'demo',
+            supportedMethods: new Set(['search', 'getMediaSource']),
+            methods: { search, getMediaSource },
+            definition: {},
+        } as unknown as Plugin;
+
+        const { resolver } = createResolver({ plugin });
+        const outcome = await resolver.resolve(
+            { platform: 'demo', id: 'qq:abc', title: 't', artist: 'a' } as MusicItem,
+            'standard',
+        );
+
+        expect(outcome).toMatchObject({
+            ok: true,
+            source: { source: { url: 'https://cdn/ne.mp3' }, approximate: true },
+        });
+        expect(search).toHaveBeenCalledTimes(1);
+    });
+
+    it('同插件换源：候选标题不像就不换，宁可失败也不播错歌', async () => {
+        const plugin = {
+            platform: 'demo',
+            supportedMethods: new Set(['search', 'getMediaSource']),
+            methods: {
+                search: jest.fn().mockResolvedValue({
+                    data: [{ platform: 'demo', id: 'netease:7', title: '完全不同' }],
+                }),
+                getMediaSource: jest.fn().mockResolvedValue(null),
+            },
+            definition: {},
+        } as unknown as Plugin;
+
+        const { resolver } = createResolver({ plugin });
+        const outcome = await resolver.resolve(
+            { platform: 'demo', id: 'qq:abc', title: 't', artist: 'a' } as MusicItem,
+            'standard',
+        );
+
+        expect(outcome.ok).toBe(false);
+    });
+
+    it('同插件换源：网易云本身的曲目不走这一步（少一次搜索请求）', async () => {
+        const search = jest.fn();
+        const plugin = {
+            platform: 'demo',
+            supportedMethods: new Set(['search', 'getMediaSource']),
+            methods: {
+                search,
+                getMediaSource: jest.fn().mockResolvedValue(null),
+            },
+            definition: {},
+        } as unknown as Plugin;
+
+        const { resolver } = createResolver({ plugin });
+        await resolver.resolve(
+            { platform: 'demo', id: 'netease:1', title: 't' } as MusicItem,
+            'standard',
+        );
+
+        expect(search).not.toHaveBeenCalled();
+    });
 });

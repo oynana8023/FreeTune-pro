@@ -25,6 +25,22 @@ import type { IPluginManager, Plugin } from '@/core/plugin';
 import type { NetworkClass } from '@/infra/network';
 import type { MediaSource, MusicItem, QualityKey } from '@/types';
 
+/** 同插件内换源时最多看几条搜索结果（要跨 qq/kugou/kuwo/netease 各取一条） */
+const SAME_PLATFORM_CANDIDATES = 8;
+
+/**
+ * 曲目所属的上游音源名：id 形如 "qq:000yg6pd41Ysc5"、"kugou:…"、"netease:…"。
+ * 插件的 platform 是插件名（如「夏风FreeTune」），真正决定取链走哪条分支的是这个前缀。
+ */
+function upstreamSourceOf(item: MusicItem): string {
+    if (typeof item.qqSongId === 'string' && item.qqSongId) {
+        return 'qq';
+    }
+    const id = typeof item.id === 'string' ? item.id : '';
+    const idx = id.indexOf(':');
+    return idx > 0 ? id.slice(0, idx).toLowerCase() : '';
+}
+
 /** 相似歌搜索时每个插件取前几条候选 */
 const SIMILAR_CANDIDATES = 2;
 
@@ -351,8 +367,23 @@ export class SourceResolver {
         opts: ResolveOptions,
         deadline: number,
     ): Promise<Candidate | null> {
-        // 1. 有效解析插件：配了替代源（且它能解析）就换成它喂同一 item，否则本插件（parser-swap，对齐 legacy）
+        // 0. QQ 上游优先换源：实测 qq 取链分支整片失效（每首都要把四档音质轮流试完、白等 10s），
+        //    直接先在同一插件里搜网易云的同一首，命中就省掉这 10 秒；搜不到再走原链路
         const parser = this.#plugins.pickSourcePlugin(item);
+        const upstream = upstreamSourceOf(item);
+        if (parser && upstream === 'qq' && Date.now() < deadline) {
+            const swappedFirst = await this.#resolveSamePluginOtherSource(
+                parser,
+                item,
+                upstream,
+                quality,
+                deadline,
+            );
+            if (swappedFirst) {
+                return { ...swappedFirst, similar: true };
+            }
+        }
+        // 1. 有效解析插件：配了替代源（且它能解析）就换成它喂同一 item，否则本插件（parser-swap，对齐 legacy）
         if (parser) {
             const r = await this.#tryPluginSource(
                 parser,
@@ -362,6 +393,21 @@ export class SourceResolver {
             );
             if (r) {
                 return r;
+            }
+        }
+        // 1b. 同一插件内换源：酷狗/酷我等上游也可能整片失效（用户实测大量 10s 超时），
+        //     而此时插件自身的网易云链路是好的 —— 用「歌名 + 歌手」在同一插件里搜一首网易云的同一首歌顶上。
+        //     这一步只换音源、不换歌，队列里仍然是用户点的那首（标题一致的门槛由 pickSimilarMusic 把住）
+        if (parser && upstream && upstream !== 'netease' && upstream !== 'qq' && Date.now() < deadline) {
+            const swapped = await this.#resolveSamePluginOtherSource(
+                parser,
+                item,
+                upstream,
+                quality,
+                deadline,
+            );
+            if (swapped) {
+                return { ...swapped, similar: true };
             }
         }
         // 2. MusicItem 自带内嵌音源 / 直链兜底
@@ -522,6 +568,71 @@ export class SourceResolver {
                     quality: 'standard',
                 },
             };
+        }
+        return null;
+    }
+
+    /**
+     * 同一插件内换源：用「歌名 + 歌手」搜一遍，优先网易云候选（该插件唯一稳定可取的链路），
+     * 其次其它与当前上游不同的候选；标题必须真的像（pickSimilarMusic 把门槛），否则宁可失败也不播错歌。
+     */
+    async #resolveSamePluginOtherSource(
+        plugin: Plugin,
+        item: MusicItem,
+        currentUpstream: string,
+        quality: QualityKey,
+        deadline: number,
+    ): Promise<Candidate | null> {
+        if (!plugin.supportedMethods.has('search')) {
+            return null;
+        }
+        const title = similarSearchTitle(item);
+        if (!title) {
+            return null;
+        }
+        const artist = String(item.artist ?? '')
+            .split(/[、,，/]/)[0]
+            ?.trim();
+        const query = artist ? `${title} ${artist}` : title;
+        let candidates: MusicItem[];
+        try {
+            const remaining = deadline - Date.now();
+            if (remaining <= 0) {
+                return null;
+            }
+            const result = await withTimeout(
+                plugin.methods.search(query, 1, 'music'),
+                Math.min(SEARCH_TIMEOUT_MS, remaining),
+            );
+            candidates = (result?.data ?? []).slice(0, SAME_PLATFORM_CANDIDATES);
+        } catch {
+            return null;
+        }
+        const pool = candidates.filter(
+            c => upstreamSourceOf(c) !== currentUpstream,
+        );
+        // 网易云优先：这条链路实测可用，其它上游大概率同样挂
+        const ordered = [
+            ...pool.filter(c => upstreamSourceOf(c) === 'netease'),
+            ...pool.filter(c => upstreamSourceOf(c) !== 'netease'),
+        ];
+        for (const candidate of ordered) {
+            if (Date.now() >= deadline) {
+                return null;
+            }
+            const match = pickSimilarMusic(item, [candidate]);
+            if (!match) {
+                continue;
+            }
+            const r = await this.#tryPluginSource(
+                plugin,
+                match,
+                quality,
+                deadline,
+            );
+            if (r) {
+                return r;
+            }
         }
         return null;
     }
