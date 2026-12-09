@@ -3,7 +3,8 @@
  *
  * 展示 `core/sessionLog` 记录的本次会话全部操作与状态变化，并提供「导出日志」：
  * 生成一个 .txt 文件交给系统分享（不可分享时退回剪贴板）。
- * 记录只活在本进程内存：进 App 开始记，退到后台即清空，不落盘。
+ * 记录只活在本进程内存：进 App 开始记，切后台不清空，进程被杀后才消失，不落盘。
+ * 另提供「复制日志」：整份报告直接进剪贴板。
  */
 import { CachesDirectoryPath, writeFile } from "@dr.pogodin/react-native-fs";
 import AppBar from "@ft/base/appBar";
@@ -86,6 +87,19 @@ export default function SessionLogPage() {
         return key ? t(key as never) : tag;
     };
 
+    const onCopy = async () => {
+        try {
+            await Clipboard.setStringAsync(
+                sessionLog.formatReport({ version: appVersion, platform: os }),
+            );
+            Toast.success(t("sessionLog.copied"));
+        } catch (e: any) {
+            Toast.warn(
+                t("sessionLog.copyFailed", { reason: e?.message ?? e }),
+            );
+        }
+    };
+
     const onExport = async () => {
         try {
             const report = sessionLog.formatReport({
@@ -117,6 +131,11 @@ export default function SessionLogPage() {
             <StatusBar />
             <AppBar
                 menu={[
+                    {
+                        icon: "document-outline",
+                        title: t("sessionLog.copy"),
+                        onPress: onCopy,
+                    },
                     {
                         icon: "arrow-down-tray",
                         title: t("sessionLog.export"),

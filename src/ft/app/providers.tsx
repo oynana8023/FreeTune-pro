@@ -4,6 +4,7 @@
  * 只用「引擎级」能力（手势 / 安全区 / server-state 缓存 / 导航容器），
  * 视觉与主题一律用我们自己的 `@ft/theme`（暖阳色板），不接上游 design 体系。
  */
+import BackGuard from "@ft/app/backGuard";
 import PageBackground from "@ft/base/pageBackground";
 import { currentRouteAtom, navigationRef } from "@ft/router";
 import Theme from "@ft/theme";
@@ -58,6 +59,7 @@ export function Providers({ children }: { children: ReactNode }) {
                             }>
                             {children}
                         </NavigationContainer>
+                        <BackGuard />
                     </QueryClientProvider>
                 </SafeAreaProvider>
             </KeyboardProvider>

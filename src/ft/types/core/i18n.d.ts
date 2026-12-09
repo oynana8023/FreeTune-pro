@@ -956,6 +956,8 @@ export interface ILanguageData {
     "sessionLog.exportFailed": string;
     "sessionLog.copied": string;
     "sessionLog.clear": string;
+    "sessionLog.copy": string;
+    "sessionLog.copyFailed": string;
     "sessionLog.empty": string;
     "sessionLog.tag.app": string;
     "sessionLog.tag.player": string;
@@ -1011,6 +1013,7 @@ export interface ILanguageData {
     "source.current": string;
 
     "common.back": string;
+    "app.exitConfirm": string
     "player.nowPlaying": string;
     "player.a11y.collapse": string;
     "player.a11y.quality": string;

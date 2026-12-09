@@ -4,21 +4,17 @@
  * 目的：让用户能把「本次打开 App 之后的所有操作与状态变化」一次性导出给开发者，
  * 而不是只有崩溃时才留下一条错误记录。故：
  * - 进 App 起记录：播放 / 切歌 / 队列 / 收藏 / 设置变化 / 插件与通知栏等关键动作
- * - 退到后台即销毁：不持久化、不跨会话，回到前台重新开始一段新记录
+ * - 只活在进程里：切后台 / 锁屏都不清空，回到前台接着记；进程被杀后自然消失，下次启动是新会话
  * - 环形缓冲封顶，长时间后台播放也不会把内存吃光
  *
  * 日志是给人看的自由文本，字段只取「标题 + 歌手」这类展示信息，不写插件变量值。
  */
-import { AppState } from 'react-native';
-
-
 import { configDefaults } from '@/core/config/types';
 
 import type { ConfigKey, IConfig } from '@/core/config';
 import type { IPlayer } from '@/core/player';
 import type { IPlaylist } from '@/core/playlist';
 import type { MusicItem } from '@/types';
-import type { AppStateStatus } from 'react-native';
 
 /** 单条记录 */
 export interface SessionLogEntry {
@@ -100,16 +96,8 @@ export class SessionLog {
                 this.record('config', '设置发生变化');
             }),
         );
-        this.#appStateSub = AppState.addEventListener('change', state =>
-            this.#onAppState(state),
-        );
-    }
-
-    /** 退到后台即销毁本段日志：不持久化，回到前台重新开始 */
-    #onAppState(state: AppStateStatus): void {
-        if (state === 'background') {
-            this.clear('应用进入后台，会话日志已清空');
-        }
+        // 不再监听前后台：日志只活在进程里，切后台不清空（进程被杀后自然消失）
+        this.#appStateSub = null;
     }
 
     record(tag: string, message: string): void {

@@ -436,18 +436,41 @@ export class SlotController {
         if (this.#disposed) {
             return null;
         }
-        const match = this.#slotBySlotId(audioItem.slotId);
+        let match = this.#slotBySlotId(audioItem.slotId);
         if (!match) {
-            return null; // 该 slotId 已不在任何槽 = stale（旧 load）
+            // 老逻辑这里直接返 null（= 静默 E_RESOLVE，界面上就是「点了不放、连本地也失败」）。
+            // 原生若没带回认可的 slotId（字段丢失 / 旧 load / 桥接时序），就按当前槽兑底并留痕，别整片空白。
+            if (!this.#current) {
+                sessionLog.record(
+                    'error',
+                    `取源对账失败(slotId=${String(audioItem.slotId)}) 且无当前槽`,
+                );
+                return null;
+            }
+            sessionLog.record(
+                'error',
+                `取源对账失败(slotId=${String(audioItem.slotId)}) 按当前槽兑底：${this.#current.item.title}`,
+            );
+            match = { slot: this.#current, which: 'current' };
         }
-        const outcome = await this.#resolver.resolve(
-            match.slot.item,
-            match.slot.quality,
-            {
-                allowSimilarFallback: true,
-                preferredLocalPath: match.slot.preferredLocalPath,
-            },
-        );
+        let outcome: Awaited<ReturnType<SourceResolver['resolve']>>;
+        try {
+            outcome = await this.#resolver.resolve(
+                match.slot.item,
+                match.slot.quality,
+                {
+                    allowSimilarFallback: true,
+                    preferredLocalPath: match.slot.preferredLocalPath,
+                },
+            );
+        } catch (e: any) {
+            // 解析抛错（不是「拿不到源」而是代码炸了）：写进日志，别静默变成 E_RESOLVE
+            sessionLog.record(
+                'error',
+                `取源异常：${match.slot.item.title} - ${match.slot.item.artist} · ${String(e?.message ?? e)}`,
+            );
+            return null;
+        }
         if (this.#disposed) {
             return null;
         }
@@ -470,6 +493,12 @@ export class SlotController {
         const resolved = outcome.source;
         const builtType = audioItem.streamType ?? StreamType.Progressive;
         if (resolved.streamType !== builtType) {
+            sessionLog.record(
+                'player',
+                `流类型不符：${match.slot.item.title} · 槽=${builtType} 实际=${resolved.streamType} · 重发该槽`,
+            );
+            // 记忆表里那条类型跟实际不符（多为旧版本 / 坏数据留下）：先忘掉，否则重建还会按老类型再判一次
+            this.#cache.forgetStreamType?.(match.slot.cacheKey);
             // 类型不符：主动重发该槽用正确类型重建（新 slotId）；本次(旧 slotId)返 null、其错误按 slotId 自动忽略
             this.#reissueStreamType(match.which, match.slot.slotId);
             return null;
@@ -1167,7 +1196,7 @@ export class SlotController {
         }
         sessionLog.record(
             'error',
-            `原生播放错误(${error.code}) ${match.slot.item.title} · platform=${match.slot.item.platform} · quality=${match.slot.quality}`,
+            `原生播放错误(${error.code}) ${match.slot.item.title} · platform=${match.slot.item.platform} · quality=${match.slot.quality} · ${error.message}`,
         );
         if (match.which === 'next') {
             // 次曲预取失败：只失效其源（best-effort）。真正恢复在它成为 current 时由原生补发的 onError(current) 驱动

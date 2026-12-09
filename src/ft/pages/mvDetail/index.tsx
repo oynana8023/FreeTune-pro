@@ -332,9 +332,6 @@ export default function MvDetail() {
                 />
             </View>
 
-            {/* 顶部渐隐，保证返回键与标题在亮画面上也看得清 */}
-            <View style={styles.topScrim} pointerEvents="none" />
-
             <View
                 style={[
                     styles.topBar,
@@ -367,13 +364,6 @@ export default function MvDetail() {
             {/* 底部渐隐 + 控制条（跟随抽屉高度上移） */}
             {(state === "playing" || state === "loading") && source ? (
                 <>
-                    <View
-                        style={[
-                            styles.bottomScrim,
-                            { bottom: isLandscape && !sheetOpen ? 0 : barBottom },
-                        ]}
-                        pointerEvents="none"
-                    />
                     <View
                         style={[styles.controlBar, { bottom: barBottom }]}>
                         <Pressable
@@ -644,14 +634,6 @@ const styles = responsiveStyles(() =>
         videoTablet: { position: "absolute", top: 0, alignSelf: "center" },
         /** 全屏时藏顶栏（保留占位不影响手势，靠 pointerEvents 关掉触摸） */
         hidden: { opacity: 0 },
-        topScrim: {
-            position: "absolute",
-            top: 0,
-            left: 0,
-            right: 0,
-            height: rpx(220),
-            backgroundColor: "rgba(0,0,0,0.42)",
-        },
         topBar: {
             position: "absolute",
             left: rpx(20),
@@ -670,18 +652,17 @@ const styles = responsiveStyles(() =>
             color: "#FFFFFF",
             fontSize: rpx(28),
             fontWeight: "600",
+            textShadowColor: "rgba(0,0,0,0.55)",
+            textShadowOffset: { width: 0, height: 1 },
+            textShadowRadius: 3,
         },
         topArtistText: {
             marginTop: rpx(4),
             color: "rgba(255,255,255,0.72)",
             fontSize: rpx(22),
-        },
-        bottomScrim: {
-            position: "absolute",
-            left: 0,
-            right: 0,
-            height: rpx(170),
-            backgroundColor: "rgba(0,0,0,0.38)",
+            textShadowColor: "rgba(0,0,0,0.55)",
+            textShadowOffset: { width: 0, height: 1 },
+            textShadowRadius: 3,
         },
         controlBar: {
             position: "absolute",
