@@ -1042,6 +1042,9 @@ export interface ILanguageData {
     "mv.hudVolume": string;
     "mv.hudBrightness": string;
     "mv.hudSpeed": string;
+    "mv.searchOnBili": string;
+    "mv.notFoundHint": string;
+    "mv.searchOnBiliFailed": string;
     "mv.fullscreen": string;
     "mv.exitFullscreen": string;
     "mv.commentsUnsupported": string;
