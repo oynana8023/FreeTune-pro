@@ -288,6 +288,17 @@ class NativeSystemModule(private val reactContext: ReactApplicationContext) :
         }
     }
 
+    override fun setScreenBrightness(value: Double) {
+        UiThreadUtil.runOnUiThread {
+            val activity = reactContext.currentActivity ?: return@runOnUiThread
+            val attrs = activity.window.attributes
+            attrs.screenBrightness =
+                if (value < 0) android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                else value.toFloat().coerceIn(0.01f, 1f)
+            activity.window.attributes = attrs
+        }
+    }
+
     private fun applyImmersiveSystemBars(enabled: Boolean) {
         UiThreadUtil.runOnUiThread {
             // 在真正执行的那一刻才取 Activity：JS 线程上先取再捕进闭包，会让进 / 出两次判空落在不同时刻

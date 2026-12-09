@@ -1039,6 +1039,9 @@ export interface ILanguageData {
     "mv.notFound": string;
     "mv.comments": string;
     "mv.hideComments": string;
+    "mv.hudVolume": string;
+    "mv.hudBrightness": string;
+    "mv.hudSpeed": string;
     "mv.fullscreen": string;
     "mv.exitFullscreen": string;
     "mv.commentsUnsupported": string;

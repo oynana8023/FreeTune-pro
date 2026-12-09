@@ -65,6 +65,14 @@ export interface Spec extends TurboModule {
      * iOS no-op（由 JS 侧按尺寸自适应）
      */
     setScreenOrientation(mode: string): void;
+
+    /**
+     * 播放页用手势调亮度：只改本应用窗口的亮度（Activity window attributes），不动系统亮度设置，
+     * 退出页面必须传 -1 还原（跟随系统），否则窗口会一直暗/亮
+     * value: 0.01~1（1 = 最亮），-1 = 还原系统
+     * iOS no-op
+     */
+    setScreenBrightness(value: number): void;
 }
 
 export default TurboModuleRegistry.getEnforcing<Spec>('NativeSystem');

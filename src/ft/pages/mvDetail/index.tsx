@@ -40,6 +40,7 @@ import { FlashList } from "@shopify/flash-list";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     ActivityIndicator,
+    BackHandler,
     Pressable,
     ScrollView,
     StyleSheet,
@@ -125,6 +126,16 @@ export default function MvDetail() {
     const [dragValue, setDragValue] = useState(0);
     const barWidthRef = useRef(0);
 
+    /** 控制条显隐：进页面先显示，4 秒无操作淡出；点画面中间可手动切 */
+    const [controlsVisible, setControlsVisible] = useState(true);
+    /** 倍速：不记忆，每次进页面都从 1.0 开始 */
+    const [rate, setRate] = useState(1);
+    const [speedMenuOpen, setSpeedMenuOpen] = useState(false);
+    const [volume, setVolume] = useState(1);
+    /** 亮度：null = 还没调过（不动系统，避免一进页面就压暗） */
+    const [brightness, setBrightness] = useState<number | null>(null);
+    const [hud, setHud] = useState<string | null>(null);
+
     const isLandscape = orientation === "horizontal";
     const shortSide = Math.min(width, height);
     const isTablet = shortSide >= 600;
@@ -206,17 +217,19 @@ export default function MvDetail() {
      */
     const toggleFullscreen = useCallback(() => {
         const next = !full;
-        setFull(next);
         if (next) {
-            setSheetOpen(false);
+            prevSheet.current = sheetOpen;
         }
+        setFull(next);
+        setSheetOpen(next ? false : prevSheet.current);
         try {
             NativeSystem.setScreenOrientation(next ? "landscape" : "auto");
             NativeSystem.setImmersiveSystemBars(true);
         } catch {
             // ignore
         }
-    }, [full]);
+        setControlsVisible(true);
+    }, [full, sheetOpen]);
 
     const total = duration || Number(mvItem?.duration ?? 0) || 0;
     const progress = total > 0 ? Math.min(1, current / total) : 0;
@@ -269,6 +282,208 @@ export default function MvDetail() {
         );
     }, [isLandscape, sheetOpen, full, sheetHeight, insets.bottom, height, portraitStageH]);
 
+    // —— 控制条显隐 / 手势 / 倍速 ——
+
+    const controlsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const hudTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const rateBeforeHold = useRef(1);
+    /** 全屏前的抽屉状态：退出全屏要还原 */
+    const prevSheet = useRef(sheetOpen);
+    const gesture = useRef({
+        zone: "mid" as "left" | "mid" | "right",
+        startY: 0,
+        startVolume: 1,
+        startBrightness: 0.5,
+        moved: false,
+        hold: false,
+        startedAt: 0,
+    });
+
+    const clearControlsTimer = useCallback(() => {
+        if (controlsTimer.current) {
+            clearTimeout(controlsTimer.current);
+            controlsTimer.current = null;
+        }
+    }, []);
+
+    const flashHud = useCallback((text: string) => {
+        setHud(text);
+        if (hudTimer.current) {
+            clearTimeout(hudTimer.current);
+        }
+        hudTimer.current = setTimeout(() => setHud(null), 900);
+    }, []);
+
+    /** 4 秒无操作自动清屏；暂停 / 加载失败 / 倍速菜单打开时不隐藏 */
+    const scheduleHide = useCallback(() => {
+        clearControlsTimer();
+        if (state !== "playing" || paused || speedMenuOpen) {
+            return;
+        }
+        controlsTimer.current = setTimeout(() => {
+            setControlsVisible(false);
+            setSpeedMenuOpen(false);
+        }, 4000);
+    }, [state, paused, speedMenuOpen, clearControlsTimer]);
+
+    useEffect(() => {
+        scheduleHide();
+        return clearControlsTimer;
+    }, [scheduleHide, clearControlsTimer]);
+
+    const revealControls = useCallback(() => {
+        setControlsVisible(true);
+        scheduleHide();
+    }, [scheduleHide]);
+
+    const toggleControls = useCallback(() => {
+        setControlsVisible(prev => {
+            if (prev) {
+                clearControlsTimer();
+                return false;
+            }
+            scheduleHide();
+            return true;
+        });
+    }, [clearControlsTimer, scheduleHide]);
+
+    // 亮度只改本窗口，退出页面必须还原系统
+    useEffect(() => {
+        if (brightness === null) {
+            return;
+        }
+        try {
+            NativeSystem.setScreenBrightness(brightness);
+        } catch {
+            // 原生桥不可用时忽略
+        }
+    }, [brightness]);
+    useEffect(
+        () => () => {
+            try {
+                NativeSystem.setScreenBrightness(-1);
+            } catch {
+                // ignore
+            }
+            if (controlsTimer.current) clearTimeout(controlsTimer.current);
+            if (hudTimer.current) clearTimeout(hudTimer.current);
+            if (holdTimer.current) clearTimeout(holdTimer.current);
+        },
+        [],
+    );
+
+    /** 手势层：左 40% 上下滑=音量，右 40%=亮度，中间 20% 只做点按开关；边缘按住 320ms 进 2 倍速 */
+    const onGestureGrant = (e: any) => {
+        const { locationX, locationY } = e.nativeEvent;
+        const zone =
+            locationX < width * 0.4
+                ? "left"
+                : locationX > width * 0.6
+                  ? "right"
+                  : "mid";
+        gesture.current = {
+            zone,
+            startY: locationY,
+            startVolume: volume,
+            startBrightness: brightness ?? 0.5,
+            moved: false,
+            hold: false,
+            startedAt: Date.now(),
+        };
+        clearControlsTimer();
+        if (holdTimer.current) {
+            clearTimeout(holdTimer.current);
+            holdTimer.current = null;
+        }
+        if (zone !== "mid") {
+            holdTimer.current = setTimeout(() => {
+                const g = gesture.current;
+                if (!g.moved && !g.hold) {
+                    g.hold = true;
+                    rateBeforeHold.current = rate;
+                    setRate(2);
+                    flashHud(t("mv.hudSpeed", { n: "2" }));
+                }
+            }, 320);
+        }
+    };
+
+    const onGestureMove = (e: any) => {
+        const g = gesture.current;
+        const dy = e.nativeEvent.locationY - g.startY;
+        if (Math.abs(dy) > 10) {
+            g.moved = true;
+            if (holdTimer.current) {
+                clearTimeout(holdTimer.current);
+                holdTimer.current = null;
+            }
+        }
+        if (g.hold) {
+            return;
+        }
+        const span = Math.max(1, height * 0.55);
+        if (g.zone === "left") {
+            const next = Math.max(
+                0,
+                Math.min(1, g.startVolume - dy / span),
+            );
+            setVolume(next);
+            flashHud(t("mv.hudVolume", { n: String(Math.round(next * 100)) }));
+        } else if (g.zone === "right") {
+            const next = Math.max(
+                0.01,
+                Math.min(1, g.startBrightness - dy / span),
+            );
+            setBrightness(next);
+            flashHud(t("mv.hudBrightness", { n: String(Math.round(next * 100)) }));
+        }
+    };
+
+    const onGestureRelease = () => {
+        const g = gesture.current;
+        if (holdTimer.current) {
+            clearTimeout(holdTimer.current);
+            holdTimer.current = null;
+        }
+        if (g.hold) {
+            g.hold = false;
+            setRate(rateBeforeHold.current || 1);
+            revealControls();
+            return;
+        }
+        const elapsed = Date.now() - g.startedAt;
+        if (g.zone === "mid" && !g.moved && elapsed < 500) {
+            toggleControls();
+        } else if (g.moved) {
+            revealControls();
+        }
+        g.moved = false;
+    };
+
+    // 全屏是一级：返回只退全屏，不回上一路由
+    useEffect(() => {
+        const sub = BackHandler.addEventListener(
+            "hardwareBackPress",
+            () => {
+                if (full) {
+                    setFull(false);
+                    setSheetOpen(prevSheet.current);
+                    try {
+                        NativeSystem.setScreenOrientation("auto");
+                    } catch {
+                        // ignore
+                    }
+                    return true;
+                }
+                return false;
+            },
+        );
+        return () => {
+            sub.remove();
+        };
+    }, [full]);
+
 
     if (!mvItem) {
         return (
@@ -306,6 +521,8 @@ export default function MvDetail() {
                     resizeMode="contain"
                     paused={paused || !source}
                     controls={false}
+                    volume={volume}
+                    rate={rate}
                     playInBackground={false}
                     progressUpdateInterval={250}
                     onProgress={(e: any) => {
@@ -330,15 +547,32 @@ export default function MvDetail() {
                         setState("error");
                     }}
                 />
+
+                {/* 手势层：不挡按钮（按钮在它之上渲染），只接视频区域的手势与点按 */}
+                <View
+                    style={StyleSheet.absoluteFill}
+                    onStartShouldSetResponder={() => true}
+                    onMoveShouldSetResponder={() => true}
+                    onResponderGrant={onGestureGrant}
+                    onResponderMove={onGestureMove}
+                    onResponderRelease={onGestureRelease}
+                    onResponderTerminate={onGestureRelease}
+                />
+
+                {hud ? (
+                    <View style={styles.hud} pointerEvents="none">
+                        <ThemeText style={styles.hudText}>{hud}</ThemeText>
+                    </View>
+                ) : null}
             </View>
 
             <View
                 style={[
                     styles.topBar,
                     { top: insets.top + rpx(8) },
-                    full ? styles.hidden : null,
+                    controlsVisible ? null : styles.hidden,
                 ]}
-                pointerEvents={full ? "none" : "auto"}>
+                pointerEvents={controlsVisible ? "auto" : "none"}>
                 <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={t("common.back")}
@@ -364,8 +598,42 @@ export default function MvDetail() {
             {/* 底部渐隐 + 控制条（跟随抽屉高度上移） */}
             {(state === "playing" || state === "loading") && source ? (
                 <>
+                    {controlsVisible && speedMenuOpen ? (
+                        <View
+                            style={[
+                                styles.speedMenu,
+                                { bottom: barBottom + rpx(70) },
+                            ]}>
+                            {[0.5, 0.75, 1, 1.25, 1.5, 2].map(v => (
+                                <Pressable
+                                    key={v}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`${v}x`}
+                                    onPress={() => {
+                                        setRate(v);
+                                        setSpeedMenuOpen(false);
+                                        revealControls();
+                                    }}
+                                    style={[
+                                        styles.speedItem,
+                                        rate === v
+                                            ? styles.speedItemActive
+                                            : null,
+                                    ]}>
+                                    <ThemeText style={styles.speedText}>
+                                        {v}x
+                                    </ThemeText>
+                                </Pressable>
+                            ))}
+                        </View>
+                    ) : null}
                     <View
-                        style={[styles.controlBar, { bottom: barBottom }]}>
+                        style={[
+                            styles.controlBar,
+                            { bottom: barBottom },
+                            controlsVisible ? null : styles.hidden,
+                        ]}
+                        pointerEvents={controlsVisible ? "auto" : "none"}>
                         <Pressable
                             accessibilityRole="button"
                             accessibilityLabel={t("musicBar.playPause")}
@@ -459,6 +727,19 @@ export default function MvDetail() {
                                 size={rpx(34)}
                                 color="#FFFFFF"
                             />
+                        </Pressable>
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`${rate}x`}
+                            hitSlop={8}
+                            onPress={() => {
+                                setSpeedMenuOpen(v => !v);
+                                revealControls();
+                            }}
+                            style={styles.ctrlBtn}>
+                            <ThemeText style={styles.rateText}>
+                                {rate}x
+                            </ThemeText>
                         </Pressable>
                         <Pressable
                             accessibilityRole="button"
@@ -680,6 +961,34 @@ const styles = responsiveStyles(() =>
             justifyContent: "center",
         },
         timeText: { color: "#FFFFFF", fontSize: rpx(20), opacity: 0.85 },
+        rateText: { color: "#FFFFFF", fontSize: rpx(22), fontWeight: "600" },
+        speedMenu: {
+            position: "absolute",
+            left: rpx(20),
+            right: rpx(20),
+            flexDirection: "row",
+            justifyContent: "center",
+            alignItems: "center",
+        },
+        speedItem: {
+            paddingHorizontal: rpx(18),
+            paddingVertical: rpx(10),
+            marginHorizontal: rpx(4),
+            borderRadius: rpx(12),
+            backgroundColor: "rgba(0,0,0,0.35)",
+        },
+        speedItemActive: { backgroundColor: "rgba(255,255,255,0.28)" },
+        speedText: { color: "#FFFFFF", fontSize: rpx(22) },
+        hud: {
+            position: "absolute",
+            alignSelf: "center",
+            top: "42%",
+            paddingHorizontal: rpx(24),
+            paddingVertical: rpx(10),
+            borderRadius: rpx(12),
+            backgroundColor: "rgba(0,0,0,0.45)",
+        },
+        hudText: { color: "#FFFFFF", fontSize: rpx(24) },
         barHit: {
             flex: 1,
             height: rpx(48),
