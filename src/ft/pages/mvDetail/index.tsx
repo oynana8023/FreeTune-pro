@@ -40,7 +40,6 @@ import { FlashList } from "@shopify/flash-list";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     ActivityIndicator,
-    Modal,
     Pressable,
     ScrollView,
     StyleSheet,
@@ -104,9 +103,6 @@ export default function MvDetail() {
     const orientation = useOrientation();
     const { width, height } = useWindowSize();
     const videoRef = useRef<VideoRef>(null);
-    /** 全屏浮层里的第二个播放器：独立 ref，进出全屏靠 resumeRef 对齐进度 */
-    const fullVideoRef = useRef<VideoRef>(null);
-    const resumeRef = useRef(0);
     /** 沉浸式下 insets 仍给顶部留一点呼吸，避免标题贴边 */
     const insets = useSafeAreaInsets();
 
@@ -202,16 +198,15 @@ export default function MvDetail() {
         };
     }, []);
 
-    /** 全屏键：进真正的整屏全屏（Modal 覆盖侧栏与页面外壳），锁横屏 */
+    /**
+     * 全屏键：MV 页本身已占满整个窗口（DesktopShell 对 MV 路由隐藏侧栏），
+     * 所以全屏 = 锁横屏 + 藏顶栏 / 评论抽屉，画面自然铺满整块屏幕
+     */
     const toggleFullscreen = useCallback(() => {
         const next = !full;
-        resumeRef.current = current;
         setFull(next);
         if (next) {
             setSheetOpen(false);
-        } else {
-            // 退出全屏：把内层视频对齐到浮层里播到的位置
-            setTimeout(() => videoRef.current?.seek(current), 0);
         }
         try {
             NativeSystem.setScreenOrientation(next ? "landscape" : "auto");
@@ -219,7 +214,7 @@ export default function MvDetail() {
         } catch {
             // ignore
         }
-    }, [full, current]);
+    }, [full]);
 
     const total = duration || Number(mvItem?.duration ?? 0) || 0;
     const progress = total > 0 ? Math.min(1, current / total) : 0;
@@ -274,15 +269,15 @@ export default function MvDetail() {
                         : undefined
                 }
                 style={
-                    isTablet
-                        ? [
+                    full || !isTablet
+                        ? styles.videoFill
+                        : [
                               styles.videoTablet,
                               { width: Math.min(width, 1280), height },
                           ]
-                        : styles.videoFill
                 }
                 resizeMode="contain"
-                paused={paused || full || !source}
+                paused={paused || !source}
                 controls={false}
                 playInBackground={false}
                 progressUpdateInterval={250}
@@ -338,7 +333,7 @@ export default function MvDetail() {
             </View>
 
             {/* 底部渐隐 + 控制条（跟随抽屉高度上移） */}
-            {!full && (state === "playing" || state === "loading") && source ? (
+            {(state === "playing" || state === "loading") && source ? (
                 <>
                     <View
                         style={[
@@ -602,144 +597,6 @@ export default function MvDetail() {
                 </View>
             ) : null}
 
-            {/* 真全屏浮层：Modal 盖住整个屏幕（含桌面侧栏），只留画面与浮层控制条 */}
-            <Modal
-                visible={full}
-                transparent={false}
-                animationType="fade"
-                statusBarTranslucent
-                presentationStyle="fullScreen"
-                supportedOrientations={["portrait", "landscape-left", "landscape-right"]}
-                onRequestClose={toggleFullscreen}>
-                <View style={styles.fullRoot}>
-                    {source ? (
-                        <Video
-                            ref={fullVideoRef}
-                            source={{ uri: source.uri, headers: source.headers }}
-                            style={StyleSheet.absoluteFill}
-                            resizeMode="contain"
-                            paused={paused || !source}
-                            controls={false}
-                            playInBackground={false}
-                            progressUpdateInterval={250}
-                            onLoad={(e: any) => {
-                                setState("playing");
-                                setDuration(Number(e?.duration ?? 0));
-                                if (resumeRef.current > 0) {
-                                    fullVideoRef.current?.seek(
-                                        resumeRef.current,
-                                    );
-                                }
-                            }}
-                            onProgress={(e: any) => {
-                                if (dragging) return;
-                                setCurrent(Number(e?.currentTime ?? 0));
-                            }}
-                            onEnd={() => {
-                                setPaused(true);
-                                setCurrent(total);
-                            }}
-                            onError={(e: any) => {
-                                setFailed(
-                                    String(
-                                        e?.error?.localizedDescription ??
-                                            t("mv.error"),
-                                    ),
-                                );
-                                setState("error");
-                            }}
-                        />
-                    ) : null}
-
-                    {/* 顶部：返回 + 标题（不遮画面中央） */}
-                    <View style={[styles.fullTop, { top: insets.top + rpx(10) }]}>
-                        <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={t("common.back")}
-                            hitSlop={12}
-                            onPress={() => navigation.goBack()}
-                            style={styles.backBtn}>
-                            <Icon name="arrow-left" size={rpx(36)} color="#FFFFFF" />
-                        </Pressable>
-                        <ThemeText numberOfLines={1} style={styles.fullTitle}>
-                            {mvItem.title}
-                        </ThemeText>
-                    </View>
-
-                    <View
-                        style={[
-                            styles.fullBar,
-                            { paddingBottom: insets.bottom + rpx(12) },
-                        ]}>
-                        <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={t("musicBar.playPause")}
-                            hitSlop={10}
-                            onPress={() => setPaused(p => !p)}
-                            style={styles.ctrlBtn}>
-                            <Icon
-                                name={paused ? "play" : "pause"}
-                                size={rpx(40)}
-                                color="#FFFFFF"
-                            />
-                        </Pressable>
-                        <ThemeText style={styles.timeText}>
-                            {fmt(current)}
-                        </ThemeText>
-                        <Pressable
-                            style={styles.barHit}
-                            onLayout={e => {
-                                barWidthRef.current =
-                                    e.nativeEvent.layout.width;
-                            }}
-                            onPress={e => {
-                                const w = barWidthRef.current;
-                                if (!w || !total) return;
-                                const ratio = Math.max(
-                                    0,
-                                    Math.min(1, e.nativeEvent.locationX / w),
-                                );
-                                const target = ratio * total;
-                                setCurrent(target);
-                                fullVideoRef.current?.seek(target);
-                            }}>
-                            <View style={styles.barTrack}>
-                                <View
-                                    style={[
-                                        styles.barFill,
-                                        {
-                                            width: `${Math.round(
-                                                shownProgress * 100,
-                                            )}%`,
-                                        },
-                                    ]}
-                                />
-                                <View
-                                    style={[
-                                        styles.barDot,
-                                        {
-                                            left: `${Math.round(
-                                                shownProgress * 100,
-                                            )}%`,
-                                        },
-                                    ]}
-                                />
-                            </View>
-                        </Pressable>
-                        <ThemeText style={styles.timeText}>
-                            {fmt(total)}
-                        </ThemeText>
-                        <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={t("mv.exitFullscreen")}
-                            hitSlop={10}
-                            onPress={toggleFullscreen}
-                            style={styles.ctrlBtn}>
-                            <FullscreenGlyph size={rpx(34)} active />
-                        </Pressable>
-                    </View>
-                </View>
-            </Modal>
         </View>
     );
 }
@@ -757,29 +614,6 @@ const styles = responsiveStyles(() =>
         videoTablet: { position: "absolute", top: 0, alignSelf: "center" },
         /** 全屏时藏顶栏（保留占位不影响手势，靠 pointerEvents 关掉触摸） */
         hidden: { opacity: 0 },
-        fullRoot: { flex: 1, backgroundColor: "#000" },
-        fullTop: {
-            position: "absolute",
-            left: 0,
-            right: 0,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: rpx(12),
-            paddingHorizontal: rpx(16),
-        },
-        fullTitle: { flex: 1, color: "#FFFFFF", fontSize: rpx(28) },
-        fullBar: {
-            position: "absolute",
-            left: 0,
-            right: 0,
-            bottom: 0,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: rpx(10),
-            paddingHorizontal: rpx(20),
-            paddingTop: rpx(10),
-            backgroundColor: "rgba(0,0,0,0.45)",
-        },
         topScrim: {
             position: "absolute",
             top: 0,

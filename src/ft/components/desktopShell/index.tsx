@@ -23,6 +23,7 @@ export function useInDesktopShell(): boolean {
 const IMMERSIVE_ROUTES = new Set<string>([
     ROUTE_PATH.MUSIC_DETAIL,
     ROUTE_PATH.LYRIC_DETAIL,
+    ROUTE_PATH.MV_DETAIL,
 ]);
 
 /**
