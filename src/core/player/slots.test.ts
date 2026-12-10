@@ -2297,3 +2297,57 @@ describe('SlotController · 用户点歌失败不许自己跳走', () => {
         expect(hooks.onPlaybackStarted).toHaveBeenCalled();
     });
 });
+
+describe('SlotController · 取源对账兜底', () => {
+    it('slotId 脱同步但 cacheKey 命中：沿用账本槽解析，仍能拿回完整曲目', async () => {
+        const resolve = jest.fn().mockResolvedValue({ ok: true, source: okSource });
+        const { controller, hooks } = makeController(RepeatMode.Queue, {
+            resolve,
+        } as unknown as Partial<SourceResolver>);
+        await controller.setup();
+        await controller.play(A, { userInitiated: false });
+        const current = lastSetAudio().item;
+
+        // 原生回带一个过期的 occurrence 号，但 cacheKey 与账本当前槽一致
+        const drifted = { ...current, slotId: 999_999 };
+        const source = await capturedResolveSource()(drifted);
+        await flush();
+
+        expect(source).not.toBeNull();
+        // 用的是账本里的完整曲目（含 AudioItem 里没有的字段，如排序/来源信息），而非按回带瘦信息重拼
+        expect(resolve).toHaveBeenCalledWith(
+            A,
+            'standard',
+            expect.objectContaining({ allowSimilarFallback: true }),
+        );
+        expect(hooks.onError).not.toHaveBeenCalled();
+        expect(controller).toBeDefined();
+    });
+
+    it('slotId 与 cacheKey 都对不上：按原生回带的曲目本身解析（不拿当前槽顶包）', async () => {
+        const resolve = jest.fn().mockResolvedValue({ ok: true, source: okSource });
+        const { controller } = makeController(RepeatMode.Queue, {
+            resolve,
+        } as unknown as Partial<SourceResolver>);
+        await controller.setup();
+        await controller.play(A, { userInitiated: false });
+
+        const stranger: AudioItem = {
+            platform: 'qq',
+            id: 'qq:stranger',
+            slotId: 999_998,
+            cacheKey: '["qq","qq:stranger","standard"]',
+            title: '陌生曲',
+            artist: '陌生人',
+        };
+        const source = await capturedResolveSource()(stranger);
+        await flush();
+
+        expect(source).not.toBeNull();
+        expect(resolve).toHaveBeenCalledWith(
+            expect.objectContaining({ platform: 'qq', id: 'qq:stranger' }),
+            'standard',
+            expect.anything(),
+        );
+    });
+});

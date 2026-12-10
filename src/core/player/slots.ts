@@ -448,7 +448,19 @@ export class SlotController {
         }
         // 诊断：后台解析耗时会写进「取源失败」日志，用于判断是音源缺失还是被系统挂起
         const startedAt = Date.now();
-        const match = this.#slotBySlotId(audioItem.slotId);
+        // 先按 occurrence 号认，认不到再按 cacheKey（= platform+id+quality）认。
+        // 账本里挂着的槽就是这次 load 的那一首：cacheKey 命中说明只是 slotId 脱同步，
+        // 此时必须沿用账本槽（保住 which / prefetch / userInitiated 语义），不能掉进 orphan 无账本分支。
+        let match = this.#slotBySlotId(audioItem.slotId);
+        if (!match && audioItem.cacheKey) {
+            match = this.#slotByCacheKey(audioItem.cacheKey);
+            if (match) {
+                sessionLog.record(
+                    'player',
+                    `取源对账按 cacheKey 兜底命中(${match.which}) 回带 slotId=${String(audioItem.slotId)} · 账本 slotId=${String(match.slot.slotId)}`,
+                );
+            }
+        }
         // 账本里查不到这个 slotId（换歌时序 / 旧 load）：**按原生带来的曲目本身解析**。
         // 绝不能拿「当前槽」顶包——那会把上一首的源喂给新歌（播错歌 + 字节缓存按错 cacheKey 拼 → 403/416）。
         const orphanItem = match
@@ -463,9 +475,10 @@ export class SlotController {
                   duration: audioItem.duration,
               } as MusicItem);
         if (orphanItem) {
+            // 带上账本真实号：能一眼看出是「号发错了」还是「账本已换歌」
             sessionLog.record(
                 'error',
-                `取源对账失败(slotId=${String(audioItem.slotId)}) 按请求曲目解析：${orphanItem.title} · id=${orphanItem.id}`,
+                `取源对账失败(slotId=${String(audioItem.slotId)}) 按请求曲目解析：${orphanItem.title} · id=${orphanItem.id} · 账本 current=${String(this.#current?.slotId)} next=${String(this.#next?.slotId)}`,
             );
         }
         let outcome: Awaited<ReturnType<SourceResolver['resolve']>>;
@@ -1207,6 +1220,22 @@ export class SlotController {
             artwork: promoted.artwork,
             duration: promoted.duration,
         } as MusicItem;
+    }
+
+    /** 按 cacheKey 认槽：slotId 脱同步（旧 load / 重建换了号）时的兜底，语义与按号认等价 */
+    #slotByCacheKey(
+        cacheKey: string | undefined,
+    ): { slot: Slot; which: 'current' | 'next' } | null {
+        if (!cacheKey) {
+            return null;
+        }
+        if (this.#current?.cacheKey === cacheKey) {
+            return { slot: this.#current, which: 'current' };
+        }
+        if (this.#next?.cacheKey === cacheKey) {
+            return { slot: this.#next, which: 'next' };
+        }
+        return null;
     }
 
     #slotBySlotId(
