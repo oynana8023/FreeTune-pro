@@ -46,7 +46,18 @@ export async function installExtension(): Promise<{ message: string }> {
 
 export async function uninstallExtension(): Promise<void> {
     try {
-        await pluginManager.uninstallPlugin(EXTENSION_PLATFORM);
+        // 旧接口 uninstallPlugin("kugou-lite") 会把这个字符串当成插件 hash 去查，
+        // 而 hash 是内容哈希、不是 platform，永远查不到 → 卸载变空操作。
+        // 这里按 platform 取到实体再卸载（实体里带 raw，能落到核心 uninstall）。
+        const target = pluginManager.getByPlatform(EXTENSION_PLATFORM);
+        if (!target) {
+            return;
+        }
+        await pluginManager.uninstallPlugin(target);
+        // 卸载完还查得到就如实报错，不能嘴上说「未安装」、实际还挂着
+        if (pluginManager.getByPlatform(EXTENSION_PLATFORM)) {
+            throw new Error('插件还在，卸载未完成，请重试');
+        }
     } finally {
         clearCookie();
     }

@@ -2,7 +2,7 @@
 import { getOrCreateMMKV } from '@/infra/storage';
 
 /** 条款实质更新时改这个版本号，老用户会重新看到须知 */
-export const CONSENT_VERSION = '2026-12-11-v1';
+export const CONSENT_VERSION = '2026-12-11-v2';
 
 const KEY_VERSION = 'legal.consentVersion';
 
