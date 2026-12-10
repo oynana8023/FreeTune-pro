@@ -1,7 +1,7 @@
 /**
  * 酷狗音乐概念版账号页（扩展包安装后才出现在设置里）
  *
- * 三块：登录（扫码 / 手机号验证码）、登录态与签到、退出登录。
+ * 三块：登录（酷狗扫码 / 微信扫码）、登录态与签到、退出登录。
  * 登录成功把 token 写进插件变量并做一次取链自检，确保“能登录”等于“真能播”。
  */
 import AppBar from "@ft/base/appBar";
@@ -9,13 +9,12 @@ import ConceptBackground from "@ft/base/conceptBackground";
 import StatusBar from "@ft/base/statusBar";
 import ThemeText from "@ft/base/themeText";
 import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
-import HumanCheck from "@ft/components/humanCheck";
 import { useI18N } from "@ft/i18n";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import Toast from "@ft/utils/toast";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { pushCookieToPlugin } from "@/ft/extensions/kugouLite";
 import {
@@ -23,13 +22,11 @@ import {
     dailyCheckIn,
     fetchAccount,
     lastCheckIn,
-    loginBySms,
     qrCreate,
     qrPoll,
     readCookie,
     saveCookie,
     selfCheck,
-    sendSmsCode,
     wxLogin,
     wxQrCreate,
     wxQrPoll,
@@ -51,7 +48,6 @@ export default function KugouLiteAccount() {
 
     const [cookie, setCookie] = useState<KugouCookie | null>(readCookie());
     const [account, setAccount] = useState<AccountInfo | null>(null);
-    const [busy, setBusy] = useState(false);
     const [checking, setChecking] = useState(false);
 
     const [qrPhase, setQrPhase] = useState<QrPhase>("idle");
@@ -60,10 +56,6 @@ export default function KugouLiteAccount() {
     const qrStartedAt = useRef(0);
     const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    const [mobile, setMobile] = useState("");
-    const [code, setCode] = useState("");
-    const [codeSent, setCodeSent] = useState(false);
-    const [countdown, setCountdown] = useState(0);
 
     const [wxPhase, setWxPhase] = useState<QrPhase>("idle");
     const [wxContent, setWxContent] = useState("");
@@ -71,8 +63,6 @@ export default function KugouLiteAccount() {
     const wxTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const [checkInRecord, setCheckInRecord] = useState(lastCheckIn());
-    /** 短信属于敏感动作：必须先过本地人机验证 */
-    const [humanVisible, setHumanVisible] = useState(false);
 
     const stopPolling = useCallback(() => {
         if (pollTimer.current) {
@@ -87,7 +77,6 @@ export default function KugouLiteAccount() {
             pushCookieToPlugin();
             setCookie(readCookie());
             setQrPhase("idle");
-            setBusy(false);
             Toast.success(t("kugouLite.loginSuccess"));
             try {
                 const ok = await selfCheck();
@@ -253,62 +242,6 @@ export default function KugouLiteAccount() {
             stopWxPoll();
         };
     }, [stopPolling, stopWxPoll]);
-
-    useEffect(() => {
-        if (countdown <= 0) {
-            return;
-        }
-        const timer = setTimeout(() => setCountdown(value => value - 1), 1000);
-        return () => clearTimeout(timer);
-    }, [countdown]);
-
-    const handleSendCode = useCallback(async () => {
-        if (!/^1\d{10}$/.test(mobile)) {
-            Toast.warn(t("kugouLite.mobileInvalid"));
-            return;
-        }
-        // 先要人机验证，确认是真人操作再发短信
-        setHumanVisible(true);
-        return;
-    }, [mobile, t]);
-
-    const doSendCode = useCallback(async () => {
-        setHumanVisible(false);
-        setBusy(true);
-        try {
-            await sendSmsCode(mobile);
-            setCodeSent(true);
-            setCountdown(60);
-            Toast.success(t("kugouLite.codeSent"));
-        } catch (error) {
-            Toast.warn((error as Error).message);
-        } finally {
-            setBusy(false);
-        }
-    }, [mobile, t]);
-
-    const handleSmsLogin = useCallback(async () => {
-        if (!/^1\d{10}$/.test(mobile)) {
-            Toast.warn(t("kugouLite.mobileInvalid"));
-            return;
-        }
-        if (!code.trim()) {
-            Toast.warn(t("kugouLite.codeEmpty"));
-            return;
-        }
-        setBusy(true);
-        try {
-            const result = await loginBySms(mobile, code.trim());
-            await finishLogin(result.token, result.userid);
-            // 手机号与验证码只用于本次登录，成功后立刻从内存清掉
-            setCode("");
-            setMobile("");
-        } catch (error) {
-            Toast.warn((error as Error).message);
-        } finally {
-            setBusy(false);
-        }
-    }, [code, finishLogin, mobile, t]);
 
     const handleCheckIn = useCallback(async () => {
         setChecking(true);
@@ -491,56 +424,6 @@ export default function KugouLiteAccount() {
                             ) : null}
                         </View>
 
-                        {/* 手机号登录 */}
-                        <View style={[styles.card, { backgroundColor: palette.surfaceGlass }]}>
-                            <ThemeText style={styles.sectionTitle}>
-                                {t("kugouLite.smsTitle")}
-                            </ThemeText>
-                            <TextInput
-                                value={mobile}
-                                onChangeText={setMobile}
-                                keyboardType="number-pad"
-                                maxLength={11}
-                                placeholder={t("kugouLite.mobilePlaceholder")}
-                                placeholderTextColor={palette.textTertiary}
-                                style={[styles.input, { color: palette.text, borderColor: palette.divider }]}
-                            />
-                            <View style={styles.row}>
-                                <TextInput
-                                    value={code}
-                                    onChangeText={setCode}
-                                    keyboardType="number-pad"
-                                    maxLength={6}
-                                    placeholder={t("kugouLite.codePlaceholder")}
-                                    placeholderTextColor={palette.textTertiary}
-                                    style={[styles.input, styles.codeInput, { color: palette.text, borderColor: palette.divider }]}
-                                />
-                                <Pressable
-                                    disabled={busy || countdown > 0}
-                                    onPress={handleSendCode}
-                                    style={[styles.secondaryBtn, { borderColor: palette.divider, opacity: countdown > 0 ? 0.5 : 1 }]}>
-                                    <ThemeText style={styles.secondaryText}>
-                                        {countdown > 0
-                                            ? t("kugouLite.resendIn", { sec: countdown })
-                                            : codeSent
-                                                ? t("kugouLite.resend")
-                                                : t("kugouLite.sendCode")}
-                                    </ThemeText>
-                                </Pressable>
-                            </View>
-                            <Pressable
-                                disabled={busy}
-                                onPress={handleSmsLogin}
-                                style={[styles.primaryBtn, { backgroundColor: palette.accent, opacity: busy ? 0.6 : 1 }]}>
-                                {busy ? (
-                                    <ActivityIndicator size="small" color="#fff" />
-                                ) : (
-                                    <ThemeText style={styles.primaryText}>
-                                        {t("kugouLite.smsLogin")}
-                                    </ThemeText>
-                                )}
-                            </Pressable>
-                        </View>
                     </>
                 ) : null}
 
@@ -548,11 +431,6 @@ export default function KugouLiteAccount() {
                     {t("kugouLite.footer")}
                 </ThemeText>
             </ScrollView>
-            <HumanCheck
-                visible={humanVisible}
-                onCancel={() => setHumanVisible(false)}
-                onPass={doSendCode}
-            />
         </VerticalSafeAreaView>
     );
 }

@@ -16,7 +16,6 @@ const WEB_SALT = 'NVPh5oo715z5DIWAeQlhMDsWXXQV4hwt';
 const UA = 'Android15-1070-11083-46-0-DiscoveryDRADProtocol-wifi';
 const GATEWAY = 'https://gateway.kugou.com';
 const LOGIN_BASE = 'https://loginserviceretry.kugou.com';
-const SMS_BASE = 'https://gateway.kugou.com';
 const QR_BASE = 'https://login-user.kugou.com';
 const SRCAPPID = 2919;
 
@@ -303,193 +302,6 @@ export async function qrPoll(key: string): Promise<QrState> {
     };
 }
 
-/* ------------------------------ 微信扫码登录 ------------------------------ */
-
-/** 概念版在微信开放平台的 appid/secret（服务端只做换 token，不落用户数据） */
-const WX_APPID = 'wx72b795aca60ad321';
-const WX_SECRET = '33e486041e5e25729a4e3d2da7502f9a';
-const WX_API = 'https://api.weixin.qq.com';
-const WX_OPEN = 'https://open.weixin.qq.com';
-
-export interface WxQr {
-    uuid: string;
-    content: string;
-}
-
-/** 生成微信扫码二维码：公众号 ticket → qrconnect uuid */
-export async function wxQrCreate(): Promise<WxQr> {
-    const tokenText = await httpText(
-        `${WX_API}/cgi-bin/token?grant_type=client_credential&appid=${WX_APPID}&secret=${WX_SECRET}`,
-    );
-    const tokenData = JSON.parse(tokenText);
-    if (!tokenData?.access_token) {
-        throw new Error(tokenData?.errmsg || '[kugou] 微信登录初始化失败');
-    }
-    const ticketText = await httpText(
-        `${WX_API}/cgi-bin/ticket/getticket?access_token=${tokenData.access_token}&type=2`,
-    );
-    const ticketData = JSON.parse(ticketText);
-    if (ticketData?.errcode !== 0 || !ticketData?.ticket) {
-        throw new Error(ticketData?.errmsg || '[kugou] 微信票据获取失败');
-    }
-    const timestamp = Date.now();
-    const noncestr = md5(randomText(16));
-    const signature = CryptoJS.SHA1(
-        `appid=${WX_APPID}&noncestr=${noncestr}&sdk_ticket=${ticketData.ticket}&timestamp=${timestamp}`,
-    ).toString();
-    const connectText = await httpText(
-        `${WX_OPEN}/connect/sdk/qrconnect?appid=${WX_APPID}&noncestr=${noncestr}&timestamp=${timestamp}&scope=snsapi_userinfo&signature=${signature}`,
-    );
-    const connect = JSON.parse(connectText);
-    if (connect?.errcode !== 0 || !connect?.uuid) {
-        throw new Error(connect?.errmsg || '[kugou] 微信二维码生成失败');
-    }
-    return {
-        uuid: connect.uuid,
-        content: `${WX_OPEN}/connect/confirm?uuid=${connect.uuid}`,
-    };
-}
-
-export interface WxState {
-    /** 408 等待扫码 / 404 已扫待确认 / 405 已确认（带 wxCode）/ 402 过期 */
-    code: number;
-    wxCode?: string;
-}
-
-/** 长轮询扫码状态（微信侧约 25 秒一次返回） */
-export async function wxQrPoll(uuid: string): Promise<WxState> {
-    const text = await httpText(
-        `https://long.open.weixin.qq.com/connect/l/qrconnect?f=json&uuid=${uuid}`,
-        { timeout: 30000 },
-    );
-    let data: any;
-    try {
-        data = JSON.parse(text);
-    } catch {
-        throw new Error('[kugou] 微信扫码状态解析失败');
-    }
-    return {
-        code: Number(data?.wx_errcode) || 0,
-        wxCode: data?.wx_code || '',
-    };
-}
-
-/** 用微信授权 code 换酷狗登录态（/v6/login_by_openplat） */
-export async function wxLogin(code: string): Promise<LoginResult> {
-    const dev = device();
-    const oauthText = await httpText(
-        `${WX_API}/sns/oauth2/access_token?appid=${WX_APPID}&secret=${WX_SECRET}&code=${encodeURIComponent(code)}&grant_type=authorization_code`,
-    );
-    const oauth = JSON.parse(oauthText);
-    if (!oauth?.access_token || !oauth?.openid) {
-        throw new Error(oauth?.errmsg || '[kugou] 微信授权失败');
-    }
-    const dateTime = Date.now();
-    const randomKey = randomText(16, '0123456789abcdef');
-    const aesKey = md5(randomKey);
-    const paramsHex = aesEncrypt(
-        JSON.stringify({ access_token: oauth.access_token }),
-        aesKey,
-        aesKey.slice(16),
-    );
-    const pk = rsaEncryptPKCS1(
-        JSON.stringify({ clienttime_ms: dateTime, key: randomKey }),
-        LITE_PUBLIC_KEY,
-    ).toUpperCase();
-    const t1 = aesEncrypt(`|${dateTime}`, T1_KEY, T1_IV);
-    const t2 = aesEncrypt(
-        `${dev.guid}|0f607264fc6318a92b9e13c65db7cd3c|${dev.mac}|${dev.dev}|${dateTime}`,
-        T2_KEY,
-        T2_IV,
-    );
-    const data = {
-        dev: dev.dev,
-        force_login: 1,
-        partnerid: 36,
-        clienttime_ms: dateTime,
-        t1,
-        t2,
-        t3: 'MCwwLDAsMCwwLDAsMCwwLDA=',
-        openid: oauth.openid,
-        params: paramsHex,
-        pk,
-    };
-    const body = JSON.stringify(data);
-    const params: Record<string, unknown> = {
-        appid: APPID,
-        clientver: CLIENTVER,
-        clienttime: Math.floor(dateTime / 1000),
-        dfid: dev.dfid,
-        mid: dev.mid,
-        uuid: '-',
-    };
-    params.signature = sign(params, body);
-    const query = Object.keys(params)
-        .map(key => `${encodeURIComponent(key)}=${encodeURIComponent(String(params[key]))}`)
-        .join('&');
-    // 直连 login.user.kugou.com 的证书只覆盖 *.kugou.com（多级域名不匹配），统一从 gateway 转发
-    const text = await httpText(
-        `${GATEWAY}/v6/login_by_openplat?${query}`,
-        {
-            method: 'POST',
-            headers: {
-                'User-Agent': UA,
-                'Content-Type': 'application/json',
-                'x-router': 'login.user.kugou.com',
-            },
-            body,
-        },
-    );
-    const result: any = JSON.parse(text);
-    if (!result || result.status !== 1) {
-        throw new Error(result?.error_msg || result?.error || '[kugou] 微信登录失败');
-    }
-    const info = result.data || {};
-    let token = info.token || '';
-    if (info.secu_params) {
-        try {
-            const decoded = aesDecrypt(info.secu_params, randomKey);
-            const parsed = JSON.parse(decoded);
-            token = parsed.token || token;
-            if (parsed.userid) {
-                info.userid = parsed.userid;
-            }
-        } catch {
-            // 解不开就用明文 token
-        }
-    }
-    if (!token) {
-        throw new Error('[kugou] 微信登录没有返回 token');
-    }
-    return {
-        token,
-        userid: String(info.userid || 0),
-        vipType: String(info.vip_type || 0),
-        vipToken: info.vip_token || '',
-    };
-}
-
-/* ------------------------------ 手机号登录 ------------------------------ */
-
-export async function sendSmsCode(mobile: string): Promise<void> {
-    const data = await request<{
-        status?: number;
-        error_msg?: string;
-        error_code?: number;
-    }>('/v7/send_mobile_code', {
-        baseURL: SMS_BASE,
-        method: 'POST',
-        headers: { 'x-router': 'login.user.kugou.com' },
-        data: { businessid: 5, mobile, plat: 3 },
-    });
-    if (data?.status !== undefined && data.status !== 1) {
-        if (data.error_code === 20028) {
-            throw new Error('酷狗要求先完成安全验证，请先用「扫码登录」');
-        }
-        throw new Error(data.error_msg || '[kugou] 验证码发送失败');
-    }
-}
-
 /** AES-CBC/PKCS7，key/iv 直接当 utf8 用（与客户端一致） */
 function aesEncrypt(plain: string, key: string, iv: string): string {
     const encrypted = CryptoJS.AES.encrypt(plain, CryptoJS.enc.Utf8.parse(key), {
@@ -599,7 +411,11 @@ function modPow(base: bigint, exponent: bigint, modulus: bigint): bigint {
 }
 
 /** PKCS#1 v1.5 填充后做 raw RSA，输出定长大写 hex */
-function rsaEncryptPKCS1(plain: string, pem: string): string {
+/**
+ * 与客户端一致的 RSA：明文左侧补零到密钥长度后直接做裸 RSA（modPow），输出小写 hex。
+ * 最初误用了 PKCS#1 v1.5 填块，服务端根本解不开——登录必失败。
+ */
+function rsaEncryptRaw(plain: string, pem: string): string {
     const key = rsaPublicKey(pem);
     const keyBytes = Math.ceil(key.n.toString(2).length / 8);
     const data: number[] = [];
@@ -617,117 +433,162 @@ function rsaEncryptPKCS1(plain: string, pem: string): string {
             );
         }
     }
-    const paddingLength = keyBytes - data.length - 3;
-    const padded: number[] = [0x00, 0x02];
-    for (let i = 0; i < paddingLength; i += 1) {
-        let byte = 0;
-        while (byte === 0) {
-            byte = Math.floor(Math.random() * 256);
-        }
-        padded.push(byte);
+    if (data.length > keyBytes) {
+        throw new Error('[kugou] RSA 明文超出密钥长度');
     }
-    padded.push(0x00, ...data);
-
     let block = BigInt(0);
-    for (const byte of padded) {
+    for (const byte of data) {
         block = (block << BigInt(8)) | BigInt(byte);
     }
+    // 客户端做法：明文放在定长缓冲区的**开头**，尾部补零，再整体当一个大整数做 RSA
+    for (let i = 0; i < keyBytes - data.length; i += 1) {
+        block <<= BigInt(8);
+    }
     const encrypted = modPow(block, key.e, key.n);
-    return encrypted.toString(16).padStart(keyBytes * 2, '0').toUpperCase();
+    return encrypted.toString(16).padStart(keyBytes * 2, '0');
 }
 
-export interface LoginResult {
-    token: string;
-    userid: string;
-    vipType?: string;
-    vipToken?: string;
+
+/* ------------------------------ 微信扫码登录 ------------------------------ */
+
+/** 概念版在微信开放平台的 appid/secret（服务端只做换 token，不落用户数据） */
+const WX_APPID = 'wx72b795aca60ad321';
+const WX_SECRET = '33e486041e5e25729a4e3d2da7502f9a';
+const WX_API = 'https://api.weixin.qq.com';
+const WX_OPEN = 'https://open.weixin.qq.com';
+
+export interface WxQr {
+    uuid: string;
+    content: string;
 }
 
-export async function loginBySms(
-    mobile: string,
-    code: string,
-): Promise<LoginResult> {
+/** 生成微信扫码二维码：公众号 ticket → qrconnect uuid */
+export async function wxQrCreate(): Promise<WxQr> {
+    const tokenText = await httpText(
+        `${WX_API}/cgi-bin/token?grant_type=client_credential&appid=${WX_APPID}&secret=${WX_SECRET}`,
+    );
+    const tokenData = JSON.parse(tokenText);
+    if (!tokenData?.access_token) {
+        throw new Error(tokenData?.errmsg || '[kugou] 微信登录初始化失败');
+    }
+    const ticketText = await httpText(
+        `${WX_API}/cgi-bin/ticket/getticket?access_token=${tokenData.access_token}&type=2`,
+    );
+    const ticketData = JSON.parse(ticketText);
+    if (ticketData?.errcode !== 0 || !ticketData?.ticket) {
+        throw new Error(ticketData?.errmsg || '[kugou] 微信票据获取失败');
+    }
+    const timestamp = Date.now();
+    const noncestr = md5(randomText(16));
+    const signature = CryptoJS.SHA1(
+        `appid=${WX_APPID}&noncestr=${noncestr}&sdk_ticket=${ticketData.ticket}&timestamp=${timestamp}`,
+    ).toString();
+    const connectText = await httpText(
+        `${WX_OPEN}/connect/sdk/qrconnect?appid=${WX_APPID}&noncestr=${noncestr}&timestamp=${timestamp}&scope=snsapi_userinfo&signature=${signature}`,
+    );
+    const connect = JSON.parse(connectText);
+    if (connect?.errcode !== 0 || !connect?.uuid) {
+        throw new Error(connect?.errmsg || '[kugou] 微信二维码生成失败');
+    }
+    return {
+        uuid: connect.uuid,
+        content: `${WX_OPEN}/connect/confirm?uuid=${connect.uuid}`,
+    };
+}
+
+export interface WxState {
+    /** 408 等待扫码 / 404 已扫待确认 / 405 已确认（带 wxCode）/ 402 过期 */
+    code: number;
+    wxCode?: string;
+}
+
+/** 长轮询扫码状态（微信侧约 25 秒一次返回） */
+export async function wxQrPoll(uuid: string): Promise<WxState> {
+    const text = await httpText(
+        `https://long.open.weixin.qq.com/connect/l/qrconnect?f=json&uuid=${uuid}`,
+        { timeout: 30000 },
+    );
+    let data: any;
+    try {
+        data = JSON.parse(text);
+    } catch {
+        throw new Error('[kugou] 微信扫码状态解析失败');
+    }
+    return {
+        code: Number(data?.wx_errcode) || 0,
+        wxCode: data?.wx_code || '',
+    };
+}
+
+/** 用微信授权 code 换酷狗登录态（/v6/login_by_openplat） */
+export async function wxLogin(code: string): Promise<LoginResult> {
     const dev = device();
+    const oauthText = await httpText(
+        `${WX_API}/sns/oauth2/access_token?appid=${WX_APPID}&secret=${WX_SECRET}&code=${encodeURIComponent(code)}&grant_type=authorization_code`,
+    );
+    const oauth = JSON.parse(oauthText);
+    if (!oauth?.access_token || !oauth?.openid) {
+        throw new Error(oauth?.errmsg || '[kugou] 微信授权失败');
+    }
     const dateTime = Date.now();
-    // 随机 16 位 key，密钥取其 md5（32 位），iv 取密钥后 16 位，与客户端一致
     const randomKey = randomText(16, '0123456789abcdef');
     const aesKey = md5(randomKey);
     const paramsHex = aesEncrypt(
-        JSON.stringify({ mobile, code }),
+        JSON.stringify({ access_token: oauth.access_token }),
         aesKey,
         aesKey.slice(16),
     );
-    const maskedMobile = `${mobile.slice(0, 2)}*****${mobile.slice(10, 11)}`;
+    const pk = rsaEncryptRaw(
+        JSON.stringify({ clienttime_ms: dateTime, key: randomKey }),
+        LITE_PUBLIC_KEY,
+    ).toUpperCase();
     const t1 = aesEncrypt(`|${dateTime}`, T1_KEY, T1_IV);
     const t2 = aesEncrypt(
         `${dev.guid}|0f607264fc6318a92b9e13c65db7cd3c|${dev.mac}|${dev.dev}|${dateTime}`,
         T2_KEY,
         T2_IV,
     );
-    const pk = rsaEncryptPKCS1(
-        JSON.stringify({ clienttime_ms: dateTime, key: randomKey }),
-        LITE_PUBLIC_KEY,
-    );
     const data = {
-        plat: 1,
-        support_multi: 1,
+        dev: dev.dev,
+        force_login: 1,
+        partnerid: 36,
+        clienttime_ms: dateTime,
         t1,
         t2,
-        clienttime_ms: dateTime,
-        mobile: maskedMobile,
-        key: md5(`${APPID}${SALT}${CLIENTVER}${dateTime}`),
-        pk,
+        t3: 'MCwwLDAsMCwwLDAsMCwwLDA=',
+        openid: oauth.openid,
         params: paramsHex,
-        dfid: dev.dfid,
-        dev: dev.dev,
-        gitversion: '5f0b7c4',
+        pk,
     };
     const body = JSON.stringify(data);
-    const signatureParams: Record<string, unknown> = {
+    const params: Record<string, unknown> = {
         appid: APPID,
         clientver: CLIENTVER,
         clienttime: Math.floor(dateTime / 1000),
         dfid: dev.dfid,
         mid: dev.mid,
         uuid: '-',
-        signature: sign(
-            {
-                appid: APPID,
-                clientver: CLIENTVER,
-                clienttime: Math.floor(dateTime / 1000),
-                dfid: dev.dfid,
-                mid: dev.mid,
-                uuid: '-',
-            },
-            body,
-        ),
     };
-    const query = Object.keys(signatureParams)
-        .map(
-            key =>
-                `${encodeURIComponent(key)}=${encodeURIComponent(
-                    String(signatureParams[key]),
-                )}`,
-        )
+    params.signature = sign(params, body);
+    const query = Object.keys(params)
+        .map(key => `${encodeURIComponent(key)}=${encodeURIComponent(String(params[key]))}`)
         .join('&');
-
+    // 直连 login.user.kugou.com 的证书只覆盖 *.kugou.com（多级域名不匹配），统一从 gateway 转发
     const text = await httpText(
-        `${LOGIN_BASE}/v7/login_by_verifycode?${query}`,
+        `${GATEWAY}/v6/login_by_openplat?${query}`,
         {
             method: 'POST',
             headers: {
-                'User-Agent': 'Android16-1070-11440-130-0-LOGIN-wifi',
+                'User-Agent': UA,
                 'Content-Type': 'application/json',
-                'support-calm': '1',
+                'x-router': 'login.user.kugou.com',
             },
             body,
         },
     );
     const result: any = JSON.parse(text);
     if (!result || result.status !== 1) {
-        throw new Error(
-            result?.error_msg || result?.error || '[kugou] 手机号登录失败',
-        );
+        throw new Error(result?.error_msg || result?.error || '[kugou] 微信登录失败');
     }
     const info = result.data || {};
     let token = info.token || '';
@@ -740,11 +601,11 @@ export async function loginBySms(
                 info.userid = parsed.userid;
             }
         } catch {
-            // secu_params 解不开就用明文 token
+            // 解不开就用明文 token
         }
     }
     if (!token) {
-        throw new Error('[kugou] 登录返回里没有 token');
+        throw new Error('[kugou] 微信登录没有返回 token');
     }
     return {
         token,
@@ -752,6 +613,15 @@ export async function loginBySms(
         vipType: String(info.vip_type || 0),
         vipToken: info.vip_token || '',
     };
+}
+
+/* ------------------------------ 手机号登录 ------------------------------ */
+
+export interface LoginResult {
+    token: string;
+    userid: string;
+    vipType?: string;
+    vipToken?: string;
 }
 
 /* ------------------------------ 登录态 / VIP / 签到 ------------------------------ */
