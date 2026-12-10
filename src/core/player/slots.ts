@@ -122,6 +122,8 @@ export class SlotController {
     #pauseAfterCurrent = false;
     /** dispose 后拒绝一切新命令 / native 写入 */
     #disposed = false;
+    /** 预热下一首源的定时器（在当前曲出声后跑，把网络活干在「还没熄屏/还在播」的窗口里） */
+    #warmTimer: ReturnType<typeof setTimeout> | null = null;
 
     /** 串行 reconciler：命令与改槽操作按序执行；op 抛错被吞、链不断 */
     #chain: Promise<void> = Promise.resolve();
@@ -151,6 +153,10 @@ export class SlotController {
 
     dispose(): void {
         this.#disposed = true;
+        if (this.#warmTimer) {
+            clearTimeout(this.#warmTimer);
+            this.#warmTimer = null;
+        }
         this.#cancelAutoSkip();
         this.#unsubs.forEach(u => u());
         this.#unsubs = [];
@@ -1258,6 +1264,46 @@ export class SlotController {
         this.#failedTracks.clear();
         this.#retried.clear();
         this.#hooks.onPlaybackStarted(slot.item);
+        this.#scheduleWarmNext();
+    }
+
+    /**
+     * 出声后 1.5 秒把下一首的源先解析好塞进缓存。
+     * 熄屏 / 后台时曲终再拉源容易被 Doze 掐网（10s 超时 → E_RESOLVE → 停播），
+     * 提前拉一次就让切歌落在缓存命中上，不需要现场联网。
+     */
+    #scheduleWarmNext(): void {
+        if (this.#warmTimer) {
+            clearTimeout(this.#warmTimer);
+        }
+        this.#warmTimer = setTimeout(() => {
+            this.#warmTimer = null;
+            void this.#warmNext();
+        }, 1500);
+    }
+
+    async #warmNext(): Promise<void> {
+        if (this.#disposed) {
+            return;
+        }
+        const next = this.#next;
+        if (!next || this.#intent === 'stopped') {
+            return;
+        }
+        try {
+            const outcome = await this.#resolver.resolve(next.item, next.quality, {
+                allowSimilarFallback: true,
+                preferredLocalPath: next.preferredLocalPath,
+            });
+            if (!outcome.ok) {
+                sessionLog.record(
+                    'player',
+                    `预热次曲失败(${outcome.reason}) ${next.item.title} · id=${next.item.id}`,
+                );
+            }
+        } catch {
+            // 预热失败无所谓：切歌那一刻还会按正常路径再解析一次
+        }
     }
 
     /** 取消待跳：中止等待中的自动跳歌，未在等待为 no-op */

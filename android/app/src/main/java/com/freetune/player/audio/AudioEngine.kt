@@ -10,6 +10,7 @@ import android.graphics.Canvas
 import android.media.AudioManager
 import android.media.audiofx.Equalizer
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -232,6 +233,14 @@ object AudioEngine {
      * 不在 setAudio 出口手动放，免得放掉后一次往返仍需要的锁）；停止 / 清空 / 释放时提前放掉
      */
     private var remoteSkipWakeLock: PowerManager.WakeLock? = null
+    /**
+     * 会话语义的部分唤醒锁 / WiFi 高性能锁：只在「有播放意图」时持有。
+     * 熄屏后 Doze / 厂商省电会掐掉后台进程的网络与定时器，切歌拉源正好落在这段窗口里就会 10s 超时（E_RESOLVE）。
+     * 播放在播时 media3 自带的 WAKE_MODE_NETWORK 会持锁，但曲终到下一首出链之间是空档；这里自己补一把，
+     * 让「曲终 → 拉下一首源 → 起播」这段熄屏也能联网。
+     */
+    private var sessionWakeLock: PowerManager.WakeLock? = null
+    private var sessionWifiLock: WifiManager.WifiLock? = null
 
     val mediaSession: MediaLibrarySession?
         get() = session
@@ -339,6 +348,12 @@ object AudioEngine {
         player = p
         remoteSkipWakeLock = (appCtx.getSystemService(Context.POWER_SERVICE) as? PowerManager)
             ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "FreeTune:remoteSkip")
+            ?.apply { setReferenceCounted(false) }
+        sessionWakeLock = (appCtx.getSystemService(Context.POWER_SERVICE) as? PowerManager)
+            ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "FreeTune:session")
+            ?.apply { setReferenceCounted(false) }
+        sessionWifiLock = (appCtx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager)
+            ?.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "FreeTune:sessionWifi")
             ?.apply { setReferenceCounted(false) }
         // 包一层拦截远程 prev/next/stop：恒显 prev/next 按钮 + 交 JS（队列 SoT 在 JS）
         val forwarding = FreeTuneForwardingPlayer(p) { cmd ->
@@ -522,6 +537,8 @@ object AudioEngine {
         ensureServiceBound() // 划掉任务解绑后进程尚存时的自愈：激活播放前重新确保绑定，保证前台通知托管
         stopped = false
         errored = false
+        // 换歌 = 马上要拉源：熄屏时先把 CPU / 网络保住，避免解析请求在休眠窗口里被打断
+        holdSessionWakeLocks(SESSION_WAKE_LOCK_TIMEOUT_MS)
         // 快路径：传入 curr 正是已预取的 slot1（手动 next 命中预取）→ 推进已暖槽、免重解析，见 advanceToPrefetched
         // 仅当 player 处于规范态(index0=curr、且有 next) 且目标确实不同于当前曲、且 occurrence 身份一致时才走：
         // 单曲循环/streamType 纠正时 curr 与 next 同 cacheKey，不能误当「晋升预取」（否则复用旧类型预载源）；
@@ -671,6 +688,7 @@ object AudioEngine {
         p.seekTo(0)
         emitState()
         releaseRemoteSkipWakeLock()
+        releaseSessionWakeLocks()
         SessionLyric.refresh()
         MediaLibraryTree.cancelPendingPlayRequests()
     }
@@ -761,6 +779,7 @@ object AudioEngine {
         simpleCache?.release()
         simpleCache = null
         releaseRemoteSkipWakeLock()
+        releaseSessionWakeLocks()
     }
 
     /**
@@ -777,6 +796,17 @@ object AudioEngine {
         }
         emitState()
         SessionLyric.refresh()
+    }
+
+    /** 续一把会话锁：熄屏拉源 / 曲终衔接期间保住 CPU 与无线网（超时自动释放，异常退出不会漏锁） */
+    private fun holdSessionWakeLocks(timeoutMs: Long) {
+        sessionWakeLock?.acquire(timeoutMs)
+        sessionWifiLock?.acquire(timeoutMs)
+    }
+
+    private fun releaseSessionWakeLocks() {
+        sessionWakeLock?.let { if (it.isHeld) it.release() }
+        sessionWifiLock?.let { if (it.isHeld) it.release() }
     }
 
     private fun releaseRemoteSkipWakeLock() {
@@ -1015,6 +1045,8 @@ object AudioEngine {
         }
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (isPlaying) {
+                // 在播期间持续续锁（每次出声音多续 6 分钟，足够覆盖连续播放）
+                holdSessionWakeLocks(SESSION_WAKE_LOCK_TIMEOUT_MS)
                 tailUntilMs = Long.MAX_VALUE
                 startTicking()
                 maybeEmitStarted() // 首次出声/暂停后恢复：按 slotId 去重，仅新 load 发 started
@@ -1420,6 +1452,8 @@ object AudioEngine {
     private const val AUDIO_CACHE_DIR = "audio-v2"
     private const val LEGACY_AUDIO_CACHE_DIR = "audio"
     private const val REMOTE_SKIP_WAKE_LOCK_TIMEOUT_MS = 10_000L
+    /** 会话锁续期：一次覆盖 6 分钟，在播期间不断续，停下 6 分钟后自动放掉 */
+    private const val SESSION_WAKE_LOCK_TIMEOUT_MS = 6 * 60_000L
     private val NATIVE_PAUSE_REASONS = setOf(
         Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS,
         Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY,
