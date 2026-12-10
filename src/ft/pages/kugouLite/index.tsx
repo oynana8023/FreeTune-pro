@@ -9,6 +9,7 @@ import ConceptBackground from "@ft/base/conceptBackground";
 import StatusBar from "@ft/base/statusBar";
 import ThemeText from "@ft/base/themeText";
 import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
+import HumanCheck from "@ft/components/humanCheck";
 import { useI18N } from "@ft/i18n";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
@@ -33,6 +34,7 @@ import {
     wxQrCreate,
     wxQrPoll,
 } from "@/ft/extensions/kugouLite/api";
+
 
 import QRCode from "./components/QRCode";
 
@@ -69,6 +71,8 @@ export default function KugouLiteAccount() {
     const wxTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const [checkInRecord, setCheckInRecord] = useState(lastCheckIn());
+    /** 短信属于敏感动作：必须先过本地人机验证 */
+    const [humanVisible, setHumanVisible] = useState(false);
 
     const stopPolling = useCallback(() => {
         if (pollTimer.current) {
@@ -263,6 +267,13 @@ export default function KugouLiteAccount() {
             Toast.warn(t("kugouLite.mobileInvalid"));
             return;
         }
+        // 先要人机验证，确认是真人操作再发短信
+        setHumanVisible(true);
+        return;
+    }, [mobile, t]);
+
+    const doSendCode = useCallback(async () => {
+        setHumanVisible(false);
         setBusy(true);
         try {
             await sendSmsCode(mobile);
@@ -289,7 +300,9 @@ export default function KugouLiteAccount() {
         try {
             const result = await loginBySms(mobile, code.trim());
             await finishLogin(result.token, result.userid);
+            // 手机号与验证码只用于本次登录，成功后立刻从内存清掉
             setCode("");
+            setMobile("");
         } catch (error) {
             Toast.warn((error as Error).message);
         } finally {
@@ -535,6 +548,11 @@ export default function KugouLiteAccount() {
                     {t("kugouLite.footer")}
                 </ThemeText>
             </ScrollView>
+            <HumanCheck
+                visible={humanVisible}
+                onCancel={() => setHumanVisible(false)}
+                onPass={doSendCode}
+            />
         </VerticalSafeAreaView>
     );
 }

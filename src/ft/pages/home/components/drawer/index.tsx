@@ -87,6 +87,13 @@ function HomeDrawer(props: any) {
                 navigateToSetting("backup");
             },
         },
+        {
+            icon: "shield-keyhole-outline",
+            title: t("privacy.title"),
+            onPress: () => {
+                navigate(ROUTE_PATH.PRIVACY);
+            },
+        },
     ];
 
     if (Platform.OS === "android") {

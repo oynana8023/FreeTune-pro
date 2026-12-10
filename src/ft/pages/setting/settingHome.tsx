@@ -83,6 +83,12 @@ export default function SettingHome() {
             title: t("sidebar.backupAndResume"),
             onPress: () => goSetting("backup"),
         },
+        {
+            key: "privacy",
+            icon: "shield-keyhole-outline",
+            title: t("privacy.title"),
+            onPress: () => navigate(ROUTE_PATH.PRIVACY),
+        },
     ];
 
     if (Platform.OS === "android") {

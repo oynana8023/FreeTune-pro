@@ -9,6 +9,7 @@ import React, { useEffect } from 'react';
 import { AppState } from 'react-native';
 
 import { usePlaybackState } from '@/compat/trackPlayer';
+import LegalGate from '@/ft/components/legal/LegalGate';
 import PermissionSetup from '@/ft/components/onboarding/PermissionSetup';
 import { maybeShowOnboarding } from '@/ft/components/onboarding/state';
 import { openGate, probeGate, takePendingGate } from '@/ft/core/gates';
@@ -76,6 +77,7 @@ export default function GateHost() {
     return (
         <>
             <GateSheet />
+            <LegalGate />
             <PermissionSetup />
         </>
     );

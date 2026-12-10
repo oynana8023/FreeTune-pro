@@ -80,6 +80,8 @@ export const ROUTE_PATH = {
     EXTENSIONS: "extensions",
     /** 酷狗概念版账号 */
     KUGOU_ACCOUNT: "kugou-account",
+    /** 隐私与数据 */
+    PRIVACY: "privacy",
     /** 本地音乐 */
     LOCAL: "local",
     /** 正在下载 */

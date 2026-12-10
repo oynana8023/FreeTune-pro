@@ -1181,6 +1181,49 @@ export interface ILanguageData {
 
     // 酷狗概念版扩展包
     "kugouLite.title": string;
+    "privacy.title": string;
+    "privacy.storedTitle": string;
+    "privacy.itemLogin": string;
+    "privacy.itemLoginOn": string;
+    "privacy.itemLoginOff": string;
+    "privacy.itemPlaylist": string;
+    "privacy.itemPlaylistDesc": string;
+    "privacy.itemLog": string;
+    "privacy.itemLogDesc": string;
+    "privacy.neverStored": string;
+    "privacy.permissionTitle": string;
+    "privacy.permissionBody": string;
+    "privacy.clearTitle": string;
+    "privacy.clearLogin": string;
+    "privacy.clearLoginHint": string;
+    "privacy.clearAll": string;
+    "privacy.clearAllHint": string;
+    "privacy.clearHint": string;
+    "privacy.cleared": string;
+
+    "human.title": string;
+    "human.hint": string;
+    "human.pass": string;
+    "human.fail": string;
+    "human.cancel": string;
+
+    "legal.title": string;
+    "legal.subtitle": string;
+    "legal.sectionDataTitle": string;
+    "legal.sectionData": string;
+    "legal.sectionPermissionTitle": string;
+    "legal.sectionPermission": string;
+    "legal.sectionSensitiveTitle": string;
+    "legal.sectionSensitive": string;
+    "legal.sectionSourceTitle": string;
+    "legal.sectionSource": string;
+    "legal.sectionRiskTitle": string;
+    "legal.sectionRisk": string;
+    "legal.notice": string;
+    "legal.agreeCheck": string;
+    "legal.refuse": string;
+    "legal.agree": string;
+
     "kugouLite.wxTitle": string;
     "kugouLite.wxStart": string;
     "kugouLite.wxRefresh": string;

@@ -23,6 +23,7 @@ import PluginSheetDetail from "@ft/pages/pluginSheetDetail";
 import PosterEditor from "@ft/pages/posterEditor";
 import PosterImagePicker from "@ft/pages/posterImagePicker";
 import PosterLyricPicker from "@ft/pages/posterLyricPicker";
+import Privacy from "@ft/pages/privacy";
 import RecommendSheets from "@ft/pages/recommendSheets";
 import RestoreResult from "@ft/pages/restoreResult";
 import SearchMusicList from "@ft/pages/searchMusicList";
@@ -126,6 +127,10 @@ export const routes: Array<IRoutes> = [
     {
         path: ROUTE_PATH.KUGOU_ACCOUNT,
         component: KugouLiteAccount,
+    },
+    {
+        path: ROUTE_PATH.PRIVACY,
+        component: Privacy,
     },
     {
         path: ROUTE_PATH.SETTING,
