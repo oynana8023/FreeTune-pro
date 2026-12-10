@@ -13,6 +13,8 @@ const CLIENTVER = 11440;
 const SALT = 'LnT6xpN3khm36zse0QzvmgTZ3waWdRSA';
 /** H5/登录二维码一族用的独立盐（与 App 端签名不同，混用会被判 20006 参数错误） */
 const WEB_SALT = 'NVPh5oo715z5DIWAeQlhMDsWXXQV4hwt';
+/** 取链 key 的盐：md5(hash + 盐 + appid + mid + userid) */
+const KEY_SALT = '185672dd44712f60bb1736df5a377e82';
 const UA = 'Android15-1070-11083-46-0-DiscoveryDRADProtocol-wifi';
 const GATEWAY = 'https://gateway.kugou.com';
 const LOGIN_BASE = 'https://loginserviceretry.kugou.com';
@@ -634,28 +636,36 @@ export interface AccountInfo {
 }
 
 export async function fetchAccount(): Promise<AccountInfo | null> {
-    const data = await request<{
-        status?: number;
-        data?: {
-            nickname?: string;
-            userid?: number | string;
-            vip_type?: number;
-            vip_end_time?: number;
-            info?: { nickname?: string };
-        };
-    }>('/v1/user/detail', {
+    const cookie = readCookie();
+    if (!cookie?.token) {
+        return null;
+    }
+    const clienttime = Math.floor(Date.now() / 1000);
+    const p = rsaEncryptRaw(
+        JSON.stringify({ token: cookie.token, clienttime }),
+        LITE_PUBLIC_KEY,
+    ).toUpperCase();
+    const data = await request<any>('/v3/get_my_info', {
+        method: 'POST',
         withCookie: true,
         params: { plat: 1 },
-        headers: { 'x-router': 'kugou.com' },
+        data: {
+            visit_time: clienttime,
+            usertype: 1,
+            p,
+            userid: Number(cookie.userid) || 0,
+        },
+        headers: { 'x-router': 'usercenter.kugou.com' },
     });
-    if (data?.status !== 1 || !data?.data) {
+    const body = data?.data?.data || data?.data || {};
+    if (!body || (!body.nickname && !body.userid && !body.vip_type)) {
         return null;
     }
     return {
-        userid: String(data.data.userid || 0),
-        nickname: data.data.nickname || data.data.info?.nickname || '',
-        vipType: Number(data.data.vip_type || 0),
-        vipEndTime: Number(data.data.vip_end_time || 0),
+        userid: String(body.userid || cookie.userid || 0),
+        nickname: body.nickname || body.info?.nickname || '',
+        vipType: Number(body.vip_type || body.vipType || 0),
+        vipEndTime: Number(body.vip_end_time || body.vipEndTime || 0),
     };
 }
 
@@ -692,11 +702,13 @@ export async function selfCheck(hash = 'B3A52A7A958BF0AED0EBFBA2E9A818B7'): Prom
         if (!cookie?.token) {
             return false;
         }
+        const dev = device();
         const data = await request<{ url?: string | string[]; errcode?: number }>(
             '/v5/url',
             {
                 baseURL: 'https://trackercdn.kugou.com',
                 params: {
+                    key: md5(`${hash}${KEY_SALT}${APPID}${dev.mid}${cookie.userid || 0}`),
                     album_id: 0,
                     area_code: 1,
                     hash,
@@ -787,8 +799,8 @@ export async function dailyCheckIn(force = false): Promise<CheckInRecord> {
             {
                 method: 'POST',
                 withCookie: true,
+                // 客户端只把参数放 query，请求体为空；带 JSON 体签名会对不上
                 params: { source_id: 90139, receive_day: today },
-                data: { source_id: 90139, receive_day: today },
                 headers: { 'content-type': 'application/x-www-form-urlencoded' },
             },
         );
@@ -809,7 +821,6 @@ export async function dailyCheckIn(force = false): Promise<CheckInRecord> {
                 method: 'POST',
                 withCookie: true,
                 params: { kugouid: Number(cookie.userid) || 0, ad_type: 1 },
-                data: { kugouid: Number(cookie.userid) || 0, ad_type: 1 },
             },
         );
         if (data?.status === 1) {

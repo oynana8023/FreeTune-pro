@@ -65,7 +65,13 @@ export async function uninstallExtension(): Promise<void> {
 
 /** 把 Cookie 写进插件变量（插件每次请求都从 env.userVariables.cookie 读） */
 export function pushCookieToPlugin(): void {
-    pluginManager.setUserVariables(EXTENSION_PLATFORM, {
+    // 这里同样不能用字符串：setUserVariables("kugou-lite") 会被当成 hash 查，
+    // 查不到就静默跳过 —— 登录成功了但插件一直拿不到 token，于是整片功能都是游客态。
+    const target = pluginManager.getByPlatform(EXTENSION_PLATFORM);
+    if (!target) {
+        return;
+    }
+    pluginManager.setUserVariables(target, {
         cookie: cookieString(readCookie()),
     });
 }
