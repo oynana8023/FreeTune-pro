@@ -939,9 +939,7 @@
     "mv.hudVolume": "音量 {n}%",
     "mv.hudBrightness": "亮度 {n}%",
     "mv.hudSpeed": "{n}x 倍速",
-    "mv.searchOnBili": "去 B 站搜这首歌的 MV",
-    "mv.notFoundHint": "暂无这首歌的 MV，可以到 B 站按歌名搜一下",
-    "mv.searchOnBiliFailed": "打开 B 站失败",
+    "mv.notFoundHint": "这首歌暂时没有 MV，请支持正版",
     "mv.fullscreen": "全屏",
     "mv.exitFullscreen": "退出全屏",
     "mv.commentsUnsupported": "当前音源不提供这首歌的评论",
@@ -1031,7 +1029,7 @@
     "gate.overlay.title": "桌面歌词需要悬浮窗权限",
     "gate.overlay.desc": "桌面歌词要把歌词显示在其他应用上层。点「去开启」会直接打开本应用的悬浮窗开关页。",
     "gate.overlay.action": "去开启",
-    "gate.cellular.title": "当前是移动数据，已按你的设置不拉取音源",
-    "gate.cellular.desc": "你开启了「仅 Wi-Fi 拉取音源」。点「去设置」会直接跳到那个开关，关掉即可用流量播放。",
+    "gate.cellular.title": "当前是移动数据，你关闭了「使用移动网络播放」",
+    "gate.cellular.desc": "开着这个开关才能在流量下听歌。点「去设置」会直接跳到 设置 → 基础设置 → 网络 里的那个开关，并自动定位高亮它。",
     "gate.cellular.action": "去设置"
 }

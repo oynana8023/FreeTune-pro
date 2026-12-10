@@ -19,7 +19,7 @@ import { getMediaExtraProperty } from "@ft/utils/mediaExtra";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import Toast from "@ft/utils/toast";
 import React from "react";
-import { Linking, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { FlatList } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -141,24 +141,6 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
             show: mvSupported,
             title: t("panel.musicItemOptions.playMv"),
             onPress: openMv,
-        },
-        {
-            // 音源不提供 MV（QQ/酷狗/酷我 等）：给一条明确的出口，去 B 站按「歌名 + 歌手」搜，
-            // 用户永远不会遇到「点了 MV 什么也没有」
-            icon: "magnifying-glass",
-            show: !mvSupported,
-            title: t("mv.searchOnBili"),
-            onPress: () => {
-                const kw = [musicItem.title, String(musicItem.artist ?? "").split(/[、,，/]/)[0]]
-                    .filter(Boolean)
-                    .join(" ");
-                Linking.openURL(
-                    `https://search.bilibili.com/all?keyword=${encodeURIComponent(`${kw} MV`)}`,
-                ).catch(() => {
-                    Toast.warn(t("mv.searchOnBiliFailed"));
-                });
-                hidePanel();
-            },
         },
         {
             icon: "album-outline",

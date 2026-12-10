@@ -170,7 +170,8 @@ export interface RouterParams extends RouterParamsBase {
     "setting-home": undefined;
     setting: {
         type: string;
-        // anchor?: string | number;
+        /** 需要定位到的那一行的配置键（如 basic.useCelluarNetworkPlay）：进入后滚动到该行并短暂高亮 */
+        anchor?: string;
     };
     local: undefined;
     downloading: undefined;

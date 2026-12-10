@@ -939,9 +939,7 @@
     "mv.hudVolume": "Volume {n}%",
     "mv.hudBrightness": "Brightness {n}%",
     "mv.hudSpeed": "{n}x Speed",
-    "mv.searchOnBili": "Search this song's MV on Bilibili",
-    "mv.notFoundHint": "No MV for this song. Try searching on Bilibili",
-    "mv.searchOnBiliFailed": "Failed to open Bilibili",
+    "mv.notFoundHint": "No MV is available for this song. Please support the official release.",
     "mv.fullscreen": "Fullscreen",
     "mv.exitFullscreen": "Exit full screen",
     "mv.commentsUnsupported": "This source does not provide comments for this song",
@@ -1031,7 +1029,7 @@
     "gate.overlay.title": "Desktop lyrics need overlay permission",
     "gate.overlay.desc": "Desktop lyrics must draw above other apps. Tapping \"Open\" goes straight to this app's overlay permission page.",
     "gate.overlay.action": "Open",
-    "gate.cellular.title": "On mobile data — source fetching is paused by your setting",
-    "gate.cellular.desc": "You enabled \"fetch sources on Wi-Fi only\". Tapping \"Settings\" jumps straight to that switch.",
+    "gate.cellular.title": "On mobile data — \"Play on mobile data\" is off",
+    "gate.cellular.desc": "Turn this switch on to listen over mobile data. Tapping \"Settings\" jumps straight to Settings → Basic → Network and highlights that row automatically.",
     "gate.cellular.action": "Settings"
 }

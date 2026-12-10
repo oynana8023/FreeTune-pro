@@ -158,7 +158,10 @@ export const GATES: Record<GateId, GateSpec> = {
         descKey: 'gate.cellular.desc',
         actionKey: 'gate.cellular.action',
         run: async () => {
-            navigateTo(ROUTE_PATH.SETTING, { type: 'basic' } as never);
+            navigateTo(ROUTE_PATH.SETTING, {
+                type: 'basic',
+                anchor: 'basic.useCelluarNetworkPlay',
+            } as never);
             return true;
         },
     },

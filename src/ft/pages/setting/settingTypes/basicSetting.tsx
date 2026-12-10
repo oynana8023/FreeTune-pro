@@ -6,7 +6,7 @@ import { showDialog } from "@ft/components/dialogs/useDialog";
 import { showPanel } from "@ft/components/panels/usePanel";
 import { previewLegacyPurge, purgeLegacyStorage } from "@ft/core/legacyMigration";
 import { useI18N } from "@ft/i18n";
-import { ROUTE_PATH, useNavigate } from "@ft/router";
+import { ROUTE_PATH, useNavigate, useParams } from "@ft/router";
 import { SortType } from "@ft/tokens/commonConst";
 import pathConst from "@ft/tokens/pathConst";
 import { AppConfigPropertyKey } from "@ft/types/core/config";
@@ -142,9 +142,45 @@ export default function BasicSetting() {
     // 高级设置默认折叠，避免小众项淹没常用项
     const [advancedExpanded, setAdvancedExpanded] = useState(false);
 
+    // 从闸门/深链带 anchor 进来：定位到对应那一行（滚动 + 短暂高亮），
+    // 让用户不用在长列表里自己找「使用移动网络播放」。
+    const { anchor } = useParams<"setting">();
+    const anchorTitle = anchor
+        ? ({
+              "basic.useCelluarNetworkPlay": t("basicSettings.useCelluarNetworkPlay"),
+              "basic.useCelluarNetworkDownload": t("basicSettings.useCelluarNetworkDownload"),
+          } as Record<string, string | undefined>)[anchor]
+        : undefined;
+    const [highlightTitle, setHighlightTitle] = useState<string | undefined>();
+
     useEffect(() => {
         refreshCacheSize();
     }, [refreshCacheSize]);
+
+    // anchor 定位：等 SectionList 完成首次布局再滚，滚完高亮 2.5 秒
+    useEffect(() => {
+        if (!anchorTitle) {
+            return;
+        }
+        const timer = setTimeout(() => {
+            const sectionIndex = basicOptions.findIndex(section =>
+                section.data.some(item => item.title === anchorTitle),
+            );
+            if (sectionIndex >= 0) {
+                sectionListRef.current?.scrollToLocation({
+                    sectionIndex,
+                    itemIndex: 0,
+                    viewPosition: 0.5,
+                    animated: true,
+                });
+            }
+            setHighlightTitle(anchorTitle);
+            setTimeout(() => setHighlightTitle(undefined), 2500);
+        }, 400);
+        return () => clearTimeout(timer);
+        // basicOptions 由配置派生，锚点只在进入时用一次
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [anchorTitle]);
 
     const widgetStyle = useAppWidgetBackgroundStyle();
 
@@ -757,15 +793,21 @@ export default function BasicSetting() {
                 }}
                 renderItem={({ item }) => {
                     const Right = item.right;
+                    const highlighted = item.title === highlightTitle;
 
                     return (
-                        <ListItem
-                            withHorizontalPadding
-                            heightType="small"
-                            onPress={item.onPress}>
-                            <ListItem.Content title={item.title} />
-                            {Right}
-                        </ListItem>
+                        <View
+                            style={
+                                highlighted ? styles.anchorHighlight : undefined
+                            }>
+                            <ListItem
+                                withHorizontalPadding
+                                heightType="small"
+                                onPress={item.onPress}>
+                                <ListItem.Content title={item.title} />
+                                {Right}
+                            </ListItem>
+                        </View>
                     );
                 }}
             />
@@ -775,6 +817,11 @@ export default function BasicSetting() {
 
 const styles = responsiveStyles(() =>
     StyleSheet.create({
+    /** anchor 定位后的短暂高亮块（闸门跳转过来时用） */
+    anchorHighlight: {
+        borderRadius: rpx(16),
+        backgroundColor: 'rgba(255,150,60,0.16)',
+    },
     wrapper: {
         width: "100%",
         paddingBottom: rpx(24),

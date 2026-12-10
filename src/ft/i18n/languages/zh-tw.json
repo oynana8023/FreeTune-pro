@@ -939,9 +939,7 @@
     "mv.hudVolume": "音量 {n}%",
     "mv.hudBrightness": "亮度 {n}%",
     "mv.hudSpeed": "{n}x 倍速",
-    "mv.searchOnBili": "去 B 站搜這首歌的 MV",
-    "mv.notFoundHint": "暫無這首歌的 MV，可以到 B 站按歌名搜一下",
-    "mv.searchOnBiliFailed": "開啟 B 站失敗",
+    "mv.notFoundHint": "這首歌暫時沒有 MV，請支持正版",
     "mv.fullscreen": "全螢幕",
     "mv.exitFullscreen": "退出全螢幕",
     "mv.commentsUnsupported": "目前音源不提供這首歌的評論",
@@ -1031,7 +1029,7 @@
     "gate.overlay.title": "桌面歌詞需要懸浮視窗權限",
     "gate.overlay.desc": "桌面歌詞要把歌詞顯示在其他應用上層。點「去開啟」會直接開啟本應用的懸浮視窗開關頁。",
     "gate.overlay.action": "去開啟",
-    "gate.cellular.title": "目前是行動數據，已依你的設定不取得音源",
-    "gate.cellular.desc": "你開啟了「僅 Wi-Fi 取得音源」。點「去設定」會直接跳到那個開關，關掉即可用流量播放。",
+    "gate.cellular.title": "目前是行動數據，你關閉了「使用行動網路播放」",
+    "gate.cellular.desc": "開啟這個開關才能在行動數據下聽歌。點「去設定」會直接跳到 設定 → 基本設定 → 網路 裡的那個開關，並自動定位高亮它。",
     "gate.cellular.action": "去設定"
 }

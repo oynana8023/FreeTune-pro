@@ -16,6 +16,7 @@ import { pluginManager } from '@/core/plugin';
 import { sessionLog } from '@/core/sessionLog';
 import { sessionLyric } from '@/core/sessionLyric';
 import { sleepTimer } from '@/core/sleepTimer';
+import { openGate } from '@/ft/core/gates';
 import Toast from '@/ft/utils/toast';
 import { t } from '@/i18n';
 
@@ -37,7 +38,6 @@ import type { PlainKey } from '@/i18n';
 /** 需要向用户 toast 的播放错误码 → 文案 key；未列入的 code 不弹（内部 / 非用户可感知） */
 const PLAYBACK_ERROR_TOAST: Partial<Record<PlayerErrorCode, PlainKey>> = {
     invalidItem: 'feedback.playback.invalidItem',
-    cellularBlocked: 'feedback.playback.cellularBlocked',
     // 拉源失败：点歌时不会再自动跳走，必须给出「停在这里」的提示，否则点了没声像没反应
     sourceUnavailable: 'feedback.playback.sourceUnavailable',
 };
@@ -61,6 +61,15 @@ export async function bootstrap(): Promise<void> {
     }
     // 播放失败按需弹提示（并非所有错误码都提示用户）；app 生命周期常驻订阅
     player.subscribeError(error => {
+        if (error.code === 'cellularBlocked') {
+            // 流量拦截：不能只弹一句「已关闭移动网络播放」，用户不知道开关在哪。
+            // 弹闸门说明 + 一键直跳「基础设置 → 网络 → 使用移动网络播放」并定位高亮那一行。
+            // 每次被流量拦都值得提示（不同队列/不同时机都会撞上），不做 24h 屏避
+            void openGate('cellular', 'playbackBlocked', {
+                respectFrequency: false,
+            });
+            return;
+        }
         const messageKey = PLAYBACK_ERROR_TOAST[error.code];
         if (messageKey) {
             Toast.warn(t(messageKey));
