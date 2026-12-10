@@ -801,10 +801,16 @@ object AudioEngine {
     /** 续一把会话锁：熄屏拉源 / 曲终衔接期间保住 CPU 与无线网（超时自动释放，异常退出不会漏锁） */
     private fun holdSessionWakeLocks(timeoutMs: Long) {
         sessionWakeLock?.acquire(timeoutMs)
-        sessionWifiLock?.acquire(timeoutMs)
+        // WifiLock 没有带超时的 acquire，靠下面这个延时任务兜底放锁
+        sessionWifiLock?.let { if (!it.isHeld) it.acquire() }
+        mainHandler.removeCallbacks(releaseSessionLocksRunnable)
+        mainHandler.postDelayed(releaseSessionLocksRunnable, timeoutMs)
     }
 
+    private val releaseSessionLocksRunnable = Runnable { releaseSessionWakeLocks() }
+
     private fun releaseSessionWakeLocks() {
+        mainHandler.removeCallbacks(releaseSessionLocksRunnable)
         sessionWakeLock?.let { if (it.isHeld) it.release() }
         sessionWifiLock?.let { if (it.isHeld) it.release() }
     }
