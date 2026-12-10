@@ -50,7 +50,8 @@ const Size = {
     big: rpx(120),
     normal: rpx(108),
     small: rpx(96),
-    smallest: rpx(72),
+    // 72rpx ≈ 34dp，低于 44/48dp 最小触控高度，容易点不中
+    smallest: rpx(88),
     none: undefined,
 };
 

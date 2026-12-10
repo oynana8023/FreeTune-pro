@@ -1,3 +1,4 @@
+import Theme from "@ft/theme";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import { LinearGradient } from "expo-linear-gradient";
 import React from "react";
@@ -21,6 +22,14 @@ export const CONCEPT_BACKGROUND_RATIO = 0.3;
 
 export default function ConceptBackground({ ratio = CONCEPT_BACKGROUND_RATIO }: IProps) {
     const palette = useConceptPalette();
+    const theme = Theme.useTheme();
+    const background = Theme.useBackground();
+
+    // 自定义主题 + 用户设了背景图：渐变是 absoluteFill 的不透明实色，会把
+    // PageBackground 里那张背景图整片盖掉（设置背景等于失效）。此时让位。
+    if (!theme.id?.startsWith("p-") && background?.url) {
+        return null;
+    }
 
     return (
         <LinearGradient

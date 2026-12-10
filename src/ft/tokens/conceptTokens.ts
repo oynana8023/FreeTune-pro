@@ -1,4 +1,5 @@
 import Theme from "@ft/theme";
+import Color from "color";
 
 /**
  * 暖阳设计系统（FreeTune）
@@ -53,6 +54,8 @@ export interface IConceptPalette {
     warn: string;
     /** 分割线 */
     divider: string;
+    /** 骨架屏底色：比 divider 更实一点，暗色下 0.08 的白几乎看不见 */
+    skeleton: string;
     /** 卡片阴影色 */
     shadow: string;
     /** 遮罩层（对话框/面板背后压暗） */
@@ -93,6 +96,7 @@ export const conceptLight: IConceptPalette = {
     success: "#5C8A4A",
     warn: "#DF7B45",
     divider: "rgba(150,105,70,0.12)",
+    skeleton: "rgba(150,105,70,0.16)",
     shadow: "rgba(150,105,70,0.12)",
     scrim: "rgba(44,29,20,0.50)",
     iconButtonBg: "rgba(255,255,255,0.82)",
@@ -125,6 +129,7 @@ export const conceptDark: IConceptPalette = {
     success: "#8FBF72",
     warn: "#F0A26E",
     divider: "rgba(255,255,255,0.08)",
+    skeleton: "rgba(255,255,255,0.20)",
     shadow: "rgba(0,0,0,0.34)",
     scrim: "rgba(0,0,0,0.55)",
     iconButtonBg: "rgba(255,255,255,0.08)",
@@ -134,8 +139,61 @@ export const conceptDark: IConceptPalette = {
     veilTop: "rgba(33,25,21,0.5)",
 };
 
+/**
+ * 自定义主题派生色板。
+ *
+ * 旧实现只按 dark 二选一返回内置两套，用户在「设置→主题→自定义」里选的
+ * 那组颜色**完全不会作用到新页面**（只有走 useColors 的老组件变色），
+ * 于是同一屏出现两套主色。这里把用户色映射到概念版语义位。
+ */
+function derivePalette(
+    colors: Record<string, string | undefined>,
+    dark: boolean,
+): IConceptPalette {
+    const base = dark ? conceptDark : conceptLight;
+    const accent = colors.primary ?? base.accent;
+    const text = colors.text ?? base.text;
+    const bg = colors.pageBackground ?? base.surface;
+    const surface = colors.card ?? base.surface;
+
+    // 强调色上放白字还是深棕字：按强调色亮度自动选，保证 ≥4.5:1
+    const onAccent = Color(accent).isLight() ? "#2A1A12" : "#FFFFFF";
+
+    const mixWithBg = (weight: number) => Color(accent).mix(Color(bg), weight).hex();
+
+    return {
+        ...base,
+        gradient: [mixWithBg(0.86), mixWithBg(0.94), bg],
+        surface,
+        surfaceGlass: Color(surface).alpha(0.82).toString(),
+        surfaceFuse: Color(surface).alpha(0.42).toString(),
+        surfaceMuted: Color(text).alpha(0.06).toString(),
+        text,
+        textSecondary: colors.textSecondary ?? Color(text).alpha(0.7).toString(),
+        textTertiary: Color(text).alpha(0.42).toString(),
+        accent,
+        accentDeep: Color(accent).darken(0.18).hex(),
+        accentSoft: Color(accent).alpha(0.14).toString(),
+        onAccent,
+        divider: Color(text).alpha(0.12).toString(),
+        skeleton: Color(text).alpha(0.18).toString(),
+        iconButtonBg: Color(surface).alpha(0.82).toString(),
+        tabBarBg: Color(surface).alpha(0.92).toString(),
+        accentGradient: [Color(accent).lighten(0.08).hex(), accent],
+        favorite: base.favorite,
+        veilTop: Color(bg).alpha(0.42).toString(),
+    };
+}
+
 /** 取当前主题对应的色板（跟随 App 亮/暗与自定义主题的 dark 判定） */
 export function useConceptPalette(): IConceptPalette {
     const theme = Theme.useTheme();
+    const custom = !theme.id?.startsWith("p-");
+    if (custom) {
+        return derivePalette(
+            theme.colors as unknown as Record<string, string | undefined>,
+            !!theme.dark,
+        );
+    }
     return theme.dark ? conceptDark : conceptLight;
 }

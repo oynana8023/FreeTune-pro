@@ -44,6 +44,10 @@ export default function ThemeSwitch(props: ISwitchProps) {
 
     return (
         <TouchableWithoutFeedback
+            accessibilityRole="switch"
+            accessibilityState={{ checked: !!value, disabled: !!props.disabled }}
+            accessibilityLabel={props.accessibilityLabel}
+            accessibilityHint={props.accessibilityHint}
             onPress={() => {
                 onValueChange?.(!value);
             }}>

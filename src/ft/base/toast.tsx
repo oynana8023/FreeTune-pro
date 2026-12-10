@@ -124,8 +124,11 @@ export function ToastBaseComponent() {
                     style={[
                         styles.contentContainer,
                         {
-                            backgroundColor: colors.notification,
-                            shadowColor: colors.shadow,
+                            // 白底浮在奶油白页面上只有 1.03:1，等于没有边界；
+                            // 改成半透明玻璃卡片 + 发丝描边 + 更实的阴影，两套主题都立得住
+                            backgroundColor: palette.surfaceGlass,
+                            borderColor: palette.divider,
+                            shadowColor: palette.shadow,
                         },
                         toastAnimStyle,
                     ]}>
@@ -169,24 +172,29 @@ const styles = responsiveStyles(() =>
         top: rpx(128),
         width: "100%",
         alignItems: "center",
-        height: rpx(100),
         zIndex: 20000,
+        paddingHorizontal: rpx(24),
     },
     contentContainer: {
-        width: rpx(688),
-        height: "100%",
+        // 宽度改成「受容器约束、上限 688 设计稿宽」：横屏时不会因为 rpx 基准变短
+        // 被压到 330dp 把长文案挤爆；高度也改成 minHeight 自适应，允许两行。
+        width: "100%",
+        maxWidth: rpx(688),
+        minHeight: rpx(96),
         borderRadius: rpx(24),
+        borderWidth: StyleSheet.hairlineWidth,
         flexDirection: "row",
         alignItems: "center",
         paddingHorizontal: rpx(24),
+        paddingVertical: rpx(16),
         shadowOffset: {
             width: 0,
-            height: 2,
+            height: rpx(6),
         },
-        shadowOpacity: 0.2,
-        shadowRadius: 1.41,
+        shadowOpacity: 0.16,
+        shadowRadius: rpx(18),
 
-        elevation: 2,
+        elevation: 8,
     },
     text: {
         fontSize: fontSizeConst.content,

@@ -73,6 +73,13 @@ export interface Spec extends TurboModule {
      * iOS no-op
      */
     setScreenBrightness(value: number): void;
+
+    /**
+     * 轻触反馈：走系统 View 的 performHapticFeedback（真正的触感反馈，不是震动电机长震）
+     * kind: "tap" 轻点 / "success" 完成 / "warn" 警示
+     * iOS no-op
+     */
+    haptic(kind: string): void;
 }
 
 export default TurboModuleRegistry.getEnforcing<Spec>('NativeSystem');

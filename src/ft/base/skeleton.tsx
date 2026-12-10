@@ -64,7 +64,7 @@ function SkeletonInner({
                     width: width as any,
                     height,
                     borderRadius: radius,
-                    backgroundColor: color ?? palette.divider,
+                    backgroundColor: color ?? palette.skeleton,
                     opacity,
                 },
                 style,

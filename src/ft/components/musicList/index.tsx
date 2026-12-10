@@ -18,6 +18,7 @@ import TrackPlayer, { useCurrentMusic } from "@/compat/trackPlayer";
 
 import { useInDesktopShell } from "../desktopShell";
 import MusicItem from "../mediaItem/musicItem";
+import { showPanel } from "../panels/usePanel";
 
 
 interface IMusicListProps {
@@ -165,14 +166,19 @@ export default function MusicList(props: IMusicListProps) {
                                 }
                             }}
                             musicSheet={musicSheet}
-                            onItemLongPress={
-                                onItemLongPress
-                                    ? () => {
-                                        hapticTap();
-                                        onItemLongPress(musicItem, musicList);
-                                    }
-                                    : undefined
-                            }
+                            onItemLongPress={() => {
+                                hapticTap();
+                                if (onItemLongPress) {
+                                    onItemLongPress(musicItem, musicList);
+                                    return;
+                                }
+                                // 没有定制长按的列表（搜索/榜单/本地…）也要有反馈：
+                                // 之前长按在这些页面完全没反应，用户以为没长按到
+                                showPanel("MusicItemOptions", {
+                                    musicItem,
+                                    musicSheet,
+                                });
+                            }}
                             highlight={isSameMediaItem(musicItem, highlightMusicItem)}
                         />
                     );

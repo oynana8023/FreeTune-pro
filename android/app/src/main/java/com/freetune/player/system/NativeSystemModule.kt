@@ -288,6 +288,32 @@ class NativeSystemModule(private val reactContext: ReactApplicationContext) :
         }
     }
 
+    /**
+     * 轻触反馈：Vibration(8ms) 是普通震动，延迟 30~50ms 且部分机型有声；
+     * performHapticFeedback 才是系统级触感（短促、无声、走系统触感设置）。
+     * success/warn 在 Android 30+ 用 CONFIRM/REJECT，低版本退回 KEYBOARD_TAP/LONG_PRESS。
+     */
+    override fun haptic(kind: String) {
+        UiThreadUtil.runOnUiThread {
+            val activity = reactContext.currentActivity ?: return@runOnUiThread
+            val constant = when (kind) {
+                "success" ->
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+                        android.view.HapticFeedbackConstants.CONFIRM
+                    else android.view.HapticFeedbackConstants.KEYBOARD_TAP
+                "warn" ->
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+                        android.view.HapticFeedbackConstants.REJECT
+                    else android.view.HapticFeedbackConstants.LONG_PRESS
+                else -> android.view.HapticFeedbackConstants.KEYBOARD_TAP
+            }
+            activity.window.decorView.performHapticFeedback(
+                constant,
+                android.view.HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING,
+            )
+        }
+    }
+
     override fun setScreenBrightness(value: Double) {
         UiThreadUtil.runOnUiThread {
             val activity = reactContext.currentActivity ?: return@runOnUiThread

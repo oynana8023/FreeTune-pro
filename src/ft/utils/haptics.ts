@@ -1,5 +1,7 @@
 import { Platform, Vibration } from "react-native";
 
+import NativeSystem from "@/native/specs/NativeSystem";
+
 /**
  * 轻触反馈（haptics）。
  *
@@ -41,6 +43,15 @@ function fire(kind: THapticKind) {
             return;
         } catch {
             /* 桥异常时安静回落 */
+        }
+    }
+    // 原生桥优先：performHapticFeedback 是真正的系统触感（短促无声、走系统触感设置）
+    if (Platform.OS === "android") {
+        try {
+            NativeSystem.haptic(kind);
+            return;
+        } catch {
+            /* 桥不可用时退回震动兜底 */
         }
     }
     if (Platform.OS !== "android") {

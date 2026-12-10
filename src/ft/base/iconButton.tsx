@@ -79,7 +79,7 @@ export default function IconButton(props: IIconButtonProps) {
             accessibilityLabel={accessibilityLabel}
             accessibilityState={{ disabled: !!disabled }}
             disabled={disabled}
-            hitSlop={hitSlop ?? { top: 8, bottom: 8, left: 8, right: 8 }}
+            hitSlop={hitSlop ?? { top: 12, bottom: 12, left: 12, right: 12 }}
             style={({ pressed }) => [
                 styles.pressable,
                 { opacity: pressed || disabled ? 0.5 : 1 },
