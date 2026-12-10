@@ -9,7 +9,7 @@ import { useI18N } from '@ft/i18n';
 import { useConceptPalette } from '@ft/tokens/conceptTokens';
 import rpx from '@ft/utils/rpx';
 import { useAtomValue } from 'jotai';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
     ActivityIndicator,
     Modal,
@@ -25,12 +25,16 @@ import {
     gateStateAtom,
     markGatePending,
 } from '@/ft/core/gates';
+import { useA11yInitialFocus } from '@/ft/hooks/useA11yInitialFocus';
 
 export default function GateSheet() {
     const state = useAtomValue(gateStateAtom);
     const { t } = useI18N();
     const palette = useConceptPalette();
     const [busy, setBusy] = useState(false);
+    // 读屏焦点落到标题：Modal 打开不会自动移动焦点，TalkBack 会停在原页面
+    const titleRef = useRef<React.ElementRef<typeof Text>>(null);
+    useA11yInitialFocus(titleRef, state !== null);
 
     if (!state) {
         return null;
@@ -71,7 +75,10 @@ export default function GateSheet() {
                             shadowColor: palette.shadow,
                         },
                     ]}>
-                    <Text style={[styles.title, { color: palette.text }]}>
+                    <Text
+                        ref={titleRef}
+                        accessibilityRole="header"
+                        style={[styles.title, { color: palette.text }]}>
                         {t(spec.titleKey)}
                     </Text>
                     <Text

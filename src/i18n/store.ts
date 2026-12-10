@@ -1,5 +1,9 @@
 import { atom } from 'jotai';
 
+
+import ftEnUS from '@/ft/i18n/languages/en-us.json';
+import ftZhCN from '@/ft/i18n/languages/zh-cn.json';
+import ftZhTW from '@/ft/i18n/languages/zh-tw.json';
 import { atomStore } from '@/utils/atomStore';
 
 import enUS from './locales/en-US.json';
@@ -16,6 +20,17 @@ export const LOCALE_NAMES: Record<Locale, string> = {
     'zh-TW': '繁體中文',
     'en-US': 'English',
 };
+
+/**
+ * 新 UI 的文案表（ft/i18n，扁平 key）作为兜底源：
+ * 旧的 src/i18n 只保留 core / bootstrap 用到的那几十条，其余一律从新表取，
+ * 避免同一句话两套文案改一处漏一处（合并的第一步，调用点不用动）。
+ */
+export const FT_TRANSLATIONS = {
+    'zh-CN': ftZhCN,
+    'zh-TW': ftZhTW,
+    'en-US': ftEnUS,
+} as unknown as Record<Locale, Record<string, string>>;
 
 // 各 locale 结构须对齐源语言 zh-CN（缺 key 在此编译报错）
 const TRANSLATIONS: Record<Locale, Translations> = {

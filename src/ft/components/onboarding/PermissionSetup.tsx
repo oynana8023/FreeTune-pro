@@ -15,7 +15,7 @@ import { useI18N } from '@ft/i18n';
 import { useConceptPalette } from '@ft/tokens/conceptTokens';
 import rpx from '@ft/utils/rpx';
 import { useAtomValue } from 'jotai';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
     ActivityIndicator,
     AppState,
@@ -28,6 +28,7 @@ import {
 } from 'react-native';
 
 import { GATES, type GateId, probeGate } from '@/ft/core/gates';
+import { useA11yInitialFocus } from '@/ft/hooks/useA11yInitialFocus';
 
 import { dismissOnboarding, onboardingVisibleAtom } from './state';
 
@@ -137,6 +138,10 @@ export default function PermissionSetup() {
         }, 300);
     };
 
+    // 读屏焦点落到标题（Modal 打开不会自动移动焦点）；Hook 必须早于任何 early return
+    const titleRef = useRef<React.ElementRef<typeof Text>>(null);
+    useA11yInitialFocus(titleRef, visible);
+
     if (!visible) {
         return null;
     }
@@ -160,7 +165,10 @@ export default function PermissionSetup() {
                     <ScrollView
                         contentContainerStyle={styles.scroll}
                         showsVerticalScrollIndicator={false}>
-                        <Text style={[styles.title, { color: palette.text }]}>
+                        <Text
+                            ref={titleRef}
+                            accessibilityRole="header"
+                            style={[styles.title, { color: palette.text }]}>
                             {t('onboarding.title')}
                         </Text>
                         <Text

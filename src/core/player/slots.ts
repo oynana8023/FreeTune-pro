@@ -17,10 +17,11 @@ import {
     type RemoteAction,
     type SetupOptions,
 } from '@/native/audioEngine';
+import { atomStore } from '@/utils/atomStore';
 import { isLocalPlatform, isSameMediaRef, mediaKey } from '@/utils/media';
 
 import { sourceCacheKey, type SourceCache } from './sourceCache';
-import { setSourceOrigin } from './store';
+import { setSourceOrigin, sourceOriginAtom } from './store';
 import {
     RepeatMode,
     type ControllerLoadResult,
@@ -433,7 +434,19 @@ export class SlotController {
                 artwork: item.artwork,
             };
             cur.item = item;
-            await audioEngine.updateMeta(cur.audioItem);
+            // 通知栏 / 锁屏补一句来源平台：插件出链后才知道实际是哪家，用户在通知栏就能看出不是盗链曲。
+        // 只改这一份 meta 的 artist 文案，槽里的 audioItem 原样保留（事件回带的身份不能被动过）。
+        const originLabel = originLabelOf(atomStore.get(sourceOriginAtom)?.origin);
+        await audioEngine.updateMeta(
+            originLabel
+                ? {
+                      ...cur.audioItem,
+                      artist: cur.audioItem.artist
+                          ? `${cur.audioItem.artist} · ${originLabel}`
+                          : originLabel,
+                  }
+                : cur.audioItem,
+        );
         });
     }
 
@@ -451,15 +464,21 @@ export class SlotController {
         // 先按 occurrence 号认，认不到再按 cacheKey（= platform+id+quality）认。
         // 账本里挂着的槽就是这次 load 的那一首：cacheKey 命中说明只是 slotId 脱同步，
         // 此时必须沿用账本槽（保住 which / prefetch / userInitiated 语义），不能掉进 orphan 无账本分支。
-        let match = this.#slotBySlotId(audioItem.slotId);
-        if (!match && audioItem.cacheKey) {
-            match = this.#slotByCacheKey(audioItem.cacheKey);
-            if (match) {
-                sessionLog.record(
-                    'player',
-                    `取源对账按 cacheKey 兜底命中(${match.which}) 回带 slotId=${String(audioItem.slotId)} · 账本 slotId=${String(match.slot.slotId)}`,
-                );
-            }
+        // 单曲循环时 curr 与 next 同 cacheKey，cacheKey 认不出是哪一个，用 occurrence 号区分；
+        // 其余情况以 cacheKey 为准（它才是「这次 load 的是哪一首」的唯一事实），slotId 只作兜底。
+        const sameSongBothSlots =
+            !!audioItem.cacheKey &&
+            this.#current?.cacheKey === audioItem.cacheKey &&
+            this.#next?.cacheKey === audioItem.cacheKey;
+        let match = sameSongBothSlots
+            ? this.#slotBySlotId(audioItem.slotId)
+            : (this.#slotByCacheKey(audioItem.cacheKey) ??
+              this.#slotBySlotId(audioItem.slotId));
+        if (match && match.slot.slotId !== audioItem.slotId) {
+            sessionLog.record(
+                'player',
+                `取源对账按 cacheKey 命中(${match.which}) 回带 slotId=${String(audioItem.slotId)} · 账本 slotId=${String(match.slot.slotId)}`,
+            );
         }
         // 账本里查不到这个 slotId（换歌时序 / 旧 load）：**按原生带来的曲目本身解析**。
         // 绝不能拿「当前槽」顶包——那会把上一首的源喂给新歌（播错歌 + 字节缓存按错 cacheKey 拼 → 403/416）。
@@ -1366,4 +1385,22 @@ export class SlotController {
         this.#chain = run;
         return run;
     }
+}
+
+/** 出链平台 → 通知栏来源文案；未知平台原样返回，空则不加后缀 */
+const ORIGIN_LABELS: Record<string, string> = {
+    qq: 'QQ音乐',
+    netease: '网易云音乐',
+    kugou: '酷狗音乐',
+    kuwo: '酷我音乐',
+    migu: '咪咕音乐',
+    bilibili: '哔哩哔哩',
+    local: '本地文件',
+};
+
+function originLabelOf(origin: string | undefined): string {
+    if (!origin) {
+        return '';
+    }
+    return ORIGIN_LABELS[origin] ?? origin;
 }

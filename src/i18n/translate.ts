@@ -1,4 +1,4 @@
-import { getActiveTranslations } from './store';
+import { FT_TRANSLATIONS, getActiveTranslations, getLocale } from './store';
 
 import type { PlainKey, PluralKey, Translations } from './types';
 
@@ -27,10 +27,16 @@ function resolveIn(root: Translations, key: string): TransNode | undefined {
     return undefined;
 }
 
-/** 当前 locale 取不到时回退源语言 */
+/** 当前 locale 取不到时回退源语言；两套表都没有则落到新 UI 的扁平表 */
 function resolve(key: string): TransNode | undefined {
     const { current, source } = getActiveTranslations();
-    return resolveIn(current, key) ?? resolveIn(source, key);
+    const hit = resolveIn(current, key) ?? resolveIn(source, key);
+    if (hit !== undefined) {
+        return hit;
+    }
+    const locale = getLocale();
+    const flat = FT_TRANSLATIONS[locale]?.[key] ?? FT_TRANSLATIONS['zh-CN'][key];
+    return typeof flat === 'string' ? flat : undefined;
 }
 
 /** 二元复数选择（设备端 Hermes 无 Intl.PluralRules；二元对 zh/en 正确） */
