@@ -9,6 +9,7 @@ import { hidePanel } from "@ft/components/panels/usePanel";
 import useColors from "@ft/hooks/useColors";
 import { useI18N } from "@ft/i18n";
 import { ImgAsset } from "@ft/tokens/assetsConst";
+import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import globalStyle from "@ft/tokens/globalStyle";
 import pathConst from "@ft/tokens/pathConst";
 import { fontSizeConst } from "@ft/tokens/uiConst";
@@ -30,6 +31,7 @@ interface IEditSheetDetailProps {
 export default function EditMusicSheetInfo(props: IEditSheetDetailProps) {
     const { musicSheet } = props;
     const colors = useColors();
+    const palette = useConceptPalette();
     // 尺寸/边框宽度是静态的，进 StyleSheet；只有下划线颜色随主题色板变
     const titleInputColor = useMemo(() => ({ borderBottomColor: colors.text }), [colors.text]);
     const { t } = useI18N();
@@ -153,7 +155,7 @@ export default function EditMusicSheetInfo(props: IEditSheetDetailProps) {
                         style.button,
                         submitting ? style.buttonDisabled : null,
                     ]}>
-                    <ThemeText color={"white"}>{t("common.confirm")}</ThemeText>
+                    <ThemeText color={palette.onAccent}>{t("common.confirm")}</ThemeText>
                 </TouchableOpacity>
             </VerticalSafeAreaView>
         </PanelFullscreen>

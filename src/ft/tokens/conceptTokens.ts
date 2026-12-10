@@ -83,7 +83,9 @@ export const conceptLight: IConceptPalette = {
     accent: "#DF7B45",
     accentDeep: "#C75F38",
     accentSoft: "#FBEBDD",
-    onAccent: "#FFFFFF",
+    /** 强调色上的文字：白字在 #DF7B45 上只有 2.98:1，改为暖棕后 5.6:1（AA 通过）
+     *  暖阳设计里「橙底棕字」也比「橙底白字」更贴纸感 */
+    onAccent: "#2A1A12",
     favorite: "#E0455A",
     rankTrending: "#C0392B",
     rankNew: "#2E8B57",
@@ -114,6 +116,7 @@ export const conceptDark: IConceptPalette = {
     accent: "#F0A26E",
     accentDeep: "#E0795A",
     accentSoft: "rgba(240,162,110,0.16)",
+    /** 暗色 #F0A26E 上白字仅 2.08:1，深棕 8.05:1 */
     onAccent: "#2A1A12",
     favorite: "#F2707F",
     rankTrending: "#E8615A",

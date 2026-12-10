@@ -23,8 +23,7 @@ import {
     dismissGate,
     GATES,
     gateStateAtom,
-    openGate,
-    probeGate,
+    markGatePending,
 } from '@/ft/core/gates';
 
 export default function GateSheet() {
@@ -48,16 +47,11 @@ export default function GateSheet() {
         dismissGate();
         if (!sent) {
             void import('./gateNavigate').then(m => m.openChecklistPage());
+            return;
         }
-        setTimeout(() => {
-            void probeGate(spec.id).then(status => {
-                if (status === 'missing') {
-                    void openGate(spec.id, 'still-missing', {
-                        respectFrequency: false,
-                    });
-                }
-            });
-        }, 1500);
+        // 交给 GateHost 的 AppState 监听：用户从系统页回来时再复检这一条。
+        // （原来的 1.5s 定时复检等不到人回来，系统页一停就是十几秒。）
+        markGatePending(spec.id);
     }
 
     return (

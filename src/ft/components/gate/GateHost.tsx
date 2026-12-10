@@ -6,11 +6,12 @@
  * 频控在 openGate 内做，这里可以放心多次调用。
  */
 import React, { useEffect } from 'react';
+import { AppState } from 'react-native';
 
 import { usePlaybackState } from '@/compat/trackPlayer';
 import PermissionSetup from '@/ft/components/onboarding/PermissionSetup';
 import { maybeShowOnboarding } from '@/ft/components/onboarding/state';
-import { openGate, probeGate } from '@/ft/core/gates';
+import { openGate, probeGate, takePendingGate } from '@/ft/core/gates';
 import { PlaybackState } from '@/native/audioEngine';
 
 
@@ -31,6 +32,34 @@ export default function GateHost() {
             });
         }, 1200);
         return () => clearTimeout(timer);
+    }, []);
+
+    // 用户被送去系统页（电池/通知/存储/悬浮窗）后，回前台立刻复检：
+    // 仍缺就再弹一次（不频控），缺的已经开好就安静收场。
+    useEffect(() => {
+        let busy = false;
+        const sub = AppState.addEventListener('change', next => {
+            if (next !== 'active' || busy) {
+                return;
+            }
+            const pending = takePendingGate();
+            if (!pending) {
+                return;
+            }
+            busy = true;
+            void probeGate(pending)
+                .then(status => {
+                    if (status === 'missing') {
+                        void openGate(pending, 'still-missing', {
+                            respectFrequency: false,
+                        });
+                    }
+                })
+                .finally(() => {
+                    busy = false;
+                });
+        });
+        return () => sub.remove();
     }, []);
 
     useEffect(() => {

@@ -195,8 +195,12 @@ export function useFoldableLayout(): FoldLayout {
  * 平板 / 电脑），帐篷模式（铰链半开）下主动关闭，避免导航被折痕遮挡。
  */
 export function useDesktopShell(): boolean {
-    const { width } = useWindowDimensions();
+    const { width, height } = useWindowDimensions();
     const hinge = useHinge();
     const tabletop = hinge?.status === "partiallyOpen" && hinge.angle < 160;
-    return width >= DESKTOP_SHELL_MIN_WIDTH && !tabletop;
+    // 高度也要够：横屏手机常见 915×412，宽度过了 720 但高度只有 412，
+    // 硬塞 232dp 侧栏后内容区只剩 683dp 且纵向更挤，属于「矮窗」而非桌面。
+    // 矮窗统一退回「无侧栏 + 限宽单栏」，与 breakpoints.compactHeight 同一判据。
+    const tallEnough = height >= breakpoints.compactHeight;
+    return width >= DESKTOP_SHELL_MIN_WIDTH && tallEnough && !tabletop;
 }

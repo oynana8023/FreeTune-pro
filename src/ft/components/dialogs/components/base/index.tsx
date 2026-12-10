@@ -45,7 +45,10 @@ function Dialog(props: IDialogProps) {
                 width: vw(100) - rpx(72),
             }
             : {
+                // 横屏 / 平板：80% 在 1600dp 屏上会撑到 1280dp，一行字横跨两米。
+                // 与底部面板同一口径，收拢到 600dp 居中。
                 width: "80%",
+                maxWidth: 600,
             };
 
     useEffect(() => {
@@ -243,6 +246,7 @@ function BottomButton(props: {
 }) {
     const { type = "normal", text, style, onPress } = props;
     const colors = useColors();
+    const palette = useConceptPalette();
 
     return (
         <TouchableOpacity
@@ -256,7 +260,7 @@ function BottomButton(props: {
                 },
                 style,
             ]}>
-            <ThemeText color={type === "normal" ? undefined : "white"}>
+            <ThemeText color={type === "normal" ? undefined : palette.onAccent}>
                 {text}
             </ThemeText>
         </TouchableOpacity>

@@ -1,5 +1,6 @@
 import ThemeText from "@ft/base/themeText";
 import useColors from "@ft/hooks/useColors";
+import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import React from "react";
 import {
@@ -18,6 +19,7 @@ export function Button(props: {
 }) {
     const { type = "normal", text, style, onPress } = props;
     const colors = useColors();
+    const palette = useConceptPalette();
 
     return (
         <TouchableOpacity
@@ -31,7 +33,7 @@ export function Button(props: {
                 },
                 style,
             ]}>
-            <ThemeText color={type === "normal" ? undefined : "white"}>
+            <ThemeText color={type === "normal" ? undefined : palette.onAccent}>
                 {text}
             </ThemeText>
         </TouchableOpacity>

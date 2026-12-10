@@ -239,3 +239,24 @@ export async function openGate(
 export function dismissGate(): void {
     atomStore.set(gateStateAtom, null);
 }
+
+// ─────────────────────── 送去系统页之后的回场复检 ─────────────────────────
+
+/**
+ * 用户点「去设置」后被送走的闸门 id。
+ *
+ * 为什么需要：跳系统页是「离开 App」，1.5s 定时复检根本等不到用户回来
+ * （系统页停留通常远超 1.5s）。必须由 AppState 回前台来兜住：
+ *   回前台 → 复检 pending 的那一条 → 仍缺就再弹一次（不频控）。
+ */
+let pendingGateId: GateId | null = null;
+
+export function markGatePending(id: GateId): void {
+    pendingGateId = id;
+}
+
+export function takePendingGate(): GateId | null {
+    const id = pendingGateId;
+    pendingGateId = null;
+    return id;
+}

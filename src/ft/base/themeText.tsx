@@ -38,7 +38,13 @@ export default function ThemeText(props: IThemeTextProps) {
         : [themeStyle, style];
 
     return (
-        <Text {...props} style={_style} allowFontScaling={false}>
+        <Text
+            {...props}
+            style={_style}
+            // 系统「字体大小」要大字号就跟着放大：之前全局 false，等于把无障碍设置废掉。
+            // 上限定 1.2 倍，避免 1.3 倍以上把固定行高的列表行撑出截断。
+            allowFontScaling={props.allowFontScaling ?? true}
+            maxFontSizeMultiplier={props.maxFontSizeMultiplier ?? 1.2}>
             {children}
         </Text>
     );

@@ -18,7 +18,8 @@ export default function AppText(props: TextProps) {
         <Text
             {...props}
             style={[styles.font, style]}
-            allowFontScaling={props.allowFontScaling ?? false}
+            allowFontScaling={props.allowFontScaling ?? true}
+            maxFontSizeMultiplier={props.maxFontSizeMultiplier ?? 1.2}
         />
     );
 }
