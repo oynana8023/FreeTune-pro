@@ -11,10 +11,12 @@ import { getObject, getOrCreateMMKV, setObject } from '@/infra/storage';
 const APPID = 3116;
 const CLIENTVER = 11440;
 const SALT = 'LnT6xpN3khm36zse0QzvmgTZ3waWdRSA';
+/** H5/登录二维码一族用的独立盐（与 App 端签名不同，混用会被判 20006 参数错误） */
+const WEB_SALT = 'NVPh5oo715z5DIWAeQlhMDsWXXQV4hwt';
 const UA = 'Android15-1070-11083-46-0-DiscoveryDRADProtocol-wifi';
 const GATEWAY = 'https://gateway.kugou.com';
 const LOGIN_BASE = 'https://loginserviceretry.kugou.com';
-const SMS_BASE = 'https://login.user.kugou.com';
+const SMS_BASE = 'https://gateway.kugou.com';
 const QR_BASE = 'https://login-user.kugou.com';
 const SRCAPPID = 2919;
 
@@ -148,7 +150,7 @@ export function cookieString(cookie: KugouCookie | null): string {
 
 /* ------------------------------ 签名 / 请求 ------------------------------ */
 
-const sign = (params: Record<string, unknown>, body: string) => {
+const sign = (params: Record<string, unknown>, body: string, salt = SALT) => {
     const text = Object.keys(params)
         .sort()
         .map(key => {
@@ -160,10 +162,12 @@ const sign = (params: Record<string, unknown>, body: string) => {
             }`;
         })
         .join('');
-    return md5(`${SALT}${text}${body}${SALT}`);
+    return md5(`${salt}${text}${body}${salt}`);
 };
 
 interface RequestOptions {
+    /** web：H5 盐签名（二维码、登录页）；缺省 android 盐 */
+    signatureType?: 'web' | 'android';
     baseURL?: string;
     method?: 'GET' | 'POST';
     params?: Record<string, unknown>;
@@ -195,13 +199,18 @@ async function request<T = any>(
     }
     const body = options.data ? JSON.stringify(options.data) : '';
     if (!options.skipSignature) {
-        params.signature = sign(params, body);
+        params.signature = sign(
+            params,
+            body,
+            options.signatureType === 'web' ? WEB_SALT : SALT,
+        );
     }
 
     const query = Object.keys(params)
         .map(key => `${encodeURIComponent(key)}=${encodeURIComponent(String(params[key]))}`)
         .join('&');
-    const url = `${options.baseURL || GATEWAY}${path}${body ? '' : `?${query}`}`;
+    // POST 也必须把参数留在 query 上：酷狗服务端校验签名时只认 URL 参数
+    const url = `${options.baseURL || GATEWAY}${path}?${query}`;
 
     const headers: Record<string, string> = {
         'User-Agent': UA,
@@ -235,8 +244,13 @@ export async function qrCreate(): Promise<{
     key: string;
     content: string;
 }> {
-    const data = await request<{ data?: { qrcode?: string } }>('/v2/qrcode', {
+    const data = await request<{
+        data?: { qrcode?: string };
+        error_code?: number;
+        error_msg?: string;
+    }>('/v2/qrcode', {
         baseURL: QR_BASE,
+        signatureType: 'web',
         params: {
             appid: 1001,
             type: 1,
@@ -247,7 +261,11 @@ export async function qrCreate(): Promise<{
     });
     const key = data?.data?.qrcode;
     if (!key) {
-        throw new Error('[kugou] 二维码获取失败');
+        throw new Error(
+            data?.error_code
+                ? `[kugou] 二维码获取失败(${data.error_code})`
+                : '[kugou] 二维码获取失败',
+        );
     }
     return {
         key,
@@ -268,6 +286,7 @@ export async function qrPoll(key: string): Promise<QrState> {
         data?: { status?: number; token?: string; userid?: number | string };
     }>('/v2/get_userinfo_qrcode', {
         baseURL: QR_BASE,
+        signatureType: 'web',
         params: {
             plat: 4,
             appid: 1001,
@@ -408,8 +427,9 @@ export async function wxLogin(code: string): Promise<LoginResult> {
     const query = Object.keys(params)
         .map(key => `${encodeURIComponent(key)}=${encodeURIComponent(String(params[key]))}`)
         .join('&');
+    // 直连 login.user.kugou.com 的证书只覆盖 *.kugou.com（多级域名不匹配），统一从 gateway 转发
     const text = await httpText(
-        `https://login.user.kugou.com/v6/login_by_openplat?${query}`,
+        `${GATEWAY}/v6/login_by_openplat?${query}`,
         {
             method: 'POST',
             headers: {
@@ -452,15 +472,20 @@ export async function wxLogin(code: string): Promise<LoginResult> {
 /* ------------------------------ 手机号登录 ------------------------------ */
 
 export async function sendSmsCode(mobile: string): Promise<void> {
-    const data = await request<{ status?: number; error_msg?: string }>(
-        '/v7/send_mobile_code',
-        {
-            baseURL: SMS_BASE,
-            method: 'POST',
-            data: { businessid: 5, mobile, plat: 3 },
-        },
-    );
+    const data = await request<{
+        status?: number;
+        error_msg?: string;
+        error_code?: number;
+    }>('/v7/send_mobile_code', {
+        baseURL: SMS_BASE,
+        method: 'POST',
+        headers: { 'x-router': 'login.user.kugou.com' },
+        data: { businessid: 5, mobile, plat: 3 },
+    });
     if (data?.status !== undefined && data.status !== 1) {
+        if (data.error_code === 20028) {
+            throw new Error('酷狗要求先完成安全验证，请先用「扫码登录」');
+        }
         throw new Error(data.error_msg || '[kugou] 验证码发送失败');
     }
 }

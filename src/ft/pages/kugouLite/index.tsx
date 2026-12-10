@@ -170,9 +170,14 @@ export default function KugouLiteAccount() {
                 if (state.code === 405 && state.wxCode) {
                     stopWxPoll();
                     setWxPhase("loading");
-                    const result = await wxLogin(state.wxCode);
-                    await finishLogin(result.token, result.userid);
-                    setWxPhase("idle");
+                    try {
+                        const result = await wxLogin(state.wxCode);
+                        await finishLogin(result.token, result.userid);
+                    } catch (error) {
+                        Toast.warn((error as Error).message);
+                    } finally {
+                        setWxPhase("idle");
+                    }
                     return;
                 }
                 if (state.code === 402) {
