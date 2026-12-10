@@ -333,7 +333,7 @@
     "playAllBar.title": "Play All",
     "noPlugin.title": "No plugins installed yet",
     "noPlugin.titleWithType": "No plugins supporting「{type}」function installed yet",
-    "noPlugin.description": "Go to「Sidebar - Plugin Management」to install plugins~",
+    "noPlugin.description": "Add a music source plugin in Plugin Manager to unlock search and playback.",
     "dialog.subscriptionPluginDialog.title": "Subscription",
     "dialog.markdownDialog.openExternalLink": "Open browser to visit the page. Please stay safe and beware of phishing websites.",
     "dialog.markdownDialog.clickToShowImage": "Click to show image",
@@ -1048,5 +1048,6 @@
     "onboarding.enableAll": "Enable all ({count})",
     "onboarding.enableMissing": "Enable remaining",
     "onboarding.later": "Later",
-    "onboarding.note": "Declining is fine — each feature prompts on its own when needed, and the entry stays available in Settings → Permissions."
+    "onboarding.note": "Declining is fine — each feature prompts on its own when needed, and the entry stays available in Settings → Permissions.",
+    "noPlugin.installNow": "Install plugins"
 }

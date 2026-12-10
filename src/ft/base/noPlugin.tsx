@@ -1,3 +1,4 @@
+import InstallPluginCta from "@ft/base/installPluginCta";
 import ThemeText from "@ft/base/themeText";
 import { useI18N } from "@ft/i18n";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
@@ -24,6 +25,7 @@ export default function NoPlugin(props: IProps) {
                 fontColor="textSecondary">
                 {t("noPlugin.description")}
             </ThemeText>
+            <InstallPluginCta />
         </View>
     );
 }

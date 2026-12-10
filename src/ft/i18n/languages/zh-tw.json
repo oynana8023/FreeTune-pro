@@ -333,7 +333,7 @@
     "playAllBar.title": "播放全部",
     "noPlugin.title": "還沒有安裝外掛哦",
     "noPlugin.titleWithType": "還沒有安裝支援「{type}」功能的外掛哦",
-    "noPlugin.description": "先去「側邊欄-外掛管理」裡安裝外掛吧~",
+    "noPlugin.description": "先去「外掛管理」裝一個音源外掛，裝完就能搜尋和聽歌了",
     "dialog.subscriptionPluginDialog.title": "訂閱",
     "dialog.markdownDialog.openExternalLink": "請打開瀏覽器訪問頁面。請注意安全，謹防釣魚網站。",
     "dialog.markdownDialog.clickToShowImage": "點擊展示圖片",
@@ -1048,5 +1048,6 @@
     "onboarding.enableAll": "一鍵開啟（{count} 項）",
     "onboarding.enableMissing": "開啟剩餘項",
     "onboarding.later": "稍後再說",
-    "onboarding.note": "被拒絕也沒關係：對應的功能會單獨提示，並在「設定 → 權限設定」裡一直保留入口。"
+    "onboarding.note": "被拒絕也沒關係：對應的功能會單獨提示，並在「設定 → 權限設定」裡一直保留入口。",
+    "noPlugin.installNow": "去安裝外掛"
 }

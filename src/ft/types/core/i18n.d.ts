@@ -452,6 +452,7 @@ export interface ILanguageData {
     "noPlugin.title": string; // 还没有安装插件
     "noPlugin.titleWithType": string; // 还没有安装支持类型的插件
     "noPlugin.description": string; // 无插件描述
+    "noPlugin.installNow": string; // 去安装插件按钮
 
     // 对话框相关 - 存储权限
 

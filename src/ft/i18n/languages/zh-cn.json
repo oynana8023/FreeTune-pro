@@ -333,7 +333,7 @@
     "playAllBar.title": "播放全部",
     "noPlugin.title": "还没有安装插件哦",
     "noPlugin.titleWithType": "还没有安装支持「{type}」功能的插件哦",
-    "noPlugin.description": "先去「侧边栏-插件管理」里安装插件吧~",
+    "noPlugin.description": "先去「插件管理」装一个音源插件，装完就能搜索和听歌了",
     "dialog.subscriptionPluginDialog.title": "订阅",
     "dialog.markdownDialog.openExternalLink": "请打开浏览器访问页面。请注意安全，谨防钓鱼网站。",
     "dialog.markdownDialog.clickToShowImage": "点击展示图片",
@@ -1048,5 +1048,6 @@
     "onboarding.enableAll": "一键开启（{count} 项）",
     "onboarding.enableMissing": "开启剩余项",
     "onboarding.later": "稍后再说",
-    "onboarding.note": "被拒绝也没关系：对应的功能会单独提示，并在「设置 → 权限设置」里一直保留入口。"
+    "onboarding.note": "被拒绝也没关系：对应的功能会单独提示，并在「设置 → 权限设置」里一直保留入口。",
+    "noPlugin.installNow": "去安装插件"
 }

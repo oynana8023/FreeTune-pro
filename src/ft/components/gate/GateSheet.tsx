@@ -1,9 +1,12 @@
 /**
  * 闸门弹窗：一句人话 + 一句「点了会去哪」+ 一个直达按钮。
- * 视觉沿用项目的卡片色，不做自定义阴影与强对比，保证与现有页面一致。
+ *
+ * 视觉走暖阳设计系统：奶油白卡片、暖棕标题、杏橙主按钮、圆角胶囊，
+ * 与首页/设置页同一套 token（旧的 colors.textHighlight 是半透明高亮色，
+ * 白字叠上去几乎看不见，这里不再使用）。
  */
-import useColors from '@ft/hooks/useColors';
 import { useI18N } from '@ft/i18n';
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
 import rpx from '@ft/utils/rpx';
 import { useAtomValue } from 'jotai';
 import React, { useState } from 'react';
@@ -16,7 +19,6 @@ import {
     View,
 } from 'react-native';
 
-
 import {
     dismissGate,
     GATES,
@@ -28,7 +30,7 @@ import {
 export default function GateSheet() {
     const state = useAtomValue(gateStateAtom);
     const { t } = useI18N();
-    const colors = useColors();
+    const palette = useConceptPalette();
     const [busy, setBusy] = useState(false);
 
     if (!state) {
@@ -45,10 +47,8 @@ export default function GateSheet() {
         setBusy(false);
         dismissGate();
         if (!sent) {
-            // 送不出去（机型不支持该跳转）：直接把用户带到体检页，手工引导
             void import('./gateNavigate').then(m => m.openChecklistPage());
         }
-        // 回来（AppState active）时由 GateHost 复检，这里只负责发出去
         setTimeout(() => {
             void probeGate(spec.id).then(status => {
                 if (status === 'missing') {
@@ -66,50 +66,65 @@ export default function GateSheet() {
             visible
             animationType="fade"
             onRequestClose={dismissGate}>
-            <View style={styles.backdrop}>
+            <View
+                style={[styles.backdrop, { backgroundColor: palette.scrim }]}>
                 <View
-                    style={[styles.card, { backgroundColor: colors.card }]}>
-                    <Text style={[styles.title, { color: colors.text }]}>
+                    style={[
+                        styles.card,
+                        {
+                            backgroundColor: palette.surface,
+                            shadowColor: palette.shadow,
+                        },
+                    ]}>
+                    <Text style={[styles.title, { color: palette.text }]}>
                         {t(spec.titleKey)}
                     </Text>
                     <Text
-                        style={[styles.desc, { color: colors.textSecondary }]}>
+                        style={[
+                            styles.desc,
+                            { color: palette.textSecondary },
+                        ]}>
                         {t(spec.descKey)}
                     </Text>
-                    <View style={styles.actions}>
-                        <Pressable
-                            onPress={dismissGate}
-                            style={({ pressed }) => [
-                                styles.btn,
-                                styles.secondary,
-                                { opacity: pressed ? 0.6 : 1 },
-                            ]}>
+                    <Pressable
+                        onPress={handleGo}
+                        disabled={busy}
+                        style={({ pressed }) => [
+                            styles.primary,
+                            {
+                                backgroundColor: palette.accent,
+                                opacity: pressed ? 0.85 : 1,
+                            },
+                        ]}>
+                        {busy ? (
+                            <ActivityIndicator
+                                size="small"
+                                color={palette.onAccent}
+                            />
+                        ) : (
                             <Text
                                 style={[
-                                    styles.btnText,
-                                    { color: colors.textSecondary },
+                                    styles.primaryText,
+                                    { color: palette.onAccent },
                                 ]}>
-                                {t('gate.later')}
+                                {t(spec.actionKey)}
                             </Text>
-                        </Pressable>
-                        <Pressable
-                            onPress={handleGo}
-                            style={({ pressed }) => [
-                                styles.btn,
-                                {
-                                    backgroundColor: colors.textHighlight,
-                                    opacity: pressed ? 0.8 : 1,
-                                },
+                        )}
+                    </Pressable>
+                    <Pressable
+                        onPress={dismissGate}
+                        style={({ pressed }) => [
+                            styles.later,
+                            { opacity: pressed ? 0.55 : 1 },
+                        ]}>
+                        <Text
+                            style={[
+                                styles.laterText,
+                                { color: palette.textTertiary },
                             ]}>
-                            {busy ? (
-                                <ActivityIndicator size="small" />
-                            ) : (
-                                <Text style={[styles.btnText, styles.primaryText]}>
-                                    {t(spec.actionKey)}
-                                </Text>
-                            )}
-                        </Pressable>
-                    </View>
+                            {t('gate.later')}
+                        </Text>
+                    </Pressable>
                 </View>
             </View>
         </Modal>
@@ -119,50 +134,51 @@ export default function GateSheet() {
 const styles = StyleSheet.create({
     backdrop: {
         flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.45)',
         alignItems: 'center',
         justifyContent: 'center',
-        paddingHorizontal: rpx(48),
+        paddingHorizontal: rpx(56),
     },
     card: {
         width: '100%',
-        maxWidth: rpx(660),
-        borderRadius: rpx(28),
-        paddingHorizontal: rpx(36),
-        paddingTop: rpx(40),
-        paddingBottom: rpx(28),
+        maxWidth: rpx(640),
+        borderRadius: rpx(32),
+        paddingHorizontal: rpx(40),
+        paddingTop: rpx(44),
+        paddingBottom: rpx(20),
+        shadowOpacity: 0.18,
+        shadowRadius: rpx(28),
+        shadowOffset: { width: 0, height: rpx(10) },
+        elevation: 10,
     },
     title: {
-        fontSize: rpx(34),
-        fontWeight: '600',
+        fontSize: rpx(36),
+        lineHeight: rpx(52),
+        fontWeight: '700',
     },
     desc: {
-        fontSize: rpx(26),
-        lineHeight: rpx(40),
-        marginTop: rpx(18),
+        fontSize: rpx(28),
+        lineHeight: rpx(46),
+        marginTop: rpx(16),
     },
-    actions: {
-        flexDirection: 'row',
-        justifyContent: 'flex-end',
-        marginTop: rpx(32),
-        gap: rpx(18),
-    },
-    btn: {
-        minWidth: rpx(180),
-        height: rpx(76),
-        borderRadius: rpx(38),
+    primary: {
+        height: rpx(88),
+        borderRadius: rpx(44),
         alignItems: 'center',
         justifyContent: 'center',
-        paddingHorizontal: rpx(32),
-    },
-    secondary: {
-        backgroundColor: 'transparent',
-    },
-    btnText: {
-        fontSize: rpx(28),
-        fontWeight: '600',
+        marginTop: rpx(36),
     },
     primaryText: {
-        color: '#ffffff',
+        fontSize: rpx(30),
+        fontWeight: '700',
+    },
+    later: {
+        height: rpx(80),
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginTop: rpx(4),
+    },
+    laterText: {
+        fontSize: rpx(26),
+        fontWeight: '500',
     },
 });

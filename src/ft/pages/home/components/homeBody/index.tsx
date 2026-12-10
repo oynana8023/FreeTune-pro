@@ -1,4 +1,5 @@
 import Text from "@ft/base/appText";
+import InstallPluginCta from "@ft/base/installPluginCta";
 import { useBreakpoint } from "@ft/hooks/useOrientation";
 import { useI18N } from "@ft/i18n";
 import { homeRefreshAtom } from "@ft/pages/home/refreshAtom";
@@ -360,13 +361,17 @@ function SheetsSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
                     ))}
                 </CardRail>
             ) : (
-                <Text style={[styles.emptyTip, { color: palette.textTertiary }]}>
-                    {noPlugin
-                        ? t("home.recommendNoPlugin")
-                        : !attempted
-                            ? t("home.recommendLoading")
-                            : t("home.recommendEmpty")}
-                </Text>
+                <View style={styles.emptyBlock}>
+                    <Text
+                        style={[styles.emptyTip, { color: palette.textTertiary }]}>
+                        {noPlugin
+                            ? t("home.recommendNoPlugin")
+                            : !attempted
+                                ? t("home.recommendLoading")
+                                : t("home.recommendEmpty")}
+                    </Text>
+                    {noPlugin ? <InstallPluginCta /> : null}
+                </View>
             )}
         </View>
     );
@@ -613,13 +618,17 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
                     ))}
                 </CardRail>
             ) : (
-                <Text style={[styles.emptyTip, { color: palette.textTertiary }]}>
-                    {noPlugin
-                        ? t("home.rankNoPlugin")
-                        : !attempted
-                            ? t("home.rankLoading")
-                            : t("home.rankEmpty")}
-                </Text>
+                <View style={styles.emptyBlock}>
+                    <Text
+                        style={[styles.emptyTip, { color: palette.textTertiary }]}>
+                        {noPlugin
+                            ? t("home.rankNoPlugin")
+                            : !attempted
+                                ? t("home.rankLoading")
+                                : t("home.rankEmpty")}
+                    </Text>
+                    {noPlugin ? <InstallPluginCta /> : null}
+                </View>
             )}
             {/* 三个次级榜单模块：一路狂飙 / 今日尝鲜 / 大家都在听 */}
             <FeaturedRanks ranks={allRanks} />
@@ -657,10 +666,14 @@ const styles = responsiveStyles(() =>
     sectionHeaderWrapper: {
         paddingHorizontal: rpx(32),
     },
+    emptyBlock: {
+        alignItems: "center",
+    },
     emptyTip: {
         fontSize: rpx(24),
         lineHeight: rpx(36),
         paddingHorizontal: rpx(32),
+        textAlign: "center",
     },
     }),
 );
