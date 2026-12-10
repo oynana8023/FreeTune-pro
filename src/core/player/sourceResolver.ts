@@ -2,10 +2,6 @@ import { exists } from '@dr.pogodin/react-native-fs';
 import CryptoJS from 'crypto-js';
 import { URL as WhatwgURL } from 'react-native-url-polyfill';
 
-import {
-    BUILTIN_HEAD_START_MS,
-    resolveBuiltinSource,
-} from '@/core/sources/builtin';
 import { getNetworkClass, onNetworkClassChange } from '@/infra/network';
 import { delay, TimeoutError, withTimeout } from '@/infra/timer';
 import { StreamType, type AudioSource } from '@/native/audioEngine';
@@ -44,26 +40,6 @@ function stripVersionSuffix(title: string): string {
         .replace(/\s+/g, ' ')
         .trim();
     return stripped || title;
-}
-
-/** 若干条互不相干的解析尝试，谁先给出非空结果就用谁；全空才回 null */
-function firstSuccess<T>(attempts: Promise<T | null>[]): Promise<T | null> {
-    return new Promise<T | null>(resolve => {
-        let pending = attempts.length;
-        const settle = (value: T | null) => {
-            if (value) {
-                resolve(value);
-                return;
-            }
-            pending -= 1;
-            if (pending === 0) {
-                resolve(null);
-            }
-        };
-        for (const attempt of attempts) {
-            attempt.then(settle, () => settle(null));
-        }
-    });
 }
 
 /**
@@ -331,10 +307,9 @@ export class SourceResolver {
         if (await this.#blockedByCellular(item)) {
             return { ok: false, reason: 'cellularBlocked' };
         }
-        // 不按平台设拦截：插件先跑（原平台优先，能播就照播），内置音源只当“备用腿”——
-        // 插件给了直链就立刻用它，插件迟迟不出（或出不了）才轮到内置源几秒内接上。
-        // 两条都失败才判无源，交给上层按策略跳过或停住重试。
-        const resolved = await this.#resolveWithLadder(
+        // 一切音源都交给插件：插件取到哪家就播哪家（原平台优先，取不到再在同歌手同歌范围内换源）。
+        // 这里不做任何平台内置拦截，也不预筛曲目；都取不到才判无源，由上层跳过或停住重试。
+        const resolved = await this.#resolveWithPlugins(
             item,
             quality,
             opts,
@@ -379,37 +354,6 @@ export class SourceResolver {
             }
             return candidate;
         });
-    }
-
-    /**
-     * 两级兜底：插件先跑；迟迟不出直链时并行起跑内置音源，谁先给结果用谁
-     * 插件胜 → 保留原平台（能播的音源绝不被跳走）；内置胜 → 网易云直链，带 swapped 标注
-     */
-    async #resolveWithLadder(
-        item: MusicItem,
-        quality: QualityKey,
-        opts: ResolveOptions | undefined,
-        cacheKey: string,
-        deadline: number,
-    ): Promise<ResolvedSource | null> {
-        const pluginLeg = this.#resolveWithPlugins(
-            item,
-            quality,
-            opts,
-            cacheKey,
-            deadline,
-        ).then(source => (source ? { source } : null));
-        const builtinLeg = delay(BUILTIN_HEAD_START_MS)
-            .then(() =>
-                withTimeout(
-                    resolveBuiltinSource(item, quality),
-                    Math.max(1000, deadline - Date.now()),
-                ),
-            )
-            .then(source => (source ? { source } : null))
-            .catch(() => null);
-        const winner = await firstSuccess([pluginLeg, builtinLeg]);
-        return winner ? winner.source : null;
     }
 
     /**

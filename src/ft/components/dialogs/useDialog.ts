@@ -25,7 +25,13 @@ function cancelCurrent() {
     const onCancel = (current?.payload as { onCancel?: () => void } | undefined)
         ?.onCancel;
     if (typeof onCancel === "function") {
-        onCancel();
+        // 回调属于业务侧，谁在里面写了空引用都不该让整个 App 陪葬：
+        // 只记一条日志（排查用），流程照常收尾
+        try {
+            onCancel();
+        } catch (error) {
+            console.warn("[dialog] onCancel 抛错，已忽略", error);
+        }
     }
 }
 

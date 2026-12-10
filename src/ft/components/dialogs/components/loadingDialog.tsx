@@ -76,8 +76,15 @@ export default function LoadingDialog(props: ILoadingDialogProps) {
                         title: t("common.cancel"),
                         onPress() {
                             // 未传 onCancel 时也要能关闭，避免"取消"成为死按钮
-                            if (onCancel) {
-                                onCancel(hideDialog);
+                            if (typeof onCancel === "function") {
+                                try {
+                                    onCancel(hideDialog);
+                                } catch (error) {
+                                    console.warn(
+                                        "[dialog] onCancel 抛错，已忽略",
+                                        error,
+                                    );
+                                }
                             } else {
                                 hideDialog();
                             }
