@@ -32,6 +32,41 @@ const T2_IV = '17a20ae7adae7020';
 const store = getOrCreateMMKV('kugou-lite');
 const KEY_DEVICE = 'device';
 
+/**
+ * 用 XHR 而不是 fetch：Expo 的全局 fetch 依赖 ReadableStream，
+ * 在部分 Hermes 运行时里没有这个构造器，一请求就抛
+ * "Property 'ReadableStream' doesn't exist"。XHR 在所有 RN 版本都稳。
+ */
+function httpText(
+    url: string,
+    options: {
+        method?: string;
+        headers?: Record<string, string>;
+        body?: string;
+        timeout?: number;
+    } = {},
+): Promise<string> {
+    return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open(options.method || 'GET', url, true);
+        xhr.timeout = options.timeout ?? 15000;
+        const headerMap = options.headers || {};
+        Object.keys(headerMap).forEach(key => {
+            xhr.setRequestHeader(key, headerMap[key] || '');
+        });
+        xhr.onload = () => {
+            if (xhr.status >= 200 && xhr.status < 400) {
+                resolve(xhr.responseText);
+            } else {
+                reject(new Error(`[kugou] HTTP ${xhr.status}`));
+            }
+        };
+        xhr.onerror = () => reject(new Error('[kugou] 网络请求失败'));
+        xhr.ontimeout = () => reject(new Error('[kugou] 请求超时'));
+        xhr.send(options.body);
+    });
+}
+
 const md5 = (text: string) => CryptoJS.MD5(String(text)).toString();
 const randomText = (len: number, pool = '0123456789abcdef') => {
     let out = '';
@@ -180,12 +215,11 @@ async function request<T = any>(
         headers.Cookie = `token=${cookie.token}; userid=${cookie.userid || 0}`;
     }
 
-    const response = await fetch(url, {
+    const text = await httpText(url, {
         method: options.method || 'GET',
         headers,
         body: body || undefined,
     });
-    const text = await response.text();
     let data: any;
     try {
         data = JSON.parse(text);
@@ -247,6 +281,171 @@ export async function qrPoll(key: string): Promise<QrState> {
         status: Number(d.status) || 0,
         token: d.token,
         userid: d.userid === undefined ? undefined : String(d.userid),
+    };
+}
+
+/* ------------------------------ 微信扫码登录 ------------------------------ */
+
+/** 概念版在微信开放平台的 appid/secret（服务端只做换 token，不落用户数据） */
+const WX_APPID = 'wx72b795aca60ad321';
+const WX_SECRET = '33e486041e5e25729a4e3d2da7502f9a';
+const WX_API = 'https://api.weixin.qq.com';
+const WX_OPEN = 'https://open.weixin.qq.com';
+
+export interface WxQr {
+    uuid: string;
+    content: string;
+}
+
+/** 生成微信扫码二维码：公众号 ticket → qrconnect uuid */
+export async function wxQrCreate(): Promise<WxQr> {
+    const tokenText = await httpText(
+        `${WX_API}/cgi-bin/token?grant_type=client_credential&appid=${WX_APPID}&secret=${WX_SECRET}`,
+    );
+    const tokenData = JSON.parse(tokenText);
+    if (!tokenData?.access_token) {
+        throw new Error(tokenData?.errmsg || '[kugou] 微信登录初始化失败');
+    }
+    const ticketText = await httpText(
+        `${WX_API}/cgi-bin/ticket/getticket?access_token=${tokenData.access_token}&type=2`,
+    );
+    const ticketData = JSON.parse(ticketText);
+    if (ticketData?.errcode !== 0 || !ticketData?.ticket) {
+        throw new Error(ticketData?.errmsg || '[kugou] 微信票据获取失败');
+    }
+    const timestamp = Date.now();
+    const noncestr = md5(randomText(16));
+    const signature = CryptoJS.SHA1(
+        `appid=${WX_APPID}&noncestr=${noncestr}&sdk_ticket=${ticketData.ticket}&timestamp=${timestamp}`,
+    ).toString();
+    const connectText = await httpText(
+        `${WX_OPEN}/connect/sdk/qrconnect?appid=${WX_APPID}&noncestr=${noncestr}&timestamp=${timestamp}&scope=snsapi_userinfo&signature=${signature}`,
+    );
+    const connect = JSON.parse(connectText);
+    if (connect?.errcode !== 0 || !connect?.uuid) {
+        throw new Error(connect?.errmsg || '[kugou] 微信二维码生成失败');
+    }
+    return {
+        uuid: connect.uuid,
+        content: `${WX_OPEN}/connect/confirm?uuid=${connect.uuid}`,
+    };
+}
+
+export interface WxState {
+    /** 408 等待扫码 / 404 已扫待确认 / 405 已确认（带 wxCode）/ 402 过期 */
+    code: number;
+    wxCode?: string;
+}
+
+/** 长轮询扫码状态（微信侧约 25 秒一次返回） */
+export async function wxQrPoll(uuid: string): Promise<WxState> {
+    const text = await httpText(
+        `https://long.open.weixin.qq.com/connect/l/qrconnect?f=json&uuid=${uuid}`,
+        { timeout: 30000 },
+    );
+    let data: any;
+    try {
+        data = JSON.parse(text);
+    } catch {
+        throw new Error('[kugou] 微信扫码状态解析失败');
+    }
+    return {
+        code: Number(data?.wx_errcode) || 0,
+        wxCode: data?.wx_code || '',
+    };
+}
+
+/** 用微信授权 code 换酷狗登录态（/v6/login_by_openplat） */
+export async function wxLogin(code: string): Promise<LoginResult> {
+    const dev = device();
+    const oauthText = await httpText(
+        `${WX_API}/sns/oauth2/access_token?appid=${WX_APPID}&secret=${WX_SECRET}&code=${encodeURIComponent(code)}&grant_type=authorization_code`,
+    );
+    const oauth = JSON.parse(oauthText);
+    if (!oauth?.access_token || !oauth?.openid) {
+        throw new Error(oauth?.errmsg || '[kugou] 微信授权失败');
+    }
+    const dateTime = Date.now();
+    const randomKey = randomText(16, '0123456789abcdef');
+    const aesKey = md5(randomKey);
+    const paramsHex = aesEncrypt(
+        JSON.stringify({ access_token: oauth.access_token }),
+        aesKey,
+        aesKey.slice(16),
+    );
+    const pk = rsaEncryptPKCS1(
+        JSON.stringify({ clienttime_ms: dateTime, key: randomKey }),
+        LITE_PUBLIC_KEY,
+    ).toUpperCase();
+    const t1 = aesEncrypt(`|${dateTime}`, T1_KEY, T1_IV);
+    const t2 = aesEncrypt(
+        `${dev.guid}|0f607264fc6318a92b9e13c65db7cd3c|${dev.mac}|${dev.dev}|${dateTime}`,
+        T2_KEY,
+        T2_IV,
+    );
+    const data = {
+        dev: dev.dev,
+        force_login: 1,
+        partnerid: 36,
+        clienttime_ms: dateTime,
+        t1,
+        t2,
+        t3: 'MCwwLDAsMCwwLDAsMCwwLDA=',
+        openid: oauth.openid,
+        params: paramsHex,
+        pk,
+    };
+    const body = JSON.stringify(data);
+    const params: Record<string, unknown> = {
+        appid: APPID,
+        clientver: CLIENTVER,
+        clienttime: Math.floor(dateTime / 1000),
+        dfid: dev.dfid,
+        mid: dev.mid,
+        uuid: '-',
+    };
+    params.signature = sign(params, body);
+    const query = Object.keys(params)
+        .map(key => `${encodeURIComponent(key)}=${encodeURIComponent(String(params[key]))}`)
+        .join('&');
+    const text = await httpText(
+        `https://login.user.kugou.com/v6/login_by_openplat?${query}`,
+        {
+            method: 'POST',
+            headers: {
+                'User-Agent': UA,
+                'Content-Type': 'application/json',
+                'x-router': 'login.user.kugou.com',
+            },
+            body,
+        },
+    );
+    const result: any = JSON.parse(text);
+    if (!result || result.status !== 1) {
+        throw new Error(result?.error_msg || result?.error || '[kugou] 微信登录失败');
+    }
+    const info = result.data || {};
+    let token = info.token || '';
+    if (info.secu_params) {
+        try {
+            const decoded = aesDecrypt(info.secu_params, randomKey);
+            const parsed = JSON.parse(decoded);
+            token = parsed.token || token;
+            if (parsed.userid) {
+                info.userid = parsed.userid;
+            }
+        } catch {
+            // 解不开就用明文 token
+        }
+    }
+    if (!token) {
+        throw new Error('[kugou] 微信登录没有返回 token');
+    }
+    return {
+        token,
+        userid: String(info.userid || 0),
+        vipType: String(info.vip_type || 0),
+        vipToken: info.vip_token || '',
     };
 }
 
@@ -487,7 +686,7 @@ export async function loginBySms(
         )
         .join('&');
 
-    const response = await fetch(
+    const text = await httpText(
         `${LOGIN_BASE}/v7/login_by_verifycode?${query}`,
         {
             method: 'POST',
@@ -499,7 +698,7 @@ export async function loginBySms(
             body,
         },
     );
-    const result: any = await response.json();
+    const result: any = JSON.parse(text);
     if (!result || result.status !== 1) {
         throw new Error(
             result?.error_msg || result?.error || '[kugou] 手机号登录失败',

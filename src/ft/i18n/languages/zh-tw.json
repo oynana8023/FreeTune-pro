@@ -1097,5 +1097,11 @@
   "setting.extensions": "擴充包",
   "setting.kugouAccount": "酷狗概念版帳號",
   "kugouLite.expiredHint": "酷狗概念版登入已失效，請到 設定 → 酷狗概念版帳號 重新登入",
-  "kugouLite.expiringHint": "酷狗概念版登入將在 {days} 天後過期，建議盡快重新登入"
+  "kugouLite.expiringHint": "酷狗概念版登入將在 {days} 天後過期，建議盡快重新登入",
+  "kugouLite.wxTitle": "微信掃碼登入",
+  "kugouLite.wxStart": "產生微信 QR Code",
+  "kugouLite.wxRefresh": "重新整理微信 QR Code",
+  "kugouLite.wxScan": "請用微信掃碼",
+  "kugouLite.wxConfirm": "已掃碼，請在微信上確認",
+  "kugouLite.wxExpired": "QR Code 已過期，請重新整理"
 }

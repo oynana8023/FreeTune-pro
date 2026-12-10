@@ -1097,5 +1097,11 @@
   "setting.extensions": "Extensions",
   "setting.kugouAccount": "Kugou Concept account",
   "kugouLite.expiredHint": "KuGou Lite sign-in expired. Please sign in again in Settings → KuGou Lite Account.",
-  "kugouLite.expiringHint": "KuGou Lite sign-in expires in {days} days. Please sign in again soon."
+  "kugouLite.expiringHint": "KuGou Lite sign-in expires in {days} days. Please sign in again soon.",
+  "kugouLite.wxTitle": "Sign in with WeChat",
+  "kugouLite.wxStart": "Show WeChat QR code",
+  "kugouLite.wxRefresh": "Refresh WeChat QR code",
+  "kugouLite.wxScan": "Scan with WeChat",
+  "kugouLite.wxConfirm": "Scanned — confirm in WeChat",
+  "kugouLite.wxExpired": "QR code expired, please refresh"
 }

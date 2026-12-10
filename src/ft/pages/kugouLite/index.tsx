@@ -29,6 +29,9 @@ import {
     saveCookie,
     selfCheck,
     sendSmsCode,
+    wxLogin,
+    wxQrCreate,
+    wxQrPoll,
 } from "@/ft/extensions/kugouLite/api";
 
 import QRCode from "./components/QRCode";
@@ -59,6 +62,11 @@ export default function KugouLiteAccount() {
     const [code, setCode] = useState("");
     const [codeSent, setCodeSent] = useState(false);
     const [countdown, setCountdown] = useState(0);
+
+    const [wxPhase, setWxPhase] = useState<QrPhase>("idle");
+    const [wxContent, setWxContent] = useState("");
+    const wxStartedAt = useRef(0);
+    const wxTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const [checkInRecord, setCheckInRecord] = useState(lastCheckIn());
 
@@ -148,6 +156,63 @@ export default function KugouLiteAccount() {
         setQrPhase("idle");
     }, [stopPolling]);
 
+    const stopWxPoll = useCallback(() => {
+        if (wxTimer.current) {
+            clearTimeout(wxTimer.current);
+            wxTimer.current = null;
+        }
+    }, []);
+
+    const pollWx = useCallback(
+        async (uuid: string) => {
+            try {
+                const state = await wxQrPoll(uuid);
+                if (state.code === 405 && state.wxCode) {
+                    stopWxPoll();
+                    setWxPhase("loading");
+                    const result = await wxLogin(state.wxCode);
+                    await finishLogin(result.token, result.userid);
+                    setWxPhase("idle");
+                    return;
+                }
+                if (state.code === 402) {
+                    setWxPhase("expired");
+                    stopWxPoll();
+                    return;
+                }
+                setWxPhase(state.code === 404 ? "scan-confirm" : "waiting");
+            } catch {
+                // 长轮询偶尔超时，继续下一轮
+            }
+            if (Date.now() - wxStartedAt.current > QR_TIMEOUT) {
+                setWxPhase("expired");
+                stopWxPoll();
+                return;
+            }
+            wxTimer.current = setTimeout(() => pollWx(uuid), 1500);
+        },
+        [finishLogin, stopWxPoll],
+    );
+
+    const startWxLogin = useCallback(async () => {
+        setWxPhase("loading");
+        try {
+            const { uuid, content } = await wxQrCreate();
+            setWxContent(content);
+            wxStartedAt.current = Date.now();
+            setWxPhase("waiting");
+            pollWx(uuid);
+        } catch (error) {
+            setWxPhase("idle");
+            Toast.warn((error as Error).message);
+        }
+    }, [pollWx]);
+
+    const cancelWx = useCallback(() => {
+        stopWxPoll();
+        setWxPhase("idle");
+    }, [stopWxPoll]);
+
     useEffect(() => {
         let alive = true;
         (async () => {
@@ -176,8 +241,9 @@ export default function KugouLiteAccount() {
         return () => {
             alive = false;
             stopPolling();
+            stopWxPoll();
         };
-    }, [stopPolling]);
+    }, [stopPolling, stopWxPoll]);
 
     useEffect(() => {
         if (countdown <= 0) {
@@ -362,6 +428,47 @@ export default function KugouLiteAccount() {
                             {qrPhase === "expired" ? (
                                 <ThemeText style={[styles.cardLine, { color: palette.textSecondary }]}>
                                     {t("kugouLite.qrExpired")}
+                                </ThemeText>
+                            ) : null}
+                        </View>
+
+                        {/* 微信扫码登录 */}
+                        <View style={[styles.card, { backgroundColor: palette.surfaceGlass }]}>
+                            <ThemeText style={styles.sectionTitle}>
+                                {t("kugouLite.wxTitle")}
+                            </ThemeText>
+                            {wxPhase === "idle" || wxPhase === "expired" ? (
+                                <Pressable
+                                    onPress={startWxLogin}
+                                    style={[styles.primaryBtn, { backgroundColor: palette.accent }]}>
+                                    <ThemeText style={styles.primaryText}>
+                                        {wxPhase === "expired"
+                                            ? t("kugouLite.wxRefresh")
+                                            : t("kugouLite.wxStart")}
+                                    </ThemeText>
+                                </Pressable>
+                            ) : null}
+                            {wxPhase === "loading" ? (
+                                <ActivityIndicator size="small" color={palette.accent} />
+                            ) : null}
+                            {wxPhase !== "idle" && wxPhase !== "loading" && wxPhase !== "expired" ? (
+                                <View style={styles.qrBox}>
+                                    <QRCode content={wxContent} size={Math.min(220, rpx(420))} />
+                                    <ThemeText style={[styles.qrHint, { color: palette.textSecondary }]}>
+                                        {wxPhase === "scan-confirm"
+                                            ? t("kugouLite.wxConfirm")
+                                            : t("kugouLite.wxScan")}
+                                    </ThemeText>
+                                    <Pressable onPress={cancelWx}>
+                                        <ThemeText style={[styles.linkText, { color: palette.accent }]}>
+                                            {t("kugouLite.cancel")}
+                                        </ThemeText>
+                                    </Pressable>
+                                </View>
+                            ) : null}
+                            {wxPhase === "expired" ? (
+                                <ThemeText style={[styles.cardLine, { color: palette.textSecondary }]}>
+                                    {t("kugouLite.wxExpired")}
                                 </ThemeText>
                             ) : null}
                         </View>

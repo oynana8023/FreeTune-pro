@@ -1181,6 +1181,12 @@ export interface ILanguageData {
 
     // 酷狗概念版扩展包
     "kugouLite.title": string;
+    "kugouLite.wxTitle": string;
+    "kugouLite.wxStart": string;
+    "kugouLite.wxRefresh": string;
+    "kugouLite.wxScan": string;
+    "kugouLite.wxConfirm": string;
+    "kugouLite.wxExpired": string;
     "kugouLite.expiredHint": string;
     "kugouLite.expiringHint": string;
     "kugouLite.notLoggedIn": string;

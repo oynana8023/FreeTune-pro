@@ -1097,5 +1097,11 @@
   "setting.extensions": "扩展包",
   "setting.kugouAccount": "酷狗概念版账号",
   "kugouLite.expiredHint": "酷狗概念版登录已失效，请到 设置 → 酷狗概念版账号 重新登录",
-  "kugouLite.expiringHint": "酷狗概念版登录将在 {days} 天后过期，建议尽快重新登录"
+  "kugouLite.expiringHint": "酷狗概念版登录将在 {days} 天后过期，建议尽快重新登录",
+  "kugouLite.wxTitle": "微信扫码登录",
+  "kugouLite.wxStart": "生成微信二维码",
+  "kugouLite.wxRefresh": "刷新微信二维码",
+  "kugouLite.wxScan": "请用微信扫码",
+  "kugouLite.wxConfirm": "已扫码，请在微信上确认",
+  "kugouLite.wxExpired": "二维码已过期，请刷新"
 }
