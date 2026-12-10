@@ -8,8 +8,11 @@
 import React, { useEffect } from 'react';
 
 import { usePlaybackState } from '@/compat/trackPlayer';
+import PermissionSetup from '@/ft/components/onboarding/PermissionSetup';
+import { maybeShowOnboarding } from '@/ft/components/onboarding/state';
 import { openGate, probeGate } from '@/ft/core/gates';
 import { PlaybackState } from '@/native/audioEngine';
+
 
 import GateSheet from './GateSheet';
 
@@ -17,13 +20,16 @@ export default function GateHost() {
     const playback = usePlaybackState();
 
     useEffect(() => {
+        // 首启：先亮出完整权限引导（存储/通知/后台/悬浮窗，各自直达）；
+        // 已经看过引导的，改为在启动时补一次「后台保活」提示。
         const timer = setTimeout(() => {
+            maybeShowOnboarding();
             void probeGate('battery').then(status => {
                 if (status === 'missing') {
                     void openGate('battery', 'startup');
                 }
             });
-        }, 2000);
+        }, 1200);
         return () => clearTimeout(timer);
     }, []);
 
@@ -38,5 +44,10 @@ export default function GateHost() {
         });
     }, [playback]);
 
-    return <GateSheet />;
+    return (
+        <>
+            <GateSheet />
+            <PermissionSetup />
+        </>
+    );
 }

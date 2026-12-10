@@ -13,6 +13,7 @@ import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import React, { useEffect, useRef, useState } from "react";
 import { AppState, StyleSheet, View } from "react-native";
 
+import { maybeShowOnboarding } from "@/ft/components/onboarding/state";
 import { openGate, probeGate } from "@/ft/core/gates";
 import { floatingLyric } from "@/native/floatingLyric";
 
@@ -95,6 +96,17 @@ export default function Permissions() {
             <ThemeText style={styles.description}>
                 {t("permissionSetting.description")}
             </ThemeText>
+            <ListItem
+                withHorizontalPadding
+                heightType="big"
+                onPress={() => {
+                    maybeShowOnboarding();
+                }}>
+                <ListItem.Content
+                    title={t("onboarding.title")}
+                    description={t("onboarding.subtitle")}
+                />
+            </ListItem>
             <ListItem
                 withHorizontalPadding
                 heightType="big"

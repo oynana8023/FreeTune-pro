@@ -1014,6 +1014,23 @@ export interface ILanguageData {
 
     "common.back": string;
     "app.exitConfirm": string
+    "onboarding.title": string;
+    "onboarding.subtitle": string;
+    "onboarding.storage.title": string;
+    "onboarding.storage.desc": string;
+    "onboarding.notification.title": string;
+    "onboarding.notification.desc": string;
+    "onboarding.battery.title": string;
+    "onboarding.battery.desc": string;
+    "onboarding.overlay.title": string;
+    "onboarding.overlay.desc": string;
+    "onboarding.granted": string;
+    "onboarding.grantedShort": string;
+    "onboarding.enable": string;
+    "onboarding.enableAll": string;
+    "onboarding.enableMissing": string;
+    "onboarding.later": string;
+    "onboarding.note": string;
     "gate.later": string;
     "gate.battery.title": string;
     "gate.battery.desc": string;

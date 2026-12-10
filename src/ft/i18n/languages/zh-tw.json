@@ -1031,5 +1031,22 @@
     "gate.overlay.action": "去開啟",
     "gate.cellular.title": "目前是行動數據，你關閉了「使用行動網路播放」",
     "gate.cellular.desc": "開啟這個開關才能在行動數據下聽歌。點「去設定」會直接跳到 設定 → 基本設定 → 網路 裡的那個開關，並自動定位高亮它。",
-    "gate.cellular.action": "去設定"
+    "gate.cellular.action": "去設定",
+    "onboarding.title": "先把聽歌要用的權限開好",
+    "onboarding.subtitle": "每一項點一下就到對應的開關，不用自己去設定裡找。都不影響先聽，隨時能補。",
+    "onboarding.storage.title": "本機音樂與匯入",
+    "onboarding.storage.desc": "掃描本機歌曲、匯入歌單需要儲存存取",
+    "onboarding.notification.title": "通知欄與鎖屏控制",
+    "onboarding.notification.desc": "沒有通知，鎖屏和通知欄就看不到播放控制",
+    "onboarding.battery.title": "背景與螢幕關閉續播",
+    "onboarding.battery.desc": "不加白名單，螢幕關閉後系統會限制背景聯網，歌會一首接一首停住",
+    "onboarding.overlay.title": "桌面歌詞",
+    "onboarding.overlay.desc": "桌面歌詞需要懸浮視窗權限才能顯示在其他應用上",
+    "onboarding.granted": "已開啟",
+    "onboarding.grantedShort": "已開啟",
+    "onboarding.enable": "開啟",
+    "onboarding.enableAll": "一鍵開啟（{count} 項）",
+    "onboarding.enableMissing": "開啟剩餘項",
+    "onboarding.later": "稍後再說",
+    "onboarding.note": "被拒絕也沒關係：對應的功能會單獨提示，並在「設定 → 權限設定」裡一直保留入口。"
 }

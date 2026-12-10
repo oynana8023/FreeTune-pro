@@ -1031,5 +1031,22 @@
     "gate.overlay.action": "Open",
     "gate.cellular.title": "On mobile data — \"Play on mobile data\" is off",
     "gate.cellular.desc": "Turn this switch on to listen over mobile data. Tapping \"Settings\" jumps straight to Settings → Basic → Network and highlights that row automatically.",
-    "gate.cellular.action": "Settings"
+    "gate.cellular.action": "Settings",
+    "onboarding.title": "Set up the permissions FreeTune needs",
+    "onboarding.subtitle": "Each row takes you straight to the right switch — no need to hunt through settings. Skipping never blocks playback; you can add them later.",
+    "onboarding.storage.title": "Local music & imports",
+    "onboarding.storage.desc": "Scanning local tracks and importing playlists needs storage access",
+    "onboarding.notification.title": "Notification & lock-screen controls",
+    "onboarding.notification.desc": "Without notifications you get no playback controls on the lock screen or shade",
+    "onboarding.battery.title": "Background & screen-off playback",
+    "onboarding.battery.desc": "Without the allowlist, Android restricts background networking when the screen is off and playback stalls between songs",
+    "onboarding.overlay.title": "Desktop lyrics",
+    "onboarding.overlay.desc": "Desktop lyrics need overlay permission to draw above other apps",
+    "onboarding.granted": "Enabled",
+    "onboarding.grantedShort": "Enabled",
+    "onboarding.enable": "Enable",
+    "onboarding.enableAll": "Enable all ({count})",
+    "onboarding.enableMissing": "Enable remaining",
+    "onboarding.later": "Later",
+    "onboarding.note": "Declining is fine — each feature prompts on its own when needed, and the entry stays available in Settings → Permissions."
 }

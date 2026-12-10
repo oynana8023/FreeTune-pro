@@ -1031,5 +1031,22 @@
     "gate.overlay.action": "去开启",
     "gate.cellular.title": "当前是移动数据，你关闭了「使用移动网络播放」",
     "gate.cellular.desc": "开着这个开关才能在流量下听歌。点「去设置」会直接跳到 设置 → 基础设置 → 网络 里的那个开关，并自动定位高亮它。",
-    "gate.cellular.action": "去设置"
+    "gate.cellular.action": "去设置",
+    "onboarding.title": "先把听歌要用的权限开好",
+    "onboarding.subtitle": "每一项点一下就到对应的开关，不用自己去设置里找。都不影响先听，随时能补。",
+    "onboarding.storage.title": "本地音乐与导入",
+    "onboarding.storage.desc": "扫本地歌曲、导入歌单需要存储访问",
+    "onboarding.notification.title": "通知栏与锁屏控制",
+    "onboarding.notification.desc": "没有通知，锁屏和通知栏就看不到播放控制",
+    "onboarding.battery.title": "后台与熄屏续播",
+    "onboarding.battery.desc": "不加白名单，熄屏后系统会限制后台联网，歌会一首接一首停住",
+    "onboarding.overlay.title": "桌面歌词",
+    "onboarding.overlay.desc": "桌面歌词需要悬浮窗权限才能显示在其他应用上",
+    "onboarding.granted": "已开启",
+    "onboarding.grantedShort": "已开启",
+    "onboarding.enable": "开启",
+    "onboarding.enableAll": "一键开启（{count} 项）",
+    "onboarding.enableMissing": "开启剩余项",
+    "onboarding.later": "稍后再说",
+    "onboarding.note": "被拒绝也没关系：对应的功能会单独提示，并在「设置 → 权限设置」里一直保留入口。"
 }
