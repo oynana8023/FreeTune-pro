@@ -1,6 +1,7 @@
 import useOrientation, { useBreakpoint } from "@ft/hooks/useOrientation";
 import NativeUtils from "@ft/native/utils";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
+import { motionDuration } from "@ft/tokens/motion";
 import { PANEL_MAX_WIDTH } from "@ft/tokens/uiTokens";
 import rpx, { vh , responsiveStyles } from "@ft/utils/rpx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -29,7 +30,7 @@ const ANIMATION_EASING: EasingFunction = Easing.out(Easing.exp);
 const ANIMATION_DURATION = 250;
 
 const timingConfig = {
-    duration: ANIMATION_DURATION,
+    duration: motionDuration(ANIMATION_DURATION),
     easing: ANIMATION_EASING,
 };
 

@@ -6,6 +6,7 @@ import { useBreakpoint } from "@ft/hooks/useOrientation";
 import i18n from "@ft/i18n";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import globalStyle from "@ft/tokens/globalStyle";
+import { motionDuration } from "@ft/tokens/motion";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import { useNavigation } from "@react-navigation/native";
 import color from "color";
@@ -61,7 +62,7 @@ const ANIMATION_EASING = Easing.out(Easing.exp);
 const ANIMATION_DURATION = 500;
 
 const timingConfig = {
-    duration: ANIMATION_DURATION,
+    duration: motionDuration(ANIMATION_DURATION),
     easing: ANIMATION_EASING,
 };
 

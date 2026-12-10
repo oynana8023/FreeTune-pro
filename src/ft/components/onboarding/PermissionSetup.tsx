@@ -112,7 +112,9 @@ export default function PermissionSetup() {
         setBusy(id);
         await GATES[gate].run().catch(() => false);
         setBusy(null);
-        setTimeout(() => void refresh(), 300);
+        setTimeout(() => {
+            refresh().catch(() => undefined);
+        }, 300);
     };
 
     // 一键开启：按「通知 → 后台保活 → 存储 → 悬浮窗」走；需要跳系统的项回来后自动续下一项
@@ -130,7 +132,9 @@ export default function PermissionSetup() {
         setBusy(head);
         await GATES[ROWS.find(r => r.id === head)!.gate].run().catch(() => false);
         setBusy(null);
-        setTimeout(() => void refresh(), 300);
+        setTimeout(() => {
+            refresh().catch(() => undefined);
+        }, 300);
     };
 
     if (!visible) {
@@ -209,7 +213,11 @@ export default function PermissionSetup() {
                                         </View>
                                         <Pressable
                                             disabled={granted || busy !== null}
-                                            onPress={() => void runOne(row.id)}
+                                            onPress={() => {
+                                            runOne(row.id).catch(
+                                                () => undefined,
+                                            );
+                                        }}
                                             style={({ pressed }) => [
                                                 styles.pill,
                                                 {
@@ -275,7 +283,9 @@ export default function PermissionSetup() {
                             </Text>
                         </Pressable>
                         <Pressable
-                            onPress={() => void runAll()}
+                            onPress={() => {
+                            runAll().catch(() => undefined);
+                        }}
                             style={({ pressed }) => [
                                 styles.mainBtn,
                                 {

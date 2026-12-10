@@ -38,6 +38,11 @@ export interface PlayerError {
     code: PlayerErrorCode;
     /** 失败的曲目 */
     item: MusicItem;
+    /**
+     * sourceUnavailable 时本次失败的去向：true = 已自动跳下一首，false = 停在本曲
+     * 提示文案要据实说明（「已自动跳过」/「停在这里」），不能两种行为共用一句
+     */
+    willAutoSkip?: boolean;
 }
 
 /** 单次播放命令选项；只影响本次 current slot，不进入 MusicItem / 队列 / 会话 */

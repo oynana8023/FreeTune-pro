@@ -2,6 +2,8 @@
  * 启动序列：装配 container，再执行 pluginManager 和 player 的 setup
  * 同步装配与主题恢复在首次渲染前完成；异步 setup 不阻塞首屏，插件列表由 pluginsAtom 反应式更新
  */
+import { AppState } from 'react-native';
+
 import { appWidget } from '@/core/appWidget';
 import { audioEffect } from '@/core/audioEffect';
 import { config } from '@/core/config';
@@ -59,7 +61,20 @@ export async function bootstrap(): Promise<void> {
     } catch {
         // 存储异常不拖垮启动：保持默认语言
     }
+    // 后台连续取源失败计数：用来区分「这首歌没源」与「系统把后台网络/定时器掐了」。
+    // 后者是电池优化/后台联网限制的典型形态（前台同一首秒开），值得回前台后弹一次直达闸门。
+    let bgResolveFailStreak = 0;
+    let batteryGatePending = false;
+    AppState.addEventListener('change', next => {
+        if (next !== 'active' || !batteryGatePending) {
+            return;
+        }
+        batteryGatePending = false;
+        void openGate('battery', 'resolveFail');
+    });
+
     // 播放失败按需弹提示（并非所有错误码都提示用户）；app 生命周期常驻订阅
+    let lastSkipToastAt = 0;
     player.subscribeError(error => {
         if (error.code === 'cellularBlocked') {
             // 流量拦截：不能只弹一句「已关闭移动网络播放」，用户不知道开关在哪。
@@ -68,6 +83,40 @@ export async function bootstrap(): Promise<void> {
             void openGate('cellular', 'playbackBlocked', {
                 respectFrequency: false,
             });
+            return;
+        }
+        if (error.code === 'sourceUnavailable') {
+            // 后台失败不弹：用户看不到，回来时也已跳过了；只累计，交回前台做闸门判断
+            if (AppState.currentState !== 'active') {
+                bgResolveFailStreak += 1;
+                sessionLog.record(
+                    'player',
+                    `后台取源失败累计=${String(bgResolveFailStreak)} · ${error.item.title}`,
+                );
+                if (bgResolveFailStreak >= 2) {
+                    batteryGatePending = true;
+                }
+                return;
+            }
+            bgResolveFailStreak = 0;
+            // 文案必须跟着真实去向走：自动跳过 ≠ 停在这里
+            const autoSkipped = error.willAutoSkip === true;
+            const key = autoSkipped
+                ? 'feedback.playback.sourceSkipped'
+                : 'feedback.playback.sourceUnavailable';
+            // 连续坏源会每首弹一次（后台连跳 5 首就是 5 条），自动跳过档 10s 内只提示一次
+            if (autoSkipped) {
+                const now = Date.now();
+                if (now - lastSkipToastAt < 10_000) {
+                    return;
+                }
+                lastSkipToastAt = now;
+            }
+            Toast.warn(
+                autoSkipped
+                    ? t(key, { title: error.item.title })
+                    : t(key),
+            );
             return;
         }
         const messageKey = PLAYBACK_ERROR_TOAST[error.code];

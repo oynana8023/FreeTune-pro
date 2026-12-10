@@ -3,7 +3,8 @@ module.exports = {
     extends: '@react-native',
     plugins: ['import'],
     // 生成文件（如 icons.generated.ts）只受 tsc/depcruise 约束，不进 eslint
-    ignorePatterns: ['*.generated.ts'],
+    // src/ft/lib 是 vendored 第三方源码（react-native-vdebug 等），按原仓库风格写，不受本仓库 import 规则约束
+    ignorePatterns: ['*.generated.ts', 'src/ft/lib/**'],
     rules: {
         // `void promise` 是「显式丢弃 promise」的标准写法（lint 规则默认只禁作为表达式的 void，语句级放行）
         'no-void': ['warn', { allowAsStatement: true }],

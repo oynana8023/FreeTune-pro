@@ -1,6 +1,7 @@
 import ConceptBackground from "@ft/base/conceptBackground";
 import useOrientation from "@ft/hooks/useOrientation";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
+import { motionDuration } from "@ft/tokens/motion";
 import { vh } from "@ft/utils/rpx";
 import React, { useCallback, useEffect, useMemo, useRef } from "react";
 import {
@@ -28,7 +29,7 @@ const ANIMATION_EASING: EasingFunction = Easing.out(Easing.exp);
 const ANIMATION_DURATION = 250;
 
 const timingConfig = {
-    duration: ANIMATION_DURATION,
+    duration: motionDuration(ANIMATION_DURATION),
     easing: ANIMATION_EASING,
 };
 

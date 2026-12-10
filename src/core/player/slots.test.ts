@@ -1143,10 +1143,13 @@ describe('SlotController · 晋升失败的时序', () => {
         await flush();
 
         // 若 onError 同步判槽，此时账本还没前移，promoted 会被判成 next → 只失效缓存、不恢复，B 就卡死在错误态
-        expect(hooks.onError).toHaveBeenCalledWith({
-            code: 'sourceUnavailable',
-            item: B,
-        });
+        // willAutoSkip 随去向变化（这里不断言，只认码与曲目）
+        expect(hooks.onError).toHaveBeenCalledWith(
+            expect.objectContaining({
+                code: 'sourceUnavailable',
+                item: B,
+            }),
+        );
     });
 
     it('可重试码走同一时序：失效缓存并用新 slotId 重发晋升项，用户才听得到声音', async () => {

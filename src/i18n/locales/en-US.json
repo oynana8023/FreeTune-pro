@@ -107,7 +107,8 @@
         "playback": {
             "invalidItem": "This song can’t be played",
             "cellularBlocked": "Playback over mobile data is turned off",
-            "sourceUnavailable": "No playable source for this song right now. Stopped here; tap again to retry"
+            "sourceUnavailable": "No playable source for this song right now. Stopped here; tap again to retry",
+            "sourceSkipped": "No playable source for “{title}” — skipped"
         },
         "download": {
             "addedToQueue": "Added to the download queue",
@@ -347,8 +348,14 @@
         "title": "Sleep timer",
         "subtitle": "Pick a duration; playback stops when it runs out",
         "off": "Off",
-        "minutes": { "one": "{count} minute", "other": "{count} minutes" },
-        "hours": { "one": "{count} hour", "other": "{count} hours" },
+        "minutes": {
+            "one": "{count} minute",
+            "other": "{count} minutes"
+        },
+        "hours": {
+            "one": "{count} hour",
+            "other": "{count} hours"
+        },
         "hoursMinutes": "{hours} h {minutes} min",
         "custom": "Custom…",
         "lastCustom": "Last: {duration}",
@@ -386,7 +393,9 @@
         "title": "Select category",
         "pinned": "Featured",
         "all": "All",
-        "a11y": { "tag": "Category, {title}" }
+        "a11y": {
+            "tag": "Category, {title}"
+        }
     },
     "musicCollectionDetail": {
         "addToPlaylist": "Add to playlist",
@@ -795,7 +804,9 @@
                 "one": "Currently {count} song",
                 "other": "Currently {count} songs"
             },
-            "a11y": { "start": "Start scanning this device for music" }
+            "a11y": {
+                "start": "Start scanning this device for music"
+            }
         },
         "scan": {
             "enumerating": "Getting file list…",
@@ -840,7 +851,10 @@
             }
         },
         "collections": {
-            "albumCount": { "one": "{count} album", "other": "{count} albums" },
+            "albumCount": {
+                "one": "{count} album",
+                "other": "{count} albums"
+            },
             "a11y": {
                 "folder": "Folder {name}",
                 "album": "Album {name} · {artist}",
@@ -1558,7 +1572,10 @@
                 "one": "{count} starred playlist",
                 "other": "{count} starred playlists"
             },
-            "plugins": { "one": "{count} plugin", "other": "{count} plugins" },
+            "plugins": {
+                "one": "{count} plugin",
+                "other": "{count} plugins"
+            },
             "subscriptions": {
                 "one": "{count} subscription",
                 "other": "{count} subscriptions"

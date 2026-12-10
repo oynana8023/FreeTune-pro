@@ -900,8 +900,17 @@ export class SlotController {
         if (this.#current !== slot) {
             return;
         }
-        // 本曲重试后仍失败（拉不到可用音源）→ 上报（是否提示由消费端策略决定）；下面照旧停 / 跳
-        this.#hooks.onError({ code: 'sourceUnavailable', item: slot.item });
+        // 先定去向再上报：提示文案必须与实际行为一致（停住 / 自动跳过是两句话），
+        // 否则用户会读到「已停在这里」却看着它跳走
+        const stopHere =
+            slot.userInitiated ||
+            this.#hooks.stopOnError() ||
+            !this.#autoSkipTarget(slot.item);
+        this.#hooks.onError({
+            code: 'sourceUnavailable',
+            item: slot.item,
+            willAutoSkip: !stopHere,
+        });
         // 用户亲手点的这一曲：重试仍失败就停在这一首（配合提示），不自动跳到别的歌
         if (slot.userInitiated) {
             this.#intent = 'stopped';
