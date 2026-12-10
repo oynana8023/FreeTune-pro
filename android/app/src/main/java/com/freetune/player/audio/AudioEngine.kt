@@ -677,7 +677,10 @@ object AudioEngine {
         }
     }
 
-    fun pause() = runOnMain { player?.pause() }
+    fun pause() = runOnMain {
+        player?.pause()
+        refreshIntentKeepAlive()
+    }
 
     fun stop() = runOnMain {
         val p = player ?: return@runOnMain
@@ -808,6 +811,26 @@ object AudioEngine {
     }
 
     private val releaseSessionLocksRunnable = Runnable { releaseSessionWakeLocks() }
+
+    /**
+     * 「想播但还没出声」期间的持续续锁（缓冲 / 拉源 / 出错后重试）。
+     * 只在 isPlaying 出声音时才续锁是不够的：9 成的 E_RESOLVE 都发生在出声之前，
+     * 这时若锁过期，熄屏的 CPU 与网络就一起停摆，JS 的解析定时器与 OkHttp 回调全冻住，
+     * 直到用户点亮屏幕才一起醒来 —— 表现就是「后台死活不放，一进前台立刻播」。
+     */
+    private val intentKeepAliveRunnable = Runnable { refreshIntentKeepAlive() }
+
+    private fun refreshIntentKeepAlive() {
+        val p = player ?: return
+        val wantsPlayback = !stopped && (p.playWhenReady || loading || errored)
+        if (!wantsPlayback) {
+            mainHandler.removeCallbacks(intentKeepAliveRunnable)
+            return
+        }
+        holdSessionWakeLocks(SESSION_WAKE_LOCK_TIMEOUT_MS)
+        mainHandler.removeCallbacks(intentKeepAliveRunnable)
+        mainHandler.postDelayed(intentKeepAliveRunnable, INTENT_WAKE_LOCK_REFRESH_MS)
+    }
 
     private fun releaseSessionWakeLocks() {
         mainHandler.removeCallbacks(releaseSessionLocksRunnable)
@@ -995,6 +1018,8 @@ object AudioEngine {
     private val playerListener = object : Player.Listener {
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (playbackState == Player.STATE_READY) loading = false
+            // 缓冲 / 出错后重试也属于「想播」：续锁，别让熄屏把解析挂起
+            refreshIntentKeepAlive()
             // 队列到底（无 next 可 AUTO 过渡）：最后一首自然播完也发 onAudioEnd（promoted=null），与 iOS/AUTO 路径对齐
             // 与 AUTO 互斥：有 next 才 AUTO 过渡、无 next 才进 ENDED；每次自然到底=一次 ENDED，不重复
             if (playbackState == Player.STATE_ENDED) {
@@ -1059,6 +1084,7 @@ object AudioEngine {
             } else {
                 // 暂停/停止后再拖 PROGRESS_TAIL_MS，把最后位置 flush 出去，UI 不停在旧值
                 tailUntilMs = SystemClock.uptimeMillis() + PROGRESS_TAIL_MS
+                refreshIntentKeepAlive()
             }
             // 焦点抑制等会翻转 isPlaying 但不改 playbackState，这里同步一次状态
             emitState()
@@ -1453,13 +1479,15 @@ object AudioEngine {
     private const val DEFAULT_PROGRESS_MS = 500L
     private const val MIN_PROGRESS_MS = 100L
     private const val PROGRESS_TAIL_MS = 1000L
-    private const val RESOLVE_TIMEOUT_MS = 25_000L
+    private const val RESOLVE_TIMEOUT_MS = 18_000L
     /** 播放字节缓存目录（cacheDir 下）；改名即让旧缓存整体失效，旧名记进 LEGACY_AUDIO_CACHE_DIR 以便清理 */
     private const val AUDIO_CACHE_DIR = "audio-v2"
     private const val LEGACY_AUDIO_CACHE_DIR = "audio"
     private const val REMOTE_SKIP_WAKE_LOCK_TIMEOUT_MS = 10_000L
     /** 会话锁续期：一次覆盖 6 分钟，在播期间不断续，停下 6 分钟后自动放掉 */
     private const val SESSION_WAKE_LOCK_TIMEOUT_MS = 6 * 60_000L
+    /** 「想播未出声」期间的续锁步长：每 4 分钟续一把，覆盖缓冲 / 拉源 / 出错重试的长窗口 */
+    private const val INTENT_WAKE_LOCK_REFRESH_MS = 4 * 60_000L
     private val NATIVE_PAUSE_REASONS = setOf(
         Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS,
         Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY,

@@ -65,7 +65,7 @@ const SEARCH_TIMEOUT_MS = 8000;
 const GETMEDIASOURCE_TIMEOUT_MS = 10000;
 
 /** 一整次解析的总预算（毫秒），须显著小于原生 25s（防插件挂死占住 in-flight） */
-const RESOLVE_BUDGET_MS = 20000;
+const RESOLVE_BUDGET_MS = 15000;
 
 /** 本地文件存在性探测的上限（毫秒）：本地盘应瞬回，超过就当不可用、别拖垮整次解析 */
 const LOCAL_PROBE_TIMEOUT_MS = 1500;

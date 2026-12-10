@@ -1,3 +1,5 @@
+import { AppState } from 'react-native';
+
 import { sessionLog } from '@/core/sessionLog';
 import { os } from '@/infra/device';
 import { delay } from '@/infra/timer';
@@ -444,6 +446,8 @@ export class SlotController {
         if (this.#disposed) {
             return null;
         }
+        // 诊断：后台解析耗时会写进「取源失败」日志，用于判断是音源缺失还是被系统挂起
+        const startedAt = Date.now();
         const match = this.#slotBySlotId(audioItem.slotId);
         // 账本里查不到这个 slotId（换歌时序 / 旧 load）：**按原生带来的曲目本身解析**。
         // 绝不能拿「当前槽」顶包——那会把上一首的源喂给新歌（播错歌 + 字节缓存按错 cacheKey 拼 → 403/416）。
@@ -492,7 +496,7 @@ export class SlotController {
         if (!outcome.ok) {
             sessionLog.record(
                 'player',
-                `取源失败(${outcome.reason}) ${targetItem.title} · platform=${targetItem.platform} · id=${targetItem.id} · quality=${targetQuality}`,
+                `取源失败(${outcome.reason}) ${targetItem.title} · platform=${targetItem.platform} · id=${targetItem.id} · quality=${targetQuality} · 用时=${String(Date.now() - startedAt)}ms · app=${String(AppState.currentState)}`,
             );
             if (match) {
                 if (outcome.reason === 'cellularBlocked') {
