@@ -113,9 +113,17 @@ export async function bootstrap(): Promise<void> {
                 lastSkipToastAt = now;
             }
             Toast.warn(
+                autoSkipped ? t(key, { title: error.item.title }) : t(key),
+                // 停在本曲时必须给一条出路：否则用户只知道「失败了」，还得自己再点一次
                 autoSkipped
-                    ? t(key, { title: error.item.title })
-                    : t(key),
+                    ? undefined
+                    : {
+                          type: 'warn',
+                          actionText: t('common.retry'),
+                          onActionClick: () => {
+                              void player.play(error.item);
+                          },
+                      },
             );
             return;
         }

@@ -138,7 +138,7 @@ export function ToastBaseComponent() {
                         color={palette[typeConfig[activeToast.type].colorKey]}
                     />
                     <Text
-                        numberOfLines={2}
+                        numberOfLines={3}
                         style={[styles.text, { color: colors.text }]}>
                         {activeToast.message}
                     </Text>

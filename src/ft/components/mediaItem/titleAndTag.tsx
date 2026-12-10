@@ -13,7 +13,13 @@ export default function TitleAndTag(props: ITitleAndTagProps) {
     const { title, tag, titleFontColor } = props;
     return (
         <View style={styles.container}>
-            <ThemeText fontColor={titleFontColor} numberOfLines={1} style={styles.title}>
+            <ThemeText
+                fontColor={titleFontColor}
+                numberOfLines={1}
+                // 行高是固定的，折行会撑破列表行；长标题改为轻微缩字号完整显示，优于直接省略
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+                style={styles.title}>
                 {title}
             </ThemeText>
             {tag ? <Tag tagName={tag} /> : null}
