@@ -16,6 +16,7 @@ import TrackPlayer, {
     useCurrentMusic,
     useMusicQuality,
     useMusicState,
+    useSourceOrigin,
 } from "@/compat/trackPlayer";
 
 
@@ -26,6 +27,16 @@ const QUALITY_I18N_KEY = {
     high: "musicQuality.high",
     super: "musicQuality.super",
 } as const;
+
+/** 出链平台 → i18n 文案 key（换源标注用；不认识的平台就不标） */
+const ORIGIN_I18N_KEY: Record<string, string> = {
+    netease: "platform.netease",
+    qq: "platform.qq",
+    kugou: "platform.kugou",
+    kuwo: "platform.kuwo",
+    migu: "platform.migu",
+    bilibili: "platform.bilibili",
+};
 
 interface IProps {
     /** 点右上角方形封面：播放页进歌词页，歌词页返回播放页 */
@@ -45,7 +56,13 @@ export default function PlayerHeader(props: IProps) {
     const fg = usePlayerForeground();
     const musicState = useMusicState();
     const quality = useMusicQuality();
+    const origin = useSourceOrigin();
     const i18n = useI18N();
+    // 换源标注：只有真的换了源才显示「来自 XX（换源）」，没换不占位
+    const originLabel =
+        origin?.swapped && origin.origin && ORIGIN_I18N_KEY[origin.origin]
+            ? i18n.t(ORIGIN_I18N_KEY[origin.origin] as never)
+            : "";
     // 宽屏（横屏/折叠展开/平板）下收拢顶栏内容并居中，避免返回键/歌名/封面
     // 三段被拉到屏幕两端（竖屏硬拉成横条的典型症状）。
     const isWide = useBreakpoint() !== "compact";
@@ -120,6 +137,9 @@ export default function PlayerHeader(props: IProps) {
                     numberOfLines={1}
                     style={[styles.artist, { color: fg.secondary }]}>
                     {musicItem?.artist ?? ""}
+                    {originLabel
+                        ? ` · ${i18n.t("player.sourceSwapped", { source: originLabel })}`
+                        : ""}
                     {musicIsPaused(musicState)
                         ? ""
                         : ` · ${i18n.t("player.nowPlaying")}`}

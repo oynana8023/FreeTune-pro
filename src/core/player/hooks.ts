@@ -13,6 +13,7 @@ import {
     progressAtom,
     queueAtom,
     repeatModeAtom,
+    sourceOriginAtom,
 } from './store';
 
 import type { RepeatMode } from './types';
@@ -80,6 +81,11 @@ export function useProgress(): Progress {
 
 function useDuration(): number {
     return useAtomValue(durationAtom);
+}
+
+/** 当前出链平台与是否换源；未解析出源时为 null */
+export function useSourceOrigin(): { origin: string; swapped: boolean } | null {
+    return useAtomValue(sourceOriginAtom);
 }
 
 export function usePlaybackRate(): number {

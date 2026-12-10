@@ -18,6 +18,7 @@ import {
 import { isLocalPlatform, isSameMediaRef, mediaKey } from '@/utils/media';
 
 import { sourceCacheKey, type SourceCache } from './sourceCache';
+import { setSourceOrigin } from './store';
 import {
     RepeatMode,
     type ControllerLoadResult,
@@ -399,6 +400,7 @@ export class SlotController {
             // 清场后不会再有曲终事件，标志留着就永远消费不掉
             this.#commitPauseAfterCurrent(false);
             await audioEngine.reset();
+            setSourceOrigin(null);
             this.#hooks.onCurrentChange(null);
         });
     }
@@ -502,6 +504,11 @@ export class SlotController {
             this.#prefetchFailedSlots.delete(match.slot.slotId);
         }
         const resolved = outcome.source;
+        // 让播放页知道这次实际是哪个平台出的链、有没有换源
+        setSourceOrigin({
+            origin: resolved.originSource ?? '',
+            swapped: resolved.swapped === true,
+        });
         const builtType = audioItem.streamType ?? StreamType.Progressive;
         if (!match) {
             // 无账本可对：直接把拿到的源交回原生，不做「重发该槽」的死循环

@@ -17,6 +17,10 @@ export interface ResolvedSource {
      * 否则不同文件的字节会拼进同一缓存桶。缺省=精确
      */
     approximate?: boolean;
+    /** 实际出链的平台（netease/kugou/...）：用于播放页标注「来自哪家」 */
+    originSource?: string;
+    /** 是否发生过换源（原平台取不到、用别的平台的同一首顶上） */
+    swapped?: boolean;
 }
 
 /**
@@ -82,6 +86,9 @@ interface CacheEntry {
     format: number;
     /** 只存在于内存条目（不精确的结果不落盘） */
     approximate?: boolean;
+    /** 出链平台 / 是否换源（给播放页标注用，随条目一起存） */
+    originSource?: string;
+    swapped?: boolean;
 }
 
 /** 合法的 streamType 字符串（防落盘数据被篡改成非法枚举）；音质校验走 utils 的 isQualityKey */
@@ -163,6 +170,8 @@ export class SourceCache {
             streamType: entry.streamType,
             quality: entry.quality,
             ...(entry.approximate ? { approximate: true } : {}),
+            ...(entry.originSource ? { originSource: entry.originSource } : {}),
+            ...(entry.swapped ? { swapped: true } : {}),
         };
     }
 
@@ -283,6 +292,8 @@ export class SourceCache {
             maxAgeMs,
             format: ENTRY_FORMAT,
             ...(resolved.approximate ? { approximate: true } : {}),
+            ...(resolved.originSource ? { originSource: resolved.originSource } : {}),
+            ...(resolved.swapped ? { swapped: true } : {}),
         };
         this.#entries.delete(cacheKey);
         this.#entries.set(cacheKey, entry);

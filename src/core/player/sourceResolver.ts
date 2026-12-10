@@ -31,7 +31,7 @@ const SAME_PLATFORM_CANDIDATES = 8;
 
 /** 版本后缀（Live / 现场 / 伴奏 / 重制 / DJ 版…）：搜不到原版时退一步按去掉后缀的歌名搜 */
 const VERSION_SUFFIX_RE =
-    /[（(\[【]\s*(live|现场|演唱会|伴奏|纯音乐|remaster(?:ed)?|dj|remix|acoustic|翻自|cover)[^)）\]】]*[)）\]】]/gi;
+    /[（(【]\s*(live|现场|演唱会|伴奏|纯音乐|remaster(?:ed)?|dj|remix|acoustic|翻自|cover)[^)）】]*[)）】]/gi;
 
 /** 去掉版本后缀后的歌名；去完为空则原样返回 */
 function stripVersionSuffix(title: string): string {
@@ -483,6 +483,7 @@ export class SourceResolver {
                         source,
                         streamType: detectStreamType(source.url),
                         quality: ms.quality ?? q,
+                        originSource: upstreamSourceOf(item) || undefined,
                     },
                     maxAge:
                         ms.maxAge ??
@@ -673,7 +674,16 @@ export class SourceResolver {
                     deadline,
                 );
                 if (r) {
-                    return r;
+                    // 标成换源：播放页据此显示「来自 XX（换源）」
+                    return {
+                        ...r,
+                        resolved: {
+                            ...r.resolved,
+                            originSource:
+                                upstreamSourceOf(match) || r.resolved.originSource,
+                            swapped: true,
+                        },
+                    };
                 }
             }
         }

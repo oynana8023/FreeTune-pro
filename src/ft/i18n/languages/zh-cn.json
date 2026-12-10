@@ -704,6 +704,8 @@
     "source.current": "当前音源",
     "common.back": "返回",
     "app.exitConfirm": "再按一次退出应用",
+    "player.sourceFrom": "来自 {source}",
+    "player.sourceSwapped": "{source}（换源）",
     "player.nowPlaying": "正在播放",
     "player.a11y.collapse": "收起播放页",
     "player.a11y.quality": "当前音质：{quality}，点击切换",

@@ -28,6 +28,10 @@ export const preferredQualityAtom = atom<QualityKey>('standard');
 export const playbackStateAtom = atom<PlaybackState>(PlaybackState.Idle);
 export const progressAtom = atom<Progress>(INITIAL_PROGRESS);
 export const playbackRateAtom = atom<number>(1);
+/** 当前出链平台与是否换源（播放页标注用；切歌/停止时清空） */
+export const sourceOriginAtom = atom<{ origin: string; swapped: boolean } | null>(
+    null,
+);
 
 export function setCurrentMusic(item: MusicItem | null): void {
     publishToUi(currentMusicAtom, item);
@@ -59,6 +63,12 @@ export function setProgress(progress: Progress): void {
 
 export function getProgress(): Progress {
     return readLatest(progressAtom);
+}
+
+export function setSourceOrigin(
+    value: { origin: string; swapped: boolean } | null,
+): void {
+    publishToUi(sourceOriginAtom, value);
 }
 
 export function setPlaybackRate(rate: number): void {

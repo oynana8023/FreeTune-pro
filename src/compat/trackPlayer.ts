@@ -238,6 +238,7 @@ export {
     usePlaybackState,
     useProgress,
     usePreferredQuality as useMusicQuality,
+    useSourceOrigin,
 } from '@/core/player/hooks';
 
 

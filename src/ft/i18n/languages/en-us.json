@@ -704,6 +704,8 @@
     "source.current": "Current source",
     "common.back": "Back",
     "app.exitConfirm": "Press back again to exit",
+    "player.sourceFrom": "From {source}",
+    "player.sourceSwapped": "{source} (switched)",
     "player.nowPlaying": "Now playing",
     "player.a11y.collapse": "Collapse player",
     "player.a11y.quality": "Current quality: {quality}. Tap to switch",

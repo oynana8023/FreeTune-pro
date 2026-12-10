@@ -1014,6 +1014,8 @@ export interface ILanguageData {
 
     "common.back": string;
     "app.exitConfirm": string
+    "player.sourceFrom": string;
+    "player.sourceSwapped": string;
     "player.nowPlaying": string;
     "player.a11y.collapse": string;
     "player.a11y.quality": string;
