@@ -855,6 +855,37 @@ describe('缓存键是否精确', () => {
         expect(outcome.ok).toBe(false);
     });
 
+    it('同插件换源：只有「去掉 (Live) 后缀」的候选时也认，避免整首播不出', async () => {
+        const plugin = {
+            platform: 'demo',
+            supportedMethods: new Set(['search', 'getMediaSource']),
+            methods: {
+                search: jest.fn().mockResolvedValue({
+                    data: [{ platform: 'demo', id: 'netease:5', title: 't' }],
+                }),
+                getMediaSource: jest.fn((it: MusicItem) =>
+                    Promise.resolve(
+                        String(it.id).startsWith('netease:')
+                            ? { url: 'https://cdn/plain.mp3' }
+                            : null,
+                    ),
+                ),
+            },
+            definition: {},
+        } as unknown as Plugin;
+
+        const { resolver } = createResolver({ plugin });
+        const outcome = await resolver.resolve(
+            { platform: 'demo', id: 'qq:x', title: 't (Live)', artist: 'a' } as MusicItem,
+            'standard',
+        );
+
+        expect(outcome).toMatchObject({
+            ok: true,
+            source: { source: { url: 'https://cdn/plain.mp3' }, approximate: true },
+        });
+    });
+
     it('同插件换源：网易云本身的曲目不走这一步（少一次搜索请求）', async () => {
         const search = jest.fn();
         const plugin = {

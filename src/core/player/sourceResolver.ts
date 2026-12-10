@@ -28,6 +28,19 @@ import type { MediaSource, MusicItem, QualityKey } from '@/types';
 /** 同插件内换源时最多看几条搜索结果（要跨 qq/kugou/kuwo/netease 各取一条） */
 const SAME_PLATFORM_CANDIDATES = 8;
 
+/** 版本后缀（Live / 现场 / 伴奏 / 重制 / DJ 版…）：搜不到原版时退一步按去掉后缀的歌名搜 */
+const VERSION_SUFFIX_RE =
+    /[（(\[【]\s*(live|现场|演唱会|伴奏|纯音乐|remaster(?:ed)?|dj|remix|acoustic|翻自|cover)[^)）\]】]*[)）\]】]/gi;
+
+/** 去掉版本后缀后的歌名；去完为空则原样返回 */
+function stripVersionSuffix(title: string): string {
+    const stripped = title
+        .replace(VERSION_SUFFIX_RE, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    return stripped || title;
+}
+
 /**
  * 曲目所属的上游音源名：id 形如 "qq:000yg6pd41Ysc5"、"kugou:…"、"netease:…"。
  * 插件的 platform 是插件名（如「夏风FreeTune」），真正决定取链走哪条分支的是这个前缀。
@@ -593,45 +606,73 @@ export class SourceResolver {
         const artist = String(item.artist ?? '')
             .split(/[、,，/]/)[0]
             ?.trim();
-        const query = artist ? `${title} ${artist}` : title;
-        let candidates: MusicItem[];
-        try {
-            const remaining = deadline - Date.now();
-            if (remaining <= 0) {
-                return null;
-            }
-            const result = await withTimeout(
-                plugin.methods.search(query, 1, 'music'),
-                Math.min(SEARCH_TIMEOUT_MS, remaining),
-            );
-            candidates = (result?.data ?? []).slice(0, SAME_PLATFORM_CANDIDATES);
-        } catch {
-            return null;
+        const plainTitle = stripVersionSuffix(title);
+        // 多轮检索：先「歌名 + 歌手」，无果再只搜歌名，最后按去掉 Live/伴奏 等后缀的歌名搜
+        const queries: string[] = [];
+        if (artist) {
+            queries.push(`${title} ${artist}`);
         }
-        const pool = candidates.filter(
-            c => upstreamSourceOf(c) !== currentUpstream,
-        );
-        // 网易云优先：这条链路实测可用，其它上游大概率同样挂
-        const ordered = [
-            ...pool.filter(c => upstreamSourceOf(c) === 'netease'),
-            ...pool.filter(c => upstreamSourceOf(c) !== 'netease'),
-        ];
-        for (const candidate of ordered) {
+        queries.push(title);
+        if (plainTitle !== title) {
+            queries.push(artist ? `${plainTitle} ${artist}` : plainTitle);
+        }
+        const strippedTarget =
+            plainTitle !== title
+                ? ({ ...item, title: plainTitle } as MusicItem)
+                : null;
+        for (const query of queries) {
             if (Date.now() >= deadline) {
                 return null;
             }
-            const match = pickSimilarMusic(item, [candidate]);
-            if (!match) {
+            let candidates: MusicItem[];
+            try {
+                const remaining = deadline - Date.now();
+                if (remaining <= 0) {
+                    return null;
+                }
+                const result = await withTimeout(
+                    plugin.methods.search(query, 1, 'music'),
+                    Math.min(SEARCH_TIMEOUT_MS, remaining),
+                );
+                candidates = (result?.data ?? []).slice(
+                    0,
+                    SAME_PLATFORM_CANDIDATES,
+                );
+            } catch {
                 continue;
             }
-            const r = await this.#tryPluginSource(
-                plugin,
-                match,
-                quality,
-                deadline,
+            const pool = candidates.filter(
+                c => upstreamSourceOf(c) !== currentUpstream,
             );
-            if (r) {
-                return r;
+            if (!pool.length) {
+                continue;
+            }
+            // 网易云优先：这条链路实测可用，其它上游大概率同样挂
+            const ordered = [
+                ...pool.filter(c => upstreamSourceOf(c) === 'netease'),
+                ...pool.filter(c => upstreamSourceOf(c) !== 'netease'),
+            ];
+            for (const candidate of ordered) {
+                if (Date.now() >= deadline) {
+                    return null;
+                }
+                // 先按原歌名严格匹配；原版搜不到时才允许「去掉 Live/伴奏 后缀」的宽松匹配（同曲不同版本）
+                let match = pickSimilarMusic(item, [candidate]);
+                if (!match && strippedTarget) {
+                    match = pickSimilarMusic(strippedTarget, [candidate]);
+                }
+                if (!match) {
+                    continue;
+                }
+                const r = await this.#tryPluginSource(
+                    plugin,
+                    match,
+                    quality,
+                    deadline,
+                );
+                if (r) {
+                    return r;
+                }
             }
         }
         return null;
