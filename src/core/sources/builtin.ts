@@ -1,9 +1,8 @@
 /**
  * 内置音源（不依赖插件）：公共音源网关 + 网易云曲库。
  *
- * 起因：插件侧 QQ 取链要靠匿名 vkey，实测大面积 `unavailable`；后台连播时一首首都断，
- * 它不是“某首歌缺源”，而是整条源不可用。这里把 QQ 从解析链里摘掉，
- * 改用「按歌名搜索 → 严格匹配歌手/标题 → 取链」的通用路径，宁可本曲无源也不换歌手。
+ * 定位：所有平台的最后一级兜底，不针对任何平台设拦截。插件能出直链就绝不抢；
+ * 插件出不了时才按「歌名 + 同一歌手」在网易云搜同款，宁可本曲无源也不换歌手。
  */
 import { delay, withTimeout } from '@/infra/timer';
 import { StreamType } from '@/native/audioEngine';
@@ -21,15 +20,8 @@ const REQUEST_TIMEOUT_MS = 8000;
 /** 重试节奏：先直连，失败再等 600ms 重试一次；仍失败就判定本次无源 */
 const RETRY_DELAYS_MS = [0, 600];
 
-/**
- * 由内置音源接管的平台：QQ 已从解析链移除。
- * 只有明确不可用的平台才放进来；能用的插件平台继续走插件，别抢。
- */
-export const BUILTIN_TAKEOVER_PLATFORMS: ReadonlySet<string> = new Set(['qq']);
-
-export function isBuiltinHandledPlatform(platform: string): boolean {
-    return BUILTIN_TAKEOVER_PLATFORMS.has(platform);
-}
+/** 插件领先多久没结果，内置音源才起跑：给能播的平台留足脸面，别抢它的歌 */
+export const BUILTIN_HEAD_START_MS = 1200;
 
 interface ApiSearchRow {
     id?: string;

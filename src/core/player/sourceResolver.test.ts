@@ -28,6 +28,16 @@ jest.mock('@/infra/storage', () => ({
     setObject: () => true,
 }));
 
+// 内置音源要真联网，单测里换成可编排的假腿：默认无结果（等于没这层兜底）
+const builtinResolve = jest.fn<Promise<unknown>, [MusicItem, QualityKey]>();
+jest.mock('@/core/sources/builtin', () => ({
+    BUILTIN_HEAD_START_MS: 1200,
+    resolveBuiltinSource: (item: MusicItem, quality: QualityKey) =>
+        mockBuiltinResolve(item, quality),
+}));
+const mockBuiltinResolve = (item: MusicItem, quality: QualityKey) =>
+    builtinResolve(item, quality);
+
 jest.mock('@/infra/network', () => ({
     getNetworkClass: () => mockFetchNetwork(),
     onNetworkClassChange: (cb: (n: NetworkClass) => void) => {
@@ -140,6 +150,8 @@ function reportNetwork(network: NetworkClass): void {
 }
 
 beforeEach(() => {
+    builtinResolve.mockReset();
+    builtinResolve.mockResolvedValue(null);
     networkListeners.clear();
     fetchNetwork.mockReset();
     fetchNetwork.mockResolvedValue('nonCellular');
@@ -933,5 +945,69 @@ describe('缓存键是否精确', () => {
         );
 
         expect(search).not.toHaveBeenCalled();
+    });
+});
+
+describe('多源兜底阶梯（不按平台硬拦）', () => {
+    function pluginWith(getMediaSource: jest.Mock): Plugin {
+        return {
+            platform: 'demo',
+            supportedMethods: new Set(['getMediaSource']),
+            methods: { getMediaSource },
+            definition: {},
+        } as unknown as Plugin;
+    }
+
+    function builtinHit(): Promise<unknown> {
+        return new Promise(resolve => {
+            setTimeout(
+                () =>
+                    resolve({
+                        source: { url: 'https://builtin/net.mp3' },
+                        streamType: 'progressive',
+                        quality: 'standard',
+                        originSource: 'netease',
+                        swapped: true,
+                    }),
+                180,
+            );
+        });
+    }
+
+    it('插件能出直链时原平台照播，内置源不许插队跳源', async () => {
+        const getMediaSource = jest
+            .fn()
+            .mockResolvedValue({ url: 'https://cdn/demo.mp3' });
+        builtinResolve.mockImplementation(() => builtinHit() as never);
+        const { resolver } = createResolver({ plugin: pluginWith(getMediaSource) });
+
+        const outcome = await resolver.resolve(item, 'standard');
+
+        expect(outcome.ok).toBe(true);
+        expect(outcome.ok && outcome.source.source.url).toBe(
+            'https://cdn/demo.mp3',
+        );
+        expect(outcome.ok && outcome.source.swapped).toBeFalsy();
+        expect(outcome.ok && outcome.source.originSource).toBeUndefined();
+    });
+
+    it('插件出不了直链时由内置源顶上，并标出换源平台', async () => {
+        const getMediaSource = jest.fn().mockResolvedValue(null);
+        builtinResolve.mockResolvedValue({
+            source: { url: 'https://builtin/net.mp3' },
+            streamType: 'progressive',
+            quality: 'standard',
+            originSource: 'netease',
+            swapped: true,
+        } as never);
+        const { resolver } = createResolver({ plugin: pluginWith(getMediaSource) });
+
+        const outcome = await resolver.resolve(item, 'standard');
+
+        expect(outcome).toMatchObject({
+            ok: true,
+            source: { originSource: 'netease', swapped: true },
+        });
+        expect(builtinResolve).toHaveBeenCalledTimes(1);
     });
 });

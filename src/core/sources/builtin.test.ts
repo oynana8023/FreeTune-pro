@@ -10,7 +10,7 @@ jest.mock('@/infra/timer', () => ({
     TimeoutError: class TimeoutError extends Error {},
 }));
 
-import { isBuiltinHandledPlatform, resolveBuiltinSource } from './builtin';
+import { BUILTIN_HEAD_START_MS, resolveBuiltinSource } from './builtin';
 
 import type { MusicItem } from '@/types';
 
@@ -28,11 +28,9 @@ function jsonResponse(body: unknown, ok = true) {
     } as unknown as Response;
 }
 
-describe('内置音源 · 平台接管范围', () => {
-    it('QQ 由内置音源接管，其它平台不抢', () => {
-        expect(isBuiltinHandledPlatform('qq')).toBe(true);
-        expect(isBuiltinHandledPlatform('netease')).toBe(false);
-        expect(isBuiltinHandledPlatform('本地')).toBe(false);
+describe('内置音源 · 只做兜底不抢源', () => {
+    it('插件领先时间里不出手，避免跳走能播的原平台', () => {
+        expect(BUILTIN_HEAD_START_MS).toBeGreaterThan(0);
     });
 });
 

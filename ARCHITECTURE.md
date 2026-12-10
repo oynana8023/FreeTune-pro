@@ -25,8 +25,12 @@
 
 ## 音源（内置音源 + 插件）
 
-- 插件仍是主路径；**QQ 平台已从解析链摘除**（匿名 vkey 拿不到直链，实测大面积 unavailable）。
-- `src/core/sources/builtin.ts`：QQ 曲目改走「按歌名搜索 → 歌手严格匹配 → 取直链」（公共网关 + 网易云曲库）。
+- **不按平台设硬拦**：任何平台只要插件能出直链，就照原平台播，绝不跳走。
+- 解析阶梯（`sourceResolver.resolve`）：本地文件 → 插件（原平台优先，失败再同歌手同歌换源）→ 内置音源兜底 → 无源。
+- 内置源是「备用腿」：插件领先 `BUILTIN_HEAD_START_MS=1200ms`，超过还没出直链才并行起跑，谁先给结果用谁。
+  - 插件胜：`originSource` 保持原平台，无 swapped 标注；
+  - 内置胜：`originSource:'netease'`、`swapped:true`，播放页/通知栏显示「网易云音乐（换源）」。
+- `src/core/sources/builtin.ts`：按歌名搜索 → 歌手整串严格匹配 → 取直链（公共网关 + 网易云曲库）。
   - 歌手必须一致（复用 `pickSameSongStrict`），匹配不上就报无源，绝不换歌手；
   - 带版本后缀（Live/伴奏/修复版）搜不到时，去括号再搜一次；
   - 网关 503/超时只重试一次，失败收敛成 `unavailable`，不抛异常进播放链。

@@ -3,7 +3,7 @@ import CryptoJS from 'crypto-js';
 import { URL as WhatwgURL } from 'react-native-url-polyfill';
 
 import {
-    isBuiltinHandledPlatform,
+    BUILTIN_HEAD_START_MS,
     resolveBuiltinSource,
 } from '@/core/sources/builtin';
 import { getNetworkClass, onNetworkClassChange } from '@/infra/network';
@@ -44,6 +44,26 @@ function stripVersionSuffix(title: string): string {
         .replace(/\s+/g, ' ')
         .trim();
     return stripped || title;
+}
+
+/** 若干条互不相干的解析尝试，谁先给出非空结果就用谁；全空才回 null */
+function firstSuccess<T>(attempts: Promise<T | null>[]): Promise<T | null> {
+    return new Promise<T | null>(resolve => {
+        let pending = attempts.length;
+        const settle = (value: T | null) => {
+            if (value) {
+                resolve(value);
+                return;
+            }
+            pending -= 1;
+            if (pending === 0) {
+                resolve(null);
+            }
+        };
+        for (const attempt of attempts) {
+            attempt.then(settle, () => settle(null));
+        }
+    });
 }
 
 /**
@@ -311,20 +331,37 @@ export class SourceResolver {
         if (await this.#blockedByCellular(item)) {
             return { ok: false, reason: 'cellularBlocked' };
         }
-        // QQ 源整体不可用（匿名 vkey 拿不到直链）：不走插件，改由内置音源按歌名严格匹配同一歌手取链。
-        // 匹配不上就老老实实报无源，绝不拿同名不同人的版本顶替。
-        if (isBuiltinHandledPlatform(item.platform)) {
-            const builtin = await resolveBuiltinSource(item, quality);
-            if (!builtin) {
-                return { ok: false, reason: 'unavailable' };
-            }
-            // 解析期间可能已经从 Wi-Fi 切到流量，源还没开播，这里再拦一次
-            if (await this.#blockedByCellular(item)) {
-                return { ok: false, reason: 'cellularBlocked' };
-            }
-            return { ok: true, source: builtin };
+        // 不按平台设拦截：插件先跑（原平台优先，能播就照播），内置音源只当“备用腿”——
+        // 插件给了直链就立刻用它，插件迟迟不出（或出不了）才轮到内置源几秒内接上。
+        // 两条都失败才判无源，交给上层按策略跳过或停住重试。
+        const resolved = await this.#resolveWithLadder(
+            item,
+            quality,
+            opts,
+            cacheKey,
+            deadline,
+        );
+        if (!resolved) {
+            return { ok: false, reason: 'unavailable' };
         }
-        const resolved = await this.#cache.resolveWith(cacheKey, async () => {
+        // 解析最长可跑 20s，期间可能已从 Wi-Fi 切到流量；源还没开播，此时拦仍来得及
+        if (await this.#blockedByCellular(item)) {
+            return { ok: false, reason: 'cellularBlocked' };
+        }
+        return { ok: true, source: resolved };
+    }
+
+    /**
+     * 插件解析（带 memo 去重）：主路径。原平台优先、换源（同歌手同歌）都在里面
+     */
+    async #resolveWithPlugins(
+        item: MusicItem,
+        quality: QualityKey,
+        opts: ResolveOptions | undefined,
+        cacheKey: string,
+        deadline: number,
+    ): Promise<ResolvedSource | null> {
+        return this.#cache.resolveWith(cacheKey, async () => {
             const candidate = await this.#select(
                 item,
                 quality,
@@ -342,14 +379,37 @@ export class SourceResolver {
             }
             return candidate;
         });
-        if (!resolved) {
-            return { ok: false, reason: 'unavailable' };
-        }
-        // 解析最长可跑 20s，期间可能已从 Wi-Fi 切到流量；源还没开播，此时拦仍来得及
-        if (await this.#blockedByCellular(item)) {
-            return { ok: false, reason: 'cellularBlocked' };
-        }
-        return { ok: true, source: resolved };
+    }
+
+    /**
+     * 两级兜底：插件先跑；迟迟不出直链时并行起跑内置音源，谁先给结果用谁
+     * 插件胜 → 保留原平台（能播的音源绝不被跳走）；内置胜 → 网易云直链，带 swapped 标注
+     */
+    async #resolveWithLadder(
+        item: MusicItem,
+        quality: QualityKey,
+        opts: ResolveOptions | undefined,
+        cacheKey: string,
+        deadline: number,
+    ): Promise<ResolvedSource | null> {
+        const pluginLeg = this.#resolveWithPlugins(
+            item,
+            quality,
+            opts,
+            cacheKey,
+            deadline,
+        ).then(source => (source ? { source } : null));
+        const builtinLeg = delay(BUILTIN_HEAD_START_MS)
+            .then(() =>
+                withTimeout(
+                    resolveBuiltinSource(item, quality),
+                    Math.max(1000, deadline - Date.now()),
+                ),
+            )
+            .then(source => (source ? { source } : null))
+            .catch(() => null);
+        const winner = await firstSuccess([pluginLeg, builtinLeg]);
+        return winner ? winner.source : null;
     }
 
     /**
