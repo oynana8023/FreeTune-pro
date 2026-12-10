@@ -13,9 +13,15 @@ import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import React, { useEffect, useRef, useState } from "react";
 import { AppState, StyleSheet, View } from "react-native";
 
+import { openGate, probeGate } from "@/ft/core/gates";
 import { floatingLyric } from "@/native/floatingLyric";
 
-type IPermissionTypes = "floatingWindow" | "fileStorage";
+
+type IPermissionTypes =
+    | "floatingWindow"
+    | "fileStorage"
+    | "notification"
+    | "battery";
 
 export default function Permissions() {
     const appState = useRef(AppState.currentState);
@@ -24,7 +30,9 @@ export default function Permissions() {
     >({
         floatingWindow: false,
         fileStorage: false,
-        // background: false,
+        notification: false,
+        // 电池优化白名单：true = 已放行
+        battery: false,
     });
     const { t } = useI18N();
 
@@ -39,6 +47,13 @@ export default function Permissions() {
         if (!type || type === "fileStorage") {
             const hasPermission = await NativeUtils.checkStoragePermission();
             newPermission.fileStorage = hasPermission;
+        }
+        if (!type || type === "notification") {
+            newPermission.notification =
+                (await probeGate("notification")) === "ok";
+        }
+        if (!type || type === "battery") {
+            newPermission.battery = (await probeGate("battery")) === "ok";
         }
         // if (!type || type === 'background') {
 
@@ -80,6 +95,34 @@ export default function Permissions() {
             <ThemeText style={styles.description}>
                 {t("permissionSetting.description")}
             </ThemeText>
+            <ListItem
+                withHorizontalPadding
+                heightType="big"
+                onPress={() => {
+                    void openGate("battery", "manual", {
+                        respectFrequency: false,
+                    });
+                }}>
+                <ListItem.Content
+                    title={t("gate.battery.title")}
+                    description={t("gate.battery.desc")}
+                />
+                <ThemeSwitch value={permissions.battery} />
+            </ListItem>
+            <ListItem
+                withHorizontalPadding
+                heightType="big"
+                onPress={() => {
+                    void openGate("notification", "manual", {
+                        respectFrequency: false,
+                    });
+                }}>
+                <ListItem.Content
+                    title={t("gate.notification.title")}
+                    description={t("gate.notification.desc")}
+                />
+                <ThemeSwitch value={permissions.notification} />
+            </ListItem>
             <ListItem
                 withHorizontalPadding
                 heightType="big"

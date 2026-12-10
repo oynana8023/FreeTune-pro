@@ -1014,6 +1014,25 @@ export interface ILanguageData {
 
     "common.back": string;
     "app.exitConfirm": string
+    "gate.later": string;
+    "gate.battery.title": string;
+    "gate.battery.desc": string;
+    "gate.battery.action": string;
+    "gate.notification.title": string;
+    "gate.notification.desc": string;
+    "gate.notification.action": string;
+    "gate.plugin.title": string;
+    "gate.plugin.desc": string;
+    "gate.plugin.action": string;
+    "gate.storage.title": string;
+    "gate.storage.desc": string;
+    "gate.storage.action": string;
+    "gate.overlay.title": string;
+    "gate.overlay.desc": string;
+    "gate.overlay.action": string;
+    "gate.cellular.title": string;
+    "gate.cellular.desc": string;
+    "gate.cellular.action": string;
     "player.sourceFrom": string;
     "player.sourceSwapped": string;
     "player.nowPlaying": string;

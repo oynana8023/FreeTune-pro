@@ -6,6 +6,7 @@
  */
 import BackGuard from "@ft/app/backGuard";
 import PageBackground from "@ft/base/pageBackground";
+import GateHost from "@ft/components/gate/GateHost";
 import { currentRouteAtom, navigationRef } from "@ft/router";
 import Theme from "@ft/theme";
 import {
@@ -60,6 +61,7 @@ export function Providers({ children }: { children: ReactNode }) {
                             {children}
                         </NavigationContainer>
                         <BackGuard />
+                        <GateHost />
                     </QueryClientProvider>
                 </SafeAreaProvider>
             </KeyboardProvider>
