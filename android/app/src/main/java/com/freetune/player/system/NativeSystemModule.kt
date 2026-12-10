@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.app.NotificationManager
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -312,6 +313,26 @@ class NativeSystemModule(private val reactContext: ReactApplicationContext) :
                 android.view.HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING,
             )
         }
+    }
+
+    override fun areNotificationsEnabled(promise: Promise) {
+        val nm = reactContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        promise.resolve(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) nm?.areNotificationsEnabled() ?: true else true)
+    }
+
+    override fun isPlaybackChannelEnabled(promise: Promise) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            promise.resolve(true)
+            return
+        }
+        val nm = reactContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        if (nm == null) {
+            promise.resolve(true)
+            return
+        }
+        // Media3 DefaultMediaNotificationProvider 的默认渠道 id
+        val channel = nm.getNotificationChannel("default_channel_id")
+        promise.resolve(channel == null || channel.importance != NotificationManager.IMPORTANCE_NONE)
     }
 
     override fun setScreenBrightness(value: Double) {

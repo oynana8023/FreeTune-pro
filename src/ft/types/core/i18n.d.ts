@@ -38,7 +38,8 @@ export interface ILanguageData {
     "common.comment": string; // 评论
     "common.emptyList": string; // 空列表
     "common.loading": string; // 加载中
-    "common.error": string; // 出错
+    "common.error": string;
+    "common.errorHint": string; // 出错
     "common.clickToRetry": string; // 点击重试
     "common.failToLoad": string; // 加载失败
     "common.listReachEnd": string; // 列表到底

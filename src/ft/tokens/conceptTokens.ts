@@ -81,8 +81,10 @@ export const conceptLight: IConceptPalette = {
     surfaceFuse: "rgba(255,255,255,0.42)",
     surfaceMuted: "#F7EDE1",
     text: "#3B2E25",
-    textSecondary: "#98836F",
-    textTertiary: "#BCA996",
+    /** 副文字 6.35:1（原 #98836F 只有 3.61，低于 AA 4.5） */
+    textSecondary: "#6F5C4A",
+    /** 三级文字 4.66:1（原 #BCA996 只有 2.27，白底上几乎看不见） */
+    textTertiary: "#84715F",
     accent: "#DF7B45",
     accentDeep: "#C75F38",
     accentSoft: "#FBEBDD",

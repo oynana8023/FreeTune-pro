@@ -74,6 +74,12 @@ export interface Spec extends TurboModule {
      */
     setScreenBrightness(value: number): void;
 
+    /** 应用级通知总开关（用户关掉「允许通知」时为 false）；Android < 24 恒 true */
+    areNotificationsEnabled(): Promise<boolean>;
+
+    /** 播放控制通知渠道是否可用（渠道 importance 被设为 NONE 时为 false；Android < 26 恒 true） */
+    isPlaybackChannelEnabled(): Promise<boolean>;
+
     /**
      * 轻触反馈：走系统 View 的 performHapticFeedback（真正的触感反馈，不是震动电机长震）
      * kind: "tap" 轻点 / "success" 完成 / "warn" 警示

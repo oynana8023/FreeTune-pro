@@ -45,7 +45,9 @@ const orientationAtom = atom<Orientation>("vertical");
 function resolveOrientation(width: number, height: number): Orientation {
     // 宽度达到 medium 且宽高比接近 1（折叠内屏/阔直板竖持）时，提供横向布局空间
     const ratio = width / height;
-    if (width >= MEDIUM_MAX && ratio > 0.75) {
+    // 折叠内屏竖持（900×1000）原来会被判成横屏，顶栏/面板全按横屏压缩。
+    // 补一条「确实比宽更矮」才给横向，竖持一律按竖屏。
+    if (width >= MEDIUM_MAX && ratio > 0.75 && height < width) {
         return "horizontal";
     }
     return width < height ? "vertical" : "horizontal";

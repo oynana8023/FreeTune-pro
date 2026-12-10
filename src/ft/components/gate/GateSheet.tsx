@@ -63,6 +63,7 @@ export default function GateSheet() {
             <View
                 style={[styles.backdrop, { backgroundColor: palette.scrim }]}>
                 <View
+                    accessibilityViewIsModal
                     style={[
                         styles.card,
                         {

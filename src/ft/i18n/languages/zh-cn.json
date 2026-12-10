@@ -1049,5 +1049,6 @@
     "onboarding.enableMissing": "开启剩余项",
     "onboarding.later": "稍后再说",
     "onboarding.note": "被拒绝也没关系：对应的功能会单独提示，并在「设置 → 权限设置」里一直保留入口。",
-    "noPlugin.installNow": "去安装插件"
+    "noPlugin.installNow": "去安装插件",
+    "common.errorHint": "可能是网络不稳或音源暂时不可用，稍后重试"
 }

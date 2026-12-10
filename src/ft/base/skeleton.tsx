@@ -1,7 +1,7 @@
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import React, { memo, useEffect, useRef } from "react";
-import { Animated, StyleSheet, View, ViewStyle } from "react-native";
+import { AccessibilityInfo, Animated, StyleSheet, View, ViewStyle } from "react-native";
 
 interface IProps {
     /** 宽度，默认撑满父容器 */
@@ -34,22 +34,40 @@ function SkeletonInner({
     const pulse = useRef(new Animated.Value(0)).current;
 
     useEffect(() => {
-        const loop = Animated.loop(
-            Animated.sequence([
-                Animated.timing(pulse, {
-                    toValue: 1,
-                    duration: 900,
-                    useNativeDriver: true,
-                }),
-                Animated.timing(pulse, {
-                    toValue: 0,
-                    duration: 900,
-                    useNativeDriver: true,
-                }),
-            ]),
-        );
-        loop.start();
-        return () => loop.stop();
+        let cancelled = false;
+        let loop: Animated.CompositeAnimation | null = null;
+        const start = () => {
+            if (cancelled || loop) {
+                return;
+            }
+            loop = Animated.loop(
+                Animated.sequence([
+                    Animated.timing(pulse, {
+                        toValue: 1,
+                        duration: 900,
+                        useNativeDriver: true,
+                    }),
+                    Animated.timing(pulse, {
+                        toValue: 0,
+                        duration: 900,
+                        useNativeDriver: true,
+                    }),
+                ]),
+            );
+            loop.start();
+        };
+        // 尊重「移除动画」：开启时骨架保持静态块，不脉动
+        AccessibilityInfo.isReduceMotionEnabled()
+            .then(reduced => {
+                if (!reduced) {
+                    start();
+                }
+            })
+            .catch(start);
+        return () => {
+            cancelled = true;
+            loop?.stop();
+        };
     }, [pulse]);
 
     const opacity = pulse.interpolate({

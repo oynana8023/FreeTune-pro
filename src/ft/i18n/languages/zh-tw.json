@@ -1049,5 +1049,6 @@
     "onboarding.enableMissing": "開啟剩餘項",
     "onboarding.later": "稍後再說",
     "onboarding.note": "被拒絕也沒關係：對應的功能會單獨提示，並在「設定 → 權限設定」裡一直保留入口。",
-    "noPlugin.installNow": "去安裝外掛"
+    "noPlugin.installNow": "去安裝外掛",
+    "common.errorHint": "可能是網路不穩或音源暫時不可用，稍後重試"
 }

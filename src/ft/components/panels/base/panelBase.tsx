@@ -59,7 +59,10 @@ export default function (props: IPanelBaseProps) {
     // 宽屏把面板收窄居中：底部弹层横穿 2000dp 的平板会显得很空，也不便于视线收拢
     const isWide = breakpoint !== "compact";
     const useAnimatedBase = useMemo(
-        () => (orientation === "horizontal" ? rpx(750) : height),
+        // 横屏原来用 rpx(750)：rpx 以短边为基准，横屏短边就是屏高，
+        // 750rpx 正好等于整屏高 → 面板铺满全屏、顶部背景全被吃掉。
+        // 改成「短边全高」与 78% 视口高取小，横屏仍留出上方背景。
+        () => (orientation === "horizontal" ? Math.min(rpx(750), vh(78)) : height),
         [orientation, height],
     );
 
@@ -200,7 +203,9 @@ export default function (props: IPanelBaseProps) {
     );
 
     const panelBody = (
-        <Animated.View style={[...panelBodyStyle, panelAnimated]}>
+        <Animated.View
+            accessibilityViewIsModal
+            style={[...panelBodyStyle, panelAnimated]}>
             {renderBody(loading)}
         </Animated.View>
     );

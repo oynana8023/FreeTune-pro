@@ -146,6 +146,7 @@ export default function PermissionSetup() {
             statusBarTranslucent
             onRequestClose={dismissOnboarding}>
             <View
+                accessibilityViewIsModal
                 style={[
                     styles.root,
                     { backgroundColor: palette.surface },

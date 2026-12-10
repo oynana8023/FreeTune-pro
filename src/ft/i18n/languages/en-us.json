@@ -1049,5 +1049,6 @@
     "onboarding.enableMissing": "Enable remaining",
     "onboarding.later": "Later",
     "onboarding.note": "Declining is fine — each feature prompts on its own when needed, and the entry stays available in Settings → Permissions.",
-    "noPlugin.installNow": "Install plugins"
+    "noPlugin.installNow": "Install plugins",
+    "common.errorHint": "The network or music source may be temporarily unavailable. Try again later."
 }

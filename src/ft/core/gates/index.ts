@@ -56,11 +56,27 @@ const isAndroid = Platform.OS === 'android';
 const sdk = isAndroid ? Number(Platform.Version) : 0;
 
 export async function notificationStatus(): Promise<GateStatus> {
-    if (!isAndroid || sdk < 33) {
+    if (!isAndroid) {
         return 'ok';
     }
-    const res = await check(POST_NOTIFICATIONS_PERMISSION);
-    return res === RESULTS.GRANTED ? 'ok' : 'missing';
+    // 33+ 看运行时权限；<33 权限默认给，但「用户把通知整个关掉」仍会失效
+    if (sdk >= 33) {
+        const res = await check(POST_NOTIFICATIONS_PERMISSION);
+        if (res !== RESULTS.GRANTED) {
+            return 'missing';
+        }
+    }
+    try {
+        // 应用级总开关被关、或「播放控制」渠道被单独关成静音，都会让锁屏/通知栏没有控制条
+        const appEnabled = await systemGates.areNotificationsEnabled();
+        if (!appEnabled) {
+            return 'missing';
+        }
+        const channelEnabled = await systemGates.isPlaybackChannelEnabled();
+        return channelEnabled ? 'ok' : 'missing';
+    } catch {
+        return 'ok';
+    }
 }
 
 /** 本应用通知设置深链（权限已被永久拒绝时唯一的落地方式） */

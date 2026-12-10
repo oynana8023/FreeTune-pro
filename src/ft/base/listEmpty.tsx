@@ -1,3 +1,4 @@
+import Icon from "@ft/base/icon";
 import { SkeletonSongRow } from "@ft/base/skeleton";
 import ThemeText from "@ft/base/themeText";
 import { useI18N } from "@ft/i18n";
@@ -34,13 +35,25 @@ export default function ListEmpty(props: IEmptyProps) {
         </View>;
     } else if (state === RequestStateCode.ERROR) {
         return <View style={style.wrapper}>
+            <Icon
+                name="exclamation-circle"
+                size={rpx(72)}
+                color={palette.warn}
+            />
             <ThemeText fontSize="title">
                 {t("common.error")}
             </ThemeText>
+            <ThemeText
+                fontSize="subTitle"
+                fontColor="textSecondary"
+                style={style.errorHint}>
+                {t("common.errorHint")}
+            </ThemeText>
             <TouchableOpacity
+                accessibilityRole="button"
                 onPress={onRetry}
                 style={[style.retryButton, { backgroundColor: palette.accentSoft }]}>
-                <ThemeText>{t("common.clickToRetry")}</ThemeText>
+                <ThemeText fontColor="text">{t("common.clickToRetry")}</ThemeText>
             </TouchableOpacity>
         </View>;
     }
@@ -63,9 +76,16 @@ const style = responsiveStyles(() =>
         gap: rpx(36),
     },
     retryButton: {
-        paddingVertical: rpx(24),
-        paddingHorizontal: rpx(48),
-        borderRadius: rpx(36),
+        minHeight: rpx(88),
+        paddingHorizontal: rpx(56),
+        borderRadius: rpx(44),
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    errorHint: {
+        marginTop: rpx(-16),
+        paddingHorizontal: rpx(64),
+        textAlign: "center",
     },
     }),
 );
