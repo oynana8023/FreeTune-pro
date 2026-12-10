@@ -2,6 +2,10 @@ import { exists } from '@dr.pogodin/react-native-fs';
 import CryptoJS from 'crypto-js';
 import { URL as WhatwgURL } from 'react-native-url-polyfill';
 
+import {
+    isBuiltinHandledPlatform,
+    resolveBuiltinSource,
+} from '@/core/sources/builtin';
 import { getNetworkClass, onNetworkClassChange } from '@/infra/network';
 import { delay, TimeoutError, withTimeout } from '@/infra/timer';
 import { StreamType, type AudioSource } from '@/native/audioEngine';
@@ -306,6 +310,19 @@ export class SourceResolver {
         // 往下每条路都要花流量——缓存里那条 URL 也一样，放它照样是联网串流
         if (await this.#blockedByCellular(item)) {
             return { ok: false, reason: 'cellularBlocked' };
+        }
+        // QQ 源整体不可用（匿名 vkey 拿不到直链）：不走插件，改由内置音源按歌名严格匹配同一歌手取链。
+        // 匹配不上就老老实实报无源，绝不拿同名不同人的版本顶替。
+        if (isBuiltinHandledPlatform(item.platform)) {
+            const builtin = await resolveBuiltinSource(item, quality);
+            if (!builtin) {
+                return { ok: false, reason: 'unavailable' };
+            }
+            // 解析期间可能已经从 Wi-Fi 切到流量，源还没开播，这里再拦一次
+            if (await this.#blockedByCellular(item)) {
+                return { ok: false, reason: 'cellularBlocked' };
+            }
+            return { ok: true, source: builtin };
         }
         const resolved = await this.#cache.resolveWith(cacheKey, async () => {
             const candidate = await this.#select(

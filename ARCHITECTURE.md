@@ -23,6 +23,15 @@
 - 前台服务由 Media3 `MediaSessionService` 托管；通知渠道 ID 为 `default_channel_id`。
 - 系统侧仍可能限制后台联网（电池优化/厂商策略）：后台连续 2 次取源失败 → 回前台弹电池优化闸门。
 
+## 音源（内置音源 + 插件）
+
+- 插件仍是主路径；**QQ 平台已从解析链摘除**（匿名 vkey 拿不到直链，实测大面积 unavailable）。
+- `src/core/sources/builtin.ts`：QQ 曲目改走「按歌名搜索 → 歌手严格匹配 → 取直链」（公共网关 + 网易云曲库）。
+  - 歌手必须一致（复用 `pickSameSongStrict`），匹配不上就报无源，绝不换歌手；
+  - 带版本后缀（Live/伴奏/修复版）搜不到时，去括号再搜一次；
+  - 网关 503/超时只重试一次，失败收敛成 `unavailable`，不抛异常进播放链。
+- 已知边界：QQ 独占曲目在网易云不存在时仍然无源，这是曲库差异，不是代码缺陷。
+
 ## 文案
 
 - `src/i18n`（旧，core/bootstrap 用，嵌套 key）与 `src/ft/i18n`（新 UI，扁平 key）并存。
