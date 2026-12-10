@@ -13,6 +13,8 @@ import { Platform, ScrollView, StyleSheet } from "react-native";
 import deviceInfoModule from "react-native-device-info";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { useExtensionInstalled } from "@/ft/extensions/kugouLite";
+
 /**
  * 设置首页（上一级设置栏）
  *
@@ -36,6 +38,8 @@ export default function SettingHome() {
         navigate(ROUTE_PATH.SETTING, { type });
     };
 
+    const kugouInstalled = useExtensionInstalled();
+
     const settingEntries: ISettingEntry[] = [
         {
             key: "basic",
@@ -55,7 +59,22 @@ export default function SettingHome() {
             title: t("sidebar.themeSettings"),
             onPress: () => goSetting("theme"),
         },
+        {
+            key: "extensions",
+            icon: "musical-note",
+            title: t("setting.extensions"),
+            onPress: () => navigate(ROUTE_PATH.EXTENSIONS),
+        },
     ];
+
+    if (kugouInstalled) {
+        settingEntries.push({
+            key: "kugou-account",
+            icon: "musical-note",
+            title: t("setting.kugouAccount"),
+            onPress: () => navigate(ROUTE_PATH.KUGOU_ACCOUNT),
+        });
+    }
 
     const otherEntries: ISettingEntry[] = [
         {

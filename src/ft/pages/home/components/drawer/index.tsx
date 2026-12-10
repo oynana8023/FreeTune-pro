@@ -18,6 +18,7 @@ import { default as DeviceInfo, default as deviceInfoModule } from "react-native
 
 import TrackPlayer from "@/compat/trackPlayer";
 import { useSleepRemainingSeconds } from "@/core/sleepTimer";
+import { useExtensionInstalled } from "@/ft/extensions/kugouLite";
 
 const ITEM_HEIGHT = rpx(108);
 
@@ -36,6 +37,7 @@ function HomeDrawer(props: any) {
     }
 
     const { t, getSupportedLanguages, getLanguage, setLanguage } = useI18N();
+    const kugouInstalled = useExtensionInstalled();
 
     const basicSetting: ISettingOptions[] = [
         {
@@ -58,7 +60,24 @@ function HomeDrawer(props: any) {
                 navigateToSetting("theme");
             },
         },
+        {
+            icon: "musical-note",
+            title: t("setting.extensions"),
+            onPress: () => {
+                navigate(ROUTE_PATH.EXTENSIONS);
+            },
+        },
     ];
+
+    if (kugouInstalled) {
+        basicSetting.push({
+            icon: "musical-note",
+            title: t("setting.kugouAccount"),
+            onPress: () => {
+                navigate(ROUTE_PATH.KUGOU_ACCOUNT);
+            },
+        });
+    }
 
     const otherSetting: ISettingOptions[] = [
         {

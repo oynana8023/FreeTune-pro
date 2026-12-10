@@ -1178,6 +1178,55 @@ export interface ILanguageData {
     "repeatMode.SHUFFLE": string; // 随机播放
     "repeatMode.QUEUE": string; // 列表循环
     "repeatMode.SINGLE": string; // 单曲循环
+
+    // 酷狗概念版扩展包
+    "kugouLite.title": string;
+    "kugouLite.expiredHint": string;
+    "kugouLite.expiringHint": string;
+    "kugouLite.notLoggedIn": string;
+    "kugouLite.loggedIn": string;
+    "kugouLite.badgeOk": string;
+    "kugouLite.badgeIdle": string;
+    "kugouLite.vipLine": string;
+    "kugouLite.vipUnknown": string;
+    "kugouLite.lastCheckIn": string;
+    "kugouLite.checkIn": string;
+    "kugouLite.checkInDone": string;
+    "kugouLite.checkInFail": string;
+    "kugouLite.logout": string;
+    "kugouLite.logoutDone": string;
+    "kugouLite.qrTitle": string;
+    "kugouLite.qrStart": string;
+    "kugouLite.qrRefresh": string;
+    "kugouLite.qrScan": string;
+    "kugouLite.qrConfirm": string;
+    "kugouLite.qrExpired": string;
+    "kugouLite.cancel": string;
+    "kugouLite.smsTitle": string;
+    "kugouLite.mobilePlaceholder": string;
+    "kugouLite.codePlaceholder": string;
+    "kugouLite.sendCode": string;
+    "kugouLite.resend": string;
+    "kugouLite.resendIn": string;
+    "kugouLite.smsLogin": string;
+    "kugouLite.loginSuccess": string;
+    "kugouLite.selfCheckFail": string;
+    "kugouLite.mobileInvalid": string;
+    "kugouLite.codeEmpty": string;
+    "kugouLite.codeSent": string;
+    "kugouLite.footer": string;
+    "kugouExt.title": string;
+    "kugouExt.name": string;
+    "kugouExt.desc": string;
+    "kugouExt.install": string;
+    "kugouExt.reinstall": string;
+    "kugouExt.uninstall": string;
+    "kugouExt.installed": string;
+    "kugouExt.notInstalled": string;
+    "kugouExt.account": string;
+    "kugouExt.accountDesc": string;
+    "setting.extensions": string;
+    "setting.kugouAccount": string;
 }
 
 // 语言接口定义
@@ -1185,4 +1234,5 @@ export interface ILanguage {
     locale: string; // 语言代码
     name: string; // 语言名称
     languageData: ILanguageData; // 语言数据
+
 }

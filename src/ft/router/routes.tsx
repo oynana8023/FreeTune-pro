@@ -2,9 +2,11 @@ import AlbumDetail from "@ft/pages/albumDetail";
 import ArtistDetail from "@ft/pages/artistDetail";
 import Downloading from "@ft/pages/downloading";
 import ErrorLog from "@ft/pages/errorLog";
+import Extensions from "@ft/pages/extensions";
 import FileSelector from "@ft/pages/fileSelector";
 import History from "@ft/pages/history";
 import Home from "@ft/pages/home";
+import KugouLiteAccount from "@ft/pages/kugouLite";
 import LocalCollectionDetail from "@ft/pages/localCollectionDetail";
 import LocalMusic from "@ft/pages/localMusic";
 import LyricDetail from "@ft/pages/lyricDetail";
@@ -116,6 +118,14 @@ export const routes: Array<IRoutes> = [
     {
         path: ROUTE_PATH.SETTING_HOME,
         component: SettingHome,
+    },
+    {
+        path: ROUTE_PATH.EXTENSIONS,
+        component: Extensions,
+    },
+    {
+        path: ROUTE_PATH.KUGOU_ACCOUNT,
+        component: KugouLiteAccount,
     },
     {
         path: ROUTE_PATH.SETTING,

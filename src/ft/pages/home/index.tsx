@@ -4,24 +4,51 @@ import StatusBar from "@ft/base/statusBar";
 import ConceptTabBar, { TConceptTab } from "@ft/components/conceptTabBar";
 import { useInDesktopShell } from "@ft/components/desktopShell";
 import MusicBar from "@ft/components/musicBar";
+import { useI18N } from "@ft/i18n";
 import Mine from "@ft/pages/mine";
 import { ROUTE_PATH, useNavigate } from "@ft/router";
 import Theme from "@ft/theme";
 import globalStyle from "@ft/tokens/globalStyle";
+import Toast from "@ft/utils/toast";
 import { createDrawerNavigator } from "@react-navigation/drawer";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+
+import { useExtensionInstalled } from "@/ft/extensions/kugouLite";
+import { cookieHealth } from "@/ft/extensions/kugouLite/api";
 
 import HomeDrawer from "./components/drawer";
 import HomeBody from "./components/homeBody";
 import NavBar from "./components/navBar";
 
 
+let healthChecked = false;
+
 function Home() {
     const navigate = useNavigate();
+    const kugouInstalled = useExtensionInstalled();
+    const { t } = useI18N();
     const [tab, setTab] = useState<TConceptTab>("discover");
     const inDesktop = useInDesktopShell();
+
+    // 酷狗概念版扩展：启动时校验一次登录态，临期/失效给一次提醒
+    useEffect(() => {
+        if (!kugouInstalled || healthChecked) {
+            return;
+        }
+        healthChecked = true;
+        cookieHealth()
+            .then(result => {
+                if (!result.valid) {
+                    Toast.warn(t("kugouLite.expiredHint"));
+                } else if (result.daysLeft >= 0 && result.daysLeft <= 7) {
+                    Toast.warn(t("kugouLite.expiringHint", { days: result.daysLeft }));
+                }
+            })
+            .catch(() => undefined);
+    }, [kugouInstalled, t]);
 
     // 收听时长采集已上移到 BootstrapComponent（常驻根组件），
     // 避免离开 Home 后漏记；此处不再重复挂载。
