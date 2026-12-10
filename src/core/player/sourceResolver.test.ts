@@ -861,7 +861,7 @@ describe('缓存键是否精确', () => {
             supportedMethods: new Set(['search', 'getMediaSource']),
             methods: {
                 search: jest.fn().mockResolvedValue({
-                    data: [{ platform: 'demo', id: 'netease:5', title: 't' }],
+                    data: [{ platform: 'demo', id: 'netease:5', title: 't', artist: 'a' }],
                 }),
                 getMediaSource: jest.fn((it: MusicItem) =>
                     Promise.resolve(
@@ -884,6 +884,34 @@ describe('缓存键是否精确', () => {
             ok: true,
             source: { source: { url: 'https://cdn/plain.mp3' }, approximate: true },
         });
+    });
+
+    it('同插件换源：标题对但歌手不同（撞名/翻唱）绝不换，宁可这首没源', async () => {
+        const plugin = {
+            platform: 'demo',
+            supportedMethods: new Set(['search', 'getMediaSource']),
+            methods: {
+                search: jest.fn().mockResolvedValue({
+                    data: [{ platform: 'demo', id: 'netease:8', title: 't', artist: 'b' }],
+                }),
+                getMediaSource: jest.fn((it: MusicItem) =>
+                    Promise.resolve(
+                        String(it.id).startsWith('qq:')
+                            ? null
+                            : { url: 'https://cdn/wrong.mp3' },
+                    ),
+                ),
+            },
+            definition: {},
+        } as unknown as Plugin;
+
+        const { resolver } = createResolver({ plugin });
+        const outcome = await resolver.resolve(
+            { platform: 'demo', id: 'qq:y', title: 't', artist: 'a' } as MusicItem,
+            'standard',
+        );
+
+        expect(outcome.ok).toBe(false);
     });
 
     it('同插件换源：网易云本身的曲目不走这一步（少一次搜索请求）', async () => {

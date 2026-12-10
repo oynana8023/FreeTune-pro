@@ -8,6 +8,7 @@ import { StreamType, type AudioSource } from '@/native/audioEngine';
 import {
     localAnchorToUri,
     isLocalPlatform,
+    pickSameSongStrict,
     pickSimilarMusic,
     QUALITY_KEYS,
     similarSearchTitle,
@@ -656,10 +657,11 @@ export class SourceResolver {
                 if (Date.now() >= deadline) {
                     return null;
                 }
-                // 先按原歌名严格匹配；原版搜不到时才允许「去掉 Live/伴奏 后缀」的宽松匹配（同曲不同版本）
-                let match = pickSimilarMusic(item, [candidate]);
+                // 换源只认「同歌手」：宁可这首没源，也不能播成别人唱的版本（用户明确要求）
+                // 先按原歌名比；原版搜不到时才允许「去掉 Live/伴奏 后缀」的次一级比较
+                let match = pickSameSongStrict(item, [candidate]);
                 if (!match && strippedTarget) {
-                    match = pickSimilarMusic(strippedTarget, [candidate]);
+                    match = pickSameSongStrict(strippedTarget, [candidate]);
                 }
                 if (!match) {
                     continue;

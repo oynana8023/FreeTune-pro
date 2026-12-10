@@ -187,6 +187,47 @@ function matchDistanceRatio(a: string, b: string): number {
 }
 
 /**
+ * 换源用的严格匹配：**歌手必须对得上**，标题允许去版本后缀/近似。
+ * 用户明确要求「宁可这首没源，也不要换成别的歌手版本」——所以 tier 2（标题对、歌手不对）
+ * 与 tier 3（模糊命中）在这条路上都不接受。
+ * 歌手比较按归一化后的首个歌手（"A、B" 取 A，"Yusuf / Cat Stevens" 整体比），双方都空则不放行。
+ */
+export function pickSameSongStrict(
+    target: MusicItem,
+    candidates: readonly MusicItem[],
+): MusicItem | null {
+    const targetTitle = normalizeMatchText(similarSearchTitle(target));
+    if (!targetTitle) {
+        return null;
+    }
+    const targetArtist = normalizeMatchText(target.artist);
+    if (!targetArtist) {
+        return null;
+    }
+    let best: MusicItem | null = null;
+    let bestRatio = Infinity;
+    for (const candidate of candidates) {
+        const candidateArtist = normalizeMatchText(candidate.artist);
+        // 歌手必须一致（整串比较；"Yusuf / Cat Stevens" 这类多歌手不会被拆开误配）
+        if (candidateArtist !== targetArtist) {
+            continue;
+        }
+        const titleRatio = matchDistanceRatio(
+            normalizeMatchText(candidate.title),
+            targetTitle,
+        );
+        if (titleRatio > SIMILAR_MATCH_DISTANCE_RATIO) {
+            continue;
+        }
+        if (titleRatio < bestRatio) {
+            best = candidate;
+            bestRatio = titleRatio;
+        }
+    }
+    return best;
+}
+
+/**
  * 从别的插件的搜索候选里挑与目标最像的一首：标题（按 similarSearchTitle）是门槛，歌手只负责择优
  * 标题分开算比例，避免「同歌手不同歌」被稀释接受；目标无标题或候选标题都不像则无匹配
  * 分档（档内按标题 + 歌手距离择优）：
