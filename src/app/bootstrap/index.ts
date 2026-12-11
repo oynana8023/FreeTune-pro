@@ -12,6 +12,8 @@ import { floatingLyric } from '@/core/floatingLyric';
 import { history } from '@/core/history';
 import { lyric } from '@/core/lyric';
 import { mediaLibrary } from '@/core/mediaLibrary';
+import { readCookie } from '@/ft/extensions/kugouLite/api';
+import { pushCookieToPlugin } from '@/ft/extensions/kugouLite';
 import { player } from '@/core/player';
 import { playlist } from '@/core/playlist';
 import { pluginManager } from '@/core/plugin';
@@ -144,6 +146,15 @@ export async function bootstrap(): Promise<void> {
         await pluginManager.setup();
     } catch {
         // setup 失败不挡启动：列表为空，用户可重试；下轮启动再对账
+    }
+    // 插件变量（Cookie/token）存在 meta 里，重装/升级会丢；每次启动无条件补推一次，
+    // 否则会出现「App 显示已登录、插件却取源/评论 51002」的割裂状态。
+    try {
+        if (readCookie()?.token) {
+            pushCookieToPlugin();
+        }
+    } catch {
+        // 忽略：没装扩展包或模块未就绪
     }
     try {
         // 插件就绪后启动 player；会话恢复的自动续播依赖插件解析音源

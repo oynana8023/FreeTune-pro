@@ -81,8 +81,24 @@ export default function useComments(mediaItem: ICommon.IMediaBase) {
         });
 
         try {
-            const result = await plugin.methods
+            let result = await plugin.methods
                 .getMusicComments(mediaItem as any, nextPage);
+
+            // 酷狗评论接口必须带登录 token，否则接口报错、插件吞异常返回空数组。
+            // 首屏空结果时补推一次登录态再重试，覆盖「App 已登录但插件没拿到 cookie」。
+            if (
+                nextPage === 1 &&
+                (result.data || []).length === 0 &&
+                (mediaItem as any).source === 'kugou-lite'
+            ) {
+                try {
+                    const { pushCookieToPlugin } = require('@/ft/extensions/kugouLite');
+                    pushCookieToPlugin();
+                    result = await plugin.methods.getMusicComments(mediaItem as any, nextPage);
+                } catch {
+                    // 扩展包未安装等情况：保持空结果
+                }
+            }
 
             // 查看是否是同一首歌
             if (mountedRef.current && isSameMediaItem(mediaItem, getDefaultStore().get(commentsAtom).mediaItem)) {
