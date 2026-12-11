@@ -17,6 +17,10 @@ interface ISheetTagsProps {
 
 export default function SheetTags(props: ISheetTagsProps) {
     const { tags, onTagPressed } = props ?? {};
+    // 插件返回的标签组可能缺 data（第三方插件不受控），这里兜底避免整页崩溃
+    const safeTags = (tags ?? []).filter(
+        group => group && Array.isArray(group.data),
+    );
     const i18n = useI18N();
 
     const safeAreaInsets = useSafeAreaInsets();
@@ -45,7 +49,7 @@ export default function SheetTags(props: ISheetTagsProps) {
                                 }}
                             />
                         </View>
-                        {tags.map((tagGroupItem, index) => (
+                        {safeTags.map((tagGroupItem, index) => (
                             // 片段本身要带 key，否则 React 会把整组当无 key 子节点告警
                             <React.Fragment
                                 key={tagGroupItem.title ?? index}>
