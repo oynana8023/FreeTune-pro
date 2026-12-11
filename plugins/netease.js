@@ -333,9 +333,112 @@ async function getMusicComments(musicItem, page = 1) {
     };
 }
 
+
+/* ------------------------------ MV ------------------------------ */
+
+function toMv(raw, musicItem) {
+    if (!raw || !raw.id) return null;
+    return {
+        id: `netease_mv:${raw.id}`,
+        source: "netease_mv",
+        rawId: String(raw.id),
+        mvid: Number(raw.id),
+        title: raw.name || (musicItem && musicItem.title) || "",
+        artist:
+            raw.artistName ||
+            (raw.artists && raw.artists[0] && raw.artists[0].name) ||
+            (musicItem && musicItem.artist) ||
+            "",
+        artwork: String(raw.cover || (musicItem && musicItem.artwork) || "").replace(
+            /^http:/,
+            "https:",
+        ),
+        duration: Number(raw.duration || 0),
+        playCount: Number(raw.playCount || 0),
+        publishTime: raw.publishTime || "",
+        desc: raw.desc || raw.briefDesc || "",
+    };
+}
+
+function mvMatches(mv, musicItem) {
+    const norm = v =>
+        String(v || "")
+            .replace(/[\s\u3000]/g, "")
+            .replace(/[（(【][^)）】]*[)）】]/g, "")
+            .toLowerCase();
+    const t = norm(musicItem && musicItem.title);
+    const mt = norm(mv.title);
+    if (!t || !mt) return false;
+    if (!(mt === t || mt.includes(t) || t.includes(mt))) return false;
+    const a = norm(String((musicItem && musicItem.artist) || "").split(/[、,，/]/)[0]);
+    const ma = norm(mv.artist);
+    return a && ma ? ma.includes(a) || a.includes(ma) : mt === t;
+}
+
+async function getMusicMVs(musicItem, page = 1) {
+    if (!musicItem) return { isEnd: true, data: [] };
+    const mvid = Number(musicItem.mvid || 0);
+    if (mvid > 0) {
+        try {
+            const data = await cached(`mvd:${mvid}`, 6 * 3600_000, () =>
+                http(`/api/mv/detail?id=${mvid}&idType=mv`),
+            );
+            const item = toMv(data.data, musicItem);
+            return { isEnd: true, data: item ? [item] : [] };
+        } catch {
+            return { isEnd: true, data: [] };
+        }
+    }
+    const title = String(musicItem.title || "").trim();
+    if (!title) return { isEnd: true, data: [] };
+    const artist = String(musicItem.artist || "").split(/[、,，/]/)[0];
+    const keyword = `${title} ${artist}`.trim();
+    const limit = 20;
+    try {
+        const data = await cached(`mvs:${keyword}:${page}`, 30 * 60_000, () =>
+            http(
+                `/api/search/get?s=${encodeURIComponent(keyword)}&type=1004&limit=${limit}&offset=${
+                    (page - 1) * limit
+                }`,
+            ),
+        );
+        const mvs = ((data.result && data.result.mvs) || [])
+            .map(raw => toMv(raw, musicItem))
+            .filter(Boolean)
+            .filter(mv => mvMatches(mv, musicItem));
+        return { isEnd: true, data: mvs.slice(0, 8) };
+    } catch {
+        return { isEnd: true, data: [] };
+    }
+}
+
+/** MV 直链带 wsTime 签名，约 2 秒失效：绝不缓存，点播时现取 */
+async function getVideoUrl(videoItem) {
+    const raw = (videoItem && videoItem.raw) || videoItem || {};
+    const mvid = Number(raw.mvid || raw.rawId || raw.id || 0) || Number(String(raw.rawId || "").split(":").pop());
+    if (!mvid) throw new Error("[netease] 缺少 MV mvid");
+    const data = await http(`/api/mv/detail?id=${mvid}&idType=mv`);
+    const brs = (data && data.data && data.data.brs) || {};
+    const order = ["1080", "720", "480", "240"];
+    for (const q of order) {
+        if (brs[q]) {
+            return {
+                url: String(brs[q]).replace(/^http:/, "https:"),
+                quality: q,
+                headers: {
+                    "User-Agent":
+                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36",
+                    Referer: "https://music.163.com/",
+                },
+            };
+        }
+    }
+    throw new Error("[netease] 该 MV 没有可用清晰度（可能是 VIP 内容）");
+}
+
 module.exports = {
     platform: PLATFORM,
-    version: "1.0.2",
+    version: "1.0.3",
     author: "FreeTune",
     description: "网易云音乐全能力源：搜索、榜单、歌单、专辑、歌词、评论、播放",
     supportedSearchType: ["music", "album", "artist", "sheet"],
@@ -376,4 +479,6 @@ module.exports = {
     getMusicSheetInfo: getPlaylistInfo,
     getAlbumInfo,
     getMusicComments,
+    getMusicMVs,
+    getVideoUrl,
 };

@@ -617,7 +617,36 @@ async function mvRequest(url, { baseURL, params, data, headers }) {
 async function getMusicMVs(musicItem, page) {
     const albumAudioId = Number(musicItem.albumAudioId || 0);
     if (!albumAudioId) {
-        return { isEnd: true, data: [] };
+        // 跨源歌曲没有 album_audio_id：退回关键词搜 MV（需要登录态）
+        const keyword = `${musicItem.title || ""} ${
+            String(musicItem.artist || "").split(/[、,，/]/)[0]
+        }`.trim();
+        if (!keyword) return { isEnd: true, data: [] };
+        try {
+            const res = await searchMv(keyword, 1, 12);
+            const norm = v =>
+                String(v || "")
+                    .replace(/[\s\u3000]/g, "")
+                    .replace(/[（(【][^)）】]*[)）】]/g, "")
+                    .toLowerCase();
+            const t = norm(musicItem.title);
+            const filtered = (res.data || []).filter(row => {
+                const mt = norm(row.title);
+                if (!t || !mt) return false;
+                return mt === t || mt.includes(t) || t.includes(mt);
+            });
+            return {
+                isEnd: true,
+                data: (filtered.length ? filtered : res.data || []).slice(0, 6).map(row => ({
+                    ...row,
+                    source: "kugou-lite-mv",
+                    video_id: row.rawId,
+                })),
+            };
+        } catch (error) {
+            console.warn("[kugou-lite] mv keyword fallback failed", error);
+            return { isEnd: true, data: [] };
+        }
     }
     try {
         const data = await mvRequest("/kmr/v1/audio/mv", {
@@ -654,6 +683,24 @@ async function getMusicMVs(musicItem, page) {
     }
 }
 
+/** 已知 MV hash 时直接取直链（trackermv 接口同样要签名参数） */
+async function fetchMvByHash(hash) {
+    const data = await mvRequest("/v2/interface/index", {
+        baseURL: "https://trackermv.kugou.com",
+        params: { backupdomain: 1, cmd: 123, ext: "mp4", ismp3: 0, hash, pid: 1, type: 1 },
+        headers: { "x-router": "trackermv.kugou.com" },
+    });
+    const entry =
+        (data.data && data.data[String(hash).toLowerCase()]) ||
+        (data.data && data.data[hash]) ||
+        {};
+    const url = entry.downurl || (entry.backupdownurl || [])[0] || "";
+    if (!url) {
+        throw new Error("[kugou-lite] 该 MV 暂时无法播放（版权受限或链接失效）");
+    }
+    return { url, headers: { "User-Agent": UA, Referer: "https://www.kugou.com/" } };
+}
+
 /** 取 MV 播放直链：video_id → 清晰度 hash → 带签名的 mp4 地址（每次现取） */
 async function getVideoUrl(videoItem, quality) {
     const raw = (videoItem && videoItem.raw) || videoItem || {};
@@ -662,6 +709,10 @@ async function getVideoUrl(videoItem, quality) {
         throw new Error("[kugou-lite] 缺少 MV video_id");
     }
     const cookie = userCookie();
+    // 关键词搜到的 MV 只有 32 位 hash，没有 video_id：直接走 trackermv 取链
+    if (/^[0-9a-fA-F]{32}$/.test(String(videoId))) {
+        return fetchMvByHash(String(videoId));
+    }
     const clienttime = Math.floor(Date.now() / 1000);
     const detail = await mvRequest("/v1/video", {
         baseURL: GATEWAY,
@@ -1058,7 +1109,7 @@ async function getMusicComments(musicItem, page) {
 
 module.exports = {
     platform: "kugou-lite",
-    version: "1.0.11",
+    version: "1.0.12",
     author: "FreeTune",
     description: "酷狗音乐概念版音源（登录后免费听）",
     defaultSearchType: "music",

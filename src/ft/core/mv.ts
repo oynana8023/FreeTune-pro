@@ -15,10 +15,32 @@ function methodsOf(musicItem: IMusic.IMusicItem): AnyMethods | undefined {
     return pluginManager.getByMedia(musicItem)?.methods as unknown as AnyMethods | undefined;
 }
 
+function pluginByPlatform(platform?: string) {
+    if (!platform) return undefined;
+    return pluginManager.getSortedPlugins().find(p => p.platform === platform && p.enabled);
+}
+
+/** 其它已安装音源里能出 MV 的（跨源兜底：酷狗歌缺 MV 时用网易云，反之亦然） */
+function mvCapablePlugins(excludePlatform?: string) {
+    return pluginManager
+        .getSortedPlugins()
+        .filter(
+            p =>
+                p.enabled &&
+                p.platform !== excludePlatform &&
+                (p.methods as unknown as AnyMethods)?.getMusicMVs &&
+                (p.methods as unknown as AnyMethods)?.getVideoUrl,
+        );
+}
+
 /** 该歌所属音源是否支持 MV */
 export function hasMvSupport(musicItem: IMusic.IMusicItem): boolean {
     const methods = methodsOf(musicItem);
-    return !!(methods?.getMusicMVs && methods?.getVideoUrl);
+    if (methods?.getMusicMVs && methods?.getVideoUrl) {
+        return true;
+    }
+    const own = pluginManager.getByMedia(musicItem);
+    return mvCapablePlugins(own?.platform).length > 0;
 }
 
 /** mvid 缓存：一首歌只需查一次 getMusicInfo */
@@ -130,41 +152,65 @@ export async function listMusicMVs(
     page = 1,
 ): Promise<IMv.IMvItem[]> {
     const methods = methodsOf(musicItem);
-    if (!methods?.getMusicMVs) {
+    const own = pluginManager.getByMedia(musicItem);
+    if (!methods?.getMusicMVs && !mvCapablePlugins(own?.platform).length) {
         return [];
     }
     const mvid = await getMvid(musicItem);
     if (mvid > 0) {
         return [mvFromMvid(musicItem, mvid)];
     }
-    try {
-        const res = (await methods.getMusicMVs(musicItem, page)) as
-            | { data?: unknown[] }
-            | null;
-        return (res?.data ?? [])
-            .map(raw => {
-                const item = raw as Record<string, unknown>;
-                if (!item?.id) return null;
-                const candidate: IMv.IMvItem = {
-                    id: String(item.id),
-                    source: item.source as string | undefined,
-                    rawId: item.rawId as string | number | undefined,
-                    title: String(item.title ?? ""),
-                    artist: item.artist as string | undefined,
-                    artwork: (item.artwork ?? item.coverImg) as string | undefined,
-                    duration: item.duration as number | undefined,
-                    playCount: item.playCount as number | undefined,
-                    publishTime: item.publishTime as string | undefined,
-                    desc: item.desc as string | undefined,
-                    musicItem,
-                    raw,
-                } as IMv.IMvItem;
-                return mvMatchesSong(candidate, musicItem) ? candidate : null;
-            })
-            .filter((item): item is IMv.IMvItem => !!item);
-    } catch {
-        return [];
+    const collected: IMv.IMvItem[] = [];
+    const collect = (res: { data?: unknown[] } | null, platform?: string) => {
+        (res?.data ?? []).forEach(raw => {
+            const item = raw as Record<string, unknown>;
+            if (!item?.id) return;
+            const candidate = {
+                id: String(item.id),
+                source: item.source as string | undefined,
+                rawId: item.rawId as string | number | undefined,
+                title: String(item.title ?? ""),
+                artist: item.artist as string | undefined,
+                artwork: (item.artwork ?? item.coverImg) as string | undefined,
+                duration: item.duration as number | undefined,
+                playCount: item.playCount as number | undefined,
+                publishTime: item.publishTime as string | undefined,
+                desc: item.desc as string | undefined,
+                musicItem,
+                raw,
+                pluginPlatform: platform,
+            } as IMv.IMvItem;
+            if (mvMatchesSong(candidate, musicItem)) collected.push(candidate);
+        });
+    };
+
+    if (methods?.getMusicMVs) {
+        try {
+            collect(
+                (await methods.getMusicMVs(musicItem, page)) as { data?: unknown[] } | null,
+                own?.platform,
+            );
+        } catch {
+            // 主源失败时继续走跨源兜底
+        }
     }
+
+    // 跨源兜底：用同一首歌的标题/歌手去别的音源搜 MV（酷狗 MV 覆盖面最广）
+    if (!collected.length) {
+        const synth = { ...musicItem } as IMusic.IMusicItem;
+        for (const plugin of mvCapablePlugins(own?.platform)) {
+            try {
+                const res = (await (plugin.methods as unknown as AnyMethods).getMusicMVs!(synth, page)) as
+                    | { data?: unknown[] }
+                    | null;
+                collect(res, plugin.platform);
+                if (collected.length) break;
+            } catch {
+                // 下一个源
+            }
+        }
+    }
+    return collected;
 }
 
 /**
@@ -176,7 +222,19 @@ export async function resolveMvPlayUrl(
     quality: "low" | "high" = "high",
 ): Promise<{ url: string; headers?: Record<string, string> }> {
     const anchor = mv.musicItem;
-    const methods = anchor ? methodsOf(anchor) : undefined;
+    const declared = (mv as any).pluginPlatform as string | undefined;
+    const derived =
+        declared ??
+        (String(mv.source ?? "").startsWith("netease")
+            ? "netease"
+            : String(mv.source ?? "").startsWith("kugou")
+              ? "kugou-lite"
+              : undefined);
+    const owner =
+        pluginByPlatform(derived) ??
+        (anchor ? pluginManager.getByMedia(anchor) : undefined) ??
+        pluginByPlatform(derived);
+    const methods = owner?.methods as unknown as AnyMethods | undefined;
     if (!methods?.getVideoUrl) {
         throw new Error("当前音源不支持 MV 播放");
     }
