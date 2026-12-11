@@ -112,6 +112,33 @@ export default function useComments(mediaItem: ICommon.IMediaBase) {
                 });
             }
         } catch {
+            // 酷狗评论依赖插件里的登录态：首次失败时把本机 cookie 补推一次再重试
+            if (mediaItem.platform === "kugou-lite") {
+                try {
+                    const { pushCookieToPlugin } = await import(
+                        "@/ft/extensions/kugouLite"
+                    );
+                    pushCookieToPlugin();
+                    const retry = await plugin.methods.getMusicComments(
+                        mediaItem as any,
+                        nextPage,
+                    );
+                    if (retry?.data?.length) {
+                        getDefaultStore().set(commentsAtom, {
+                            mediaItem,
+                            comments: nextComments.concat(retry.data),
+                            page: nextPage,
+                            state:
+                                retry.isEnd === false
+                                    ? RequestStateCode.PARTLY_DONE
+                                    : RequestStateCode.FINISHED,
+                        });
+                        return;
+                    }
+                } catch {
+                    // 重试也失败，走下面的空态
+                }
+            }
             if (mountedRef.current && isSameMediaItem(mediaItem, getDefaultStore().get(commentsAtom).mediaItem)) {
                 getDefaultStore().set(commentsAtom, {
                     mediaItem,

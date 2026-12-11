@@ -40,8 +40,8 @@ export const EXTENSION_PACKAGES: ExtensionPackage[] = [
         name: '酷狗音乐概念版',
         desc: '登录概念版后免费听；支持搜索、排行榜、歌单、评论、歌词、每日签到领 VIP 时长。',
         abilities: ['播放源', '评论源', '歌词', '榜单/歌单', 'MV'],
-        version: '1.0.8',
-        urls: sources('kugou-lite.js', '20261211i'),
+        version: '1.0.9',
+        urls: sources('kugou-lite.js', '20261211j'),
         accountRoute: 'kugou-account',
     },
     {

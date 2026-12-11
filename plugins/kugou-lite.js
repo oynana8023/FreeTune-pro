@@ -305,6 +305,7 @@ function toMusic(row) {
         duration,
         rawId: hash,
         khash: hash,
+        mixsongid: Number(row.mixsongid || row.add_mixsongid || row.MixSongID || 0) || undefined,
         albumId: Number(row.AlbumID || row.AlbumId || row.album_id || 0),
         albumAudioId: Number(
             row.EMixSongID ||
@@ -982,6 +983,7 @@ async function getMusicComments(musicItem, page) {
         data = await request("/mcomment/v1/cmtlist", {
             method: "POST",
             params,
+            headers: { "x-router": "mcomment.kugou.com" },
         });
     } catch (error) {
         console.warn("[kugou-lite] comments failed", error);
@@ -1008,7 +1010,7 @@ async function getMusicComments(musicItem, page) {
 
 module.exports = {
     platform: "kugou-lite",
-    version: "1.0.8",
+    version: "1.0.9",
     author: "FreeTune",
     description: "酷狗音乐概念版音源（登录后免费听）",
     defaultSearchType: "music",
