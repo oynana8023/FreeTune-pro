@@ -124,6 +124,9 @@ async function request(path, options) {
     if (cookie.userid && Number(cookie.userid) !== 0) {
         params.userid = cookie.userid;
     }
+    if (opt.signParamsKey) {
+        params.key = md5(`${params.appid}${SALT}${params.clientver}${clienttime}`);
+    }
     if (opt.encryptKey) {
         params.key = md5(
             `${params.hash || ""}${KEY_SALT}${params.appid}${params.mid}${
@@ -134,6 +137,9 @@ async function request(path, options) {
 
     let body;
     if (opt.data) {
+        if (opt.signParamsKey) {
+            opt.data.key = params.key;
+        }
         body = JSON.stringify(opt.data);
     }
     if (!opt.skipSignature) {
@@ -166,6 +172,9 @@ async function request(path, options) {
         timeout: opt.timeout || 10_000,
         validateStatus: () => true,
     });
+    if (typeof response.data === "string" && response.data.trim().startsWith("<")) {
+        throw new Error(`[kugou-lite] ${path} HTTP ${response.status} ${String(response.config && response.config.url)} urlfull=${response.config && response.config.url}?${new URLSearchParams(response.config.params||{}).toString()} base=${response.config && response.config.baseURL} xr=${response.config && response.config.headers && response.config.headers['x-router']}`);
+    }
     const data = typeof response.data === "string"
         ? JSON.parse(response.data)
         : response.data;
@@ -483,6 +492,168 @@ async function getMediaSource(musicItem, quality) {
     throw new Error(`[kugou-lite] 该曲目没有可用的播放地址(${lastError})`);
 }
 
+/* ------------------------------ MV ------------------------------ */
+
+/** MV 接口走独立请求（openapi/trackermv 对网关参数较敏感，这里直接按客户端格式发） */
+async function mvRequest(url, { baseURL, params, data, headers }) {
+    const cookie = userCookie();
+    const clienttime = Math.floor(Date.now() / 1000);
+    const query = Object.assign(
+        {
+            dfid: cookie.dfid || DEVICE.dfid,
+            mid: cookie.mid || DEVICE.mid,
+            uuid: "-",
+            appid: APPID,
+            clientver: CLIENTVER,
+            clienttime,
+            ...(cookie.token ? { token: cookie.token } : {}),
+            ...(cookie.userid && Number(cookie.userid) ? { userid: cookie.userid } : {}),
+        },
+        params || {},
+    );
+    if (params && params.hash && !params.key) {
+        query.key = md5(
+            `${params.hash}${KEY_SALT}${query.appid}${query.mid}${
+                query.userid || 0
+            }`,
+        );
+    }
+    const body = data ? JSON.stringify(data) : "";
+    query.signature = signature(query, body);
+    const res = await axios({
+        baseURL,
+        url,
+        method: data ? "POST" : "GET",
+        params: query,
+        data: data || undefined,
+        headers: Object.assign(
+            {
+                "User-Agent": UA,
+                dfid: query.dfid,
+                mid: query.mid,
+                clienttime: String(clienttime),
+                "Content-Type": "application/json",
+                ...(cookie.token
+                    ? { Cookie: `token=${cookie.token}; userid=${cookie.userid || 0}` }
+                    : {}),
+            },
+            headers || {},
+        ),
+        timeout: 15000,
+        validateStatus: () => true,
+    });
+    if (typeof res.data === "string") {
+        throw new Error(`[kugou-lite] ${url} HTTP ${res.status}`);
+    }
+    if (!res.data || res.data.status !== 1) {
+        throw new Error(
+            `[kugou-lite] ${url} ${res.data?.error || res.data?.message || "接口异常"}`,
+        );
+    }
+    return res.data;
+}
+
+/** 一首歌对应的 MV（按 album_audio_id 精确查，酷狗自己映射，不会串台） */
+async function getMusicMVs(musicItem, page) {
+    const albumAudioId = Number(musicItem.albumAudioId || 0);
+    if (!albumAudioId) {
+        return { isEnd: true, data: [] };
+    }
+    try {
+        const data = await mvRequest("/kmr/v1/audio/mv", {
+            baseURL: "https://openapi.kugou.com",
+            data: { data: [{ album_audio_id: String(albumAudioId) }] },
+            headers: { "x-router": "openapi.kugou.com", "KG-TID": 38 },
+        });
+        const first = (data && data.data && data.data[0]) || [];
+        const rows = Array.isArray(first) ? first : [first];
+        return {
+            isEnd: true,
+            data: rows
+                .filter(row => row && row.video_id)
+                .map(row => ({
+                    id: `kugou-lite-mv:${row.video_id}`,
+                    source: "kugou-lite-mv",
+                    rawId: String(row.video_id),
+                    title: row.mv_name || musicItem.title,
+                    artist: row.singer || musicItem.artist,
+                    artwork: String(row.hdpic || row.thumb || "").replace(
+                        "{size}",
+                        "480",
+                    ),
+                    duration: row.duration || 0,
+                    playCount: row.play_times || row.hit || 0,
+                    publishTime: row.publish_time || "",
+                    musicItem,
+                    raw: row,
+                })),
+        };
+    } catch (error) {
+        console.warn("[kugou-lite] getMusicMVs failed", error);
+        return { isEnd: true, data: [] };
+    }
+}
+
+/** 取 MV 播放直链：video_id → 清晰度 hash → 带签名的 mp4 地址（每次现取） */
+async function getVideoUrl(videoItem, quality) {
+    const raw = (videoItem && videoItem.raw) || videoItem || {};
+    const videoId = raw.video_id || raw.videoId || videoItem.rawId;
+    if (!videoId) {
+        throw new Error("[kugou-lite] 缺少 MV video_id");
+    }
+    const cookie = userCookie();
+    const clienttime = Math.floor(Date.now() / 1000);
+    const detail = await mvRequest("/v1/video", {
+        baseURL: GATEWAY,
+        data: {
+            appid: APPID,
+            clientver: CLIENTVER,
+            clienttime,
+            mid: cookie.mid || DEVICE.mid,
+            uuid: "-",
+            dfid: cookie.dfid || DEVICE.dfid,
+            ...(cookie.token ? { token: cookie.token } : {}),
+            key: md5(`${APPID}${SALT}${CLIENTVER}${clienttime}`),
+            show_resolution: 1,
+            data: [{ video_id: String(videoId) }],
+        },
+        headers: { "x-router": "kmr.service.kugou.com" },
+    });
+    const info = (detail && detail.data && detail.data[0]) || {};
+    const preferHd = quality !== "low";
+    const hash = preferHd
+        ? info.hd_hash || info.qhd_hash || info.sd_hash
+        : info.sd_hash || info.hd_hash;
+    if (!hash) {
+        throw new Error("[kugou-lite] 该 MV 没有可用的清晰度");
+    }
+    const data = await mvRequest("/v2/interface/index", {
+        baseURL: "https://trackermv.kugou.com",
+        params: {
+            backupdomain: 1,
+            cmd: 123,
+            ext: "mp4",
+            ismp3: 0,
+            hash,
+            pid: 1,
+            type: 1,
+        },
+        headers: { "x-router": "trackermv.kugou.com" },
+    });
+    const entry =
+        (data.data && data.data[String(hash).toLowerCase()]) ||
+        (data.data && data.data[hash]) ||
+        {};
+    const url = entry.downurl || (entry.backupdownurl || [])[0] || "";
+    if (!url) {
+        throw new Error("[kugou-lite] 该 MV 暂时无法播放（版权受限或链接失效）");
+    }
+    return {
+        url,
+        headers: { "User-Agent": UA, Referer: "https://www.kugou.com/" },
+    };
+}
+
 /* ------------------------------ 歌词 / 详情 ------------------------------ */
 
 async function getLyric(musicItem) {
@@ -787,7 +958,7 @@ async function getMusicComments(musicItem, page) {
 
 module.exports = {
     platform: "kugou-lite",
-    version: "1.0.5",
+    version: "1.0.6",
     author: "FreeTune",
     description: "酷狗音乐概念版音源（登录后免费听）",
     defaultSearchType: "music",
@@ -837,6 +1008,8 @@ module.exports = {
     getRecommendPlaylistTags,
     getRecommendPlaylistsByTag,
     getMusicComments,
+    getMusicMVs,
+    getVideoUrl,
 
     /** 兼容旧名 */
     getMusicSheetInfo: getPlaylistInfo,
