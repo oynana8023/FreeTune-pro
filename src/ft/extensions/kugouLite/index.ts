@@ -17,7 +17,7 @@ import {
 export { EXTENSION_PLATFORM };
 
 /** 扩展包自身版本；低于这个版本会静默重装一次，保证老用户拿到修好的插件 */
-export const EXTENSION_VERSION = '1.0.1';
+export const EXTENSION_VERSION = '1.0.2';
 
 export function isExtensionInstalled(plugins: { platform?: string }[]): boolean {
     return plugins.some(plugin => plugin.platform === EXTENSION_PLATFORM);
@@ -34,12 +34,17 @@ export async function installExtension(): Promise<{ message: string }> {
     for (const url of EXTENSION_SOURCE_URLS) {
         try {
             const result = await pluginManager.installPluginFromUrl(url);
-            if (result.success) {
-                return {
-                    message: result.message || '扩展包安装成功',
-                };
+            if (!result.success) {
+                lastError = result.message || '';
+                continue;
             }
-            lastError = result.message || '';
+            // 装完核对版本：CDN 缓存可能吐旧文件，旧版本等于没修，换下一个源重试
+            const installed = pluginManager.getByPlatform(EXTENSION_PLATFORM);
+            if (String(installed?.version || '') === EXTENSION_VERSION) {
+                return { message: result.message || '扩展包安装成功' };
+            }
+            lastError = `拿到的插件版本是 ${installed?.version || '未知'}，不是 ${EXTENSION_VERSION}`;
+            await uninstallExtension().catch(() => undefined);
         } catch (error) {
             lastError = (error as Error).message;
         }
@@ -47,17 +52,16 @@ export async function installExtension(): Promise<{ message: string }> {
     throw new Error(lastError || '扩展包下载失败，请检查网络后重试');
 }
 
+/** 卸载扩展：插件文件 + 登录凭据一起清掉 */
 export async function uninstallExtension(): Promise<void> {
     try {
-        // 旧接口 uninstallPlugin("kugou-lite") 会把这个字符串当成插件 hash 去查，
-        // 而 hash 是内容哈希、不是 platform，永远查不到 → 卸载变空操作。
-        // 这里按 platform 取到实体再卸载（实体里带 raw，能落到核心 uninstall）。
+        // 旧接口传字符串会被当成 hash 去查，hash 是内容哈希、不是 platform，
+        // 永远查不到 → 卸载成了空操作。这里按 platform 取实体再卸载。
         const target = pluginManager.getByPlatform(EXTENSION_PLATFORM);
         if (!target) {
             return;
         }
         await pluginManager.uninstallPlugin(target);
-        // 卸载完还查得到就如实报错，不能嘴上说「未安装」、实际还挂着
         if (pluginManager.getByPlatform(EXTENSION_PLATFORM)) {
             throw new Error('插件还在，卸载未完成，请重试');
         }

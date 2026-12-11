@@ -426,19 +426,54 @@ async function getMediaSource(musicItem, quality) {
 /* ------------------------------ 歌词 / 详情 ------------------------------ */
 
 async function getLyric(musicItem) {
-    const hash = musicItem.rawId || "";
+    const hash = String(musicItem.rawId || "").toLowerCase();
     if (!hash) {
         return null;
     }
-    const data = await request("/v1/search/lyric", {
-        params: { keyword: "duration=1", hash, album_audio_id: musicItem.albumAudioId || 0, clientver: 201 },
-        headers: { "x-router": "complexsearch.kugou.com" },
-    });
-    const candidates = (data.data && data.data.candidates) || [];
-    const first = candidates.find(item => item.lyric) || {};
-    return {
-        rawLrc: String(first.lyric || "").replace(/^.*\[id:\$\d+\]\s*/i, ""),
-    };
+    // 先走签名接口（有登录态时最准）
+    try {
+        const data = await request("/v1/search/lyric", {
+            params: { keyword: "duration=1", hash, album_audio_id: musicItem.albumAudioId || 0 },
+            headers: { "x-router": "complexsearch.kugou.com" },
+        });
+        const candidates = (data.data && data.data.candidates) || [];
+        const first = candidates.find(item => item.lyric) || {};
+        const lyric = String(first.lyric || "").replace(/^.*\[id:\$\d+\]\s*/i, "");
+        if (lyric.trim()) {
+            return { rawLrc: lyric };
+        }
+    } catch {
+        // 落到匿名歌词库
+    }
+    // 兜底：lyrics.kugou.com 匿名接口（不需要签名，也不吃登录态）
+    try {
+        const search = await axios({
+            url: "https://lyrics.kugou.com/search",
+            method: "GET",
+            params: { ver: 1, man: "yes", client: "pc", keyword: "", duration: musicItem.duration || 0, hash },
+            timeout: 10_000,
+        });
+        const list = (search.data && search.data.candidates) || [];
+        const pick = list[0];
+        if (!pick) {
+            return null;
+        }
+        const detail = await axios({
+            url: "https://lyrics.kugou.com/download",
+            method: "GET",
+            params: { ver: 1, client: "pc", id: pick.id, accesskey: pick.accesskey, fmt: "lrc", charset: "utf8" },
+            timeout: 10_000,
+        });
+        const content = detail.data && detail.data.content;
+        if (!content) {
+            return null;
+        }
+        // UTF-8 的 base64：走 RN 自带 atob 会乱码，这里用 decodeURIComponent 处理多字节
+        const text = CryptoJS.enc.Base64.parse(content).toString(CryptoJS.enc.Utf8);
+        return { rawLrc: text || "" };
+    } catch {
+        return null;
+    }
 }
 
 async function getMusicInfo(musicItem) {
@@ -610,7 +645,7 @@ async function getRecommendPlaylistsByTag(tag, page) {
 
 module.exports = {
     platform: "kugou-lite",
-    version: "1.0.1",
+    version: "1.0.2",
     author: "FreeTune",
     description: "酷狗音乐概念版音源（登录后免费听）",
     defaultSearchType: "music",
