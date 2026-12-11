@@ -255,8 +255,8 @@ function toSheet(row) {
         source: "kugou-lite",
         title: row.specialname || row.name || "酷狗歌单",
         artist: row.nickname || row.username || "酷狗音乐",
-        artwork: row.img || row.imgurl || row.pic || "",
-        worksNum: row.songcount || row.total || 0,
+        artwork: artworkOf(row.img || row.imgurl || row.pic || row.flexible_cover),
+        worksNum: row.songcount || row.percount || row.total || row.collectcount || 0,
         rawId:
             row.global_collection_id ||
             row.global_collectionid ||
@@ -674,31 +674,93 @@ async function getRecommendPlaylistTags() {
 
 async function getRecommendPlaylistsByTag(tag, page) {
     const cookie = userCookie();
-    const data = await request("/scene/v1/distribution/collection_list", {
-        method: "POST",
-        data: {
-            appid: APPID,
-            clientver: CLIENTVER,
-            token: cookie.token || "",
-            userid: Number(cookie.userid || 0),
-            tag_id: tag.rawId || 0,
-            page: page || 1,
-            page_size: 30,
-            exposed_data: [],
+    const clienttime = String(Math.floor(Date.now() / 1000));
+    // /v2/special_recommend 是概念版「推荐歌单」的正主，匿名也能出内容；
+    // 标签只作为分类提示，翻页靠 page。
+    const body = {
+        appid: APPID,
+        mid: cookie.mid || DEVICE.mid,
+        clientver: CLIENTVER,
+        platform: "android",
+        clienttime,
+        userid: Number(cookie.userid || 0),
+        module_id: 1,
+        page: page || 1,
+        pagesize: 30,
+        key: md5(`${APPID}${SALT}${CLIENTVER}${clienttime}`),
+        special_recommend: {
+            withtag: 1,
+            withsong: 1,
+            sort: 1,
+            ugc: 1,
+            is_selected: 0,
+            withrecommend: 1,
+            area_code: 1,
+            categoryid: Number(tag && tag.rawId) || 0,
         },
+        req_multi: 1,
+        retrun_min: 5,
+        return_special_falg: 1,
+    };
+    const data = await request("/v2/special_recommend", {
+        method: "POST",
+        data: body,
+        headers: { "x-router": "specialrec.service.kugou.com" },
     });
-    const rows =
-        (data.data && (data.data.list || data.data.info)) ||
-        [];
+    const rows = (data.data && data.data.special_list) || [];
     return {
         isEnd: rows.length < 30,
         data: rows.map(toSheet),
     };
 }
 
+/* ------------------------------ 评论 ------------------------------ */
+
+async function getMusicComments(musicItem, page) {
+    const mixsongid = musicItem.albumAudioId || musicItem.rawId || "";
+    if (!mixsongid) {
+        return { isEnd: true, data: [] };
+    }
+    const cookie = userCookie();
+    const params = {
+        ver: 6,
+        mixsongid,
+        need_show_image: 1,
+        p: page || 1,
+        pagesize: 30,
+        show_classify: 1,
+        show_hotword_list: 1,
+        extdata: "0",
+        code: "fc4be23b4e972707f36b8a828a93ba8a",
+        token: cookie.token || "",
+        userid: Number(cookie.userid || 0),
+    };
+    const data = await request("/mcomment/v1/cmtlist", {
+        method: "POST",
+        params,
+    });
+    const rows = (data.data && (data.data.list || data.data.comments)) || [];
+    const comments = rows
+        .map(row => {
+            const user = row.user || row.user_info || {};
+            return {
+                id: String(row.id || row.commentid || ""),
+                nickName: user.nickname || row.nickname || row.username || "酷狗用户",
+                avatar: user.user_pic || user.pic || row.user_pic || "",
+                comment: row.content || row.comment || "",
+                like: Number(row.praise_num || row.like_count || 0),
+                createdAt: Number(row.addtime || row.create_time || 0) * 1000,
+                location: row.user_ip_location || row.ip_location || "",
+                replies: [],
+            };
+        })
+        .filter(item => item.comment);
+    return { isEnd: rows.length < 30, data: comments };
+}
+
 module.exports = {
     platform: "kugou-lite",
-    version: "1.0.3",
+    version: "1.0.4",
     author: "FreeTune",
     description: "酷狗音乐概念版音源（登录后免费听）",
     defaultSearchType: "music",
@@ -747,6 +809,7 @@ module.exports = {
     getAlbumInfo,
     getRecommendPlaylistTags,
     getRecommendPlaylistsByTag,
+    getMusicComments,
 
     /** 兼容旧名 */
     getMusicSheetInfo: getPlaylistInfo,

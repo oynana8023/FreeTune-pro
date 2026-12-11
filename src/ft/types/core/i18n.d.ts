@@ -887,6 +887,9 @@ export interface ILanguageData {
 
     // 首页与精选榜单
     "home.refreshing": string; // 正在刷新音乐数据…
+    "home.noSourceTitle": string;
+    "home.noSourceDesc": string;
+    "home.installSource": string;
     "home.treasureTitle": string; // 宝藏歌单 · 为你推荐
     "home.allWithArrow": string; // 全部 ›
     "home.recommendNoPlugin": string; // 安装音乐源插件后，这里会展示推荐的歌单

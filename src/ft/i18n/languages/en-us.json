@@ -1143,5 +1143,8 @@
   "privacy.clearAll": "Clear all local data",
   "privacy.clearAllHint": "Clears credentials and runtime logs. Playlists are kept.",
   "privacy.clearHint": "Takes effect immediately and cannot be undone.",
-  "privacy.cleared": "Cleared"
+  "privacy.cleared": "Cleared",
+  "home.noSourceTitle": "No music source yet",
+  "home.noSourceDesc": "This app is an empty shell and ships with no music content. Install a source extension and playlists and charts will appear here.",
+  "home.installSource": "Install a source"
 }

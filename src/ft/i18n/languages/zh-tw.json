@@ -1143,5 +1143,8 @@
   "privacy.clearAll": "清除全部本機資料",
   "privacy.clearAllHint": "清除登入憑證與執行日誌。播放清單不受影響。",
   "privacy.clearHint": "清除即時生效，不可撤銷。",
-  "privacy.cleared": "已清除"
+  "privacy.cleared": "已清除",
+  "home.noSourceTitle": "還沒有接入音源",
+  "home.noSourceDesc": "本軟體是空殼播放器，不內建任何音樂內容。安裝一個音源擴充包後，這裡才會出現歌單、排行榜等內容。",
+  "home.installSource": "去安裝音源"
 }

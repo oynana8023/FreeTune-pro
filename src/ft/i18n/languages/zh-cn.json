@@ -1143,5 +1143,8 @@
   "privacy.clearAll": "清除全部本地数据",
   "privacy.clearAllHint": "清除登录凭据与运行日志。播放列表不受影响。",
   "privacy.clearHint": "清除即时生效，不可撤销。",
-  "privacy.cleared": "已清除"
+  "privacy.cleared": "已清除",
+  "home.noSourceTitle": "还没有接入音源",
+  "home.noSourceDesc": "本软件是空壳播放器，不内置任何音乐内容。安装一个音源扩展包后，这里才会出现歌单、排行榜等内容。",
+  "home.installSource": "去安装音源"
 }

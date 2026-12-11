@@ -25,11 +25,11 @@ import { normalizeSheetTags } from "@ft/utils/sheetTags";
 import { resolveTopListCover } from "@ft/utils/topListCover";
 import { useAtomValue } from "jotai";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { RefreshControl, StyleSheet, View } from "react-native";
+import { RefreshControl, StyleSheet, TouchableOpacity, View } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
 
 
-import PluginManager from "@/compat/pluginManager";
+import PluginManager, { useSortedPlugins } from "@/compat/pluginManager";
 
 
 
@@ -69,9 +69,25 @@ type SectionRefreshProps = {
  */
 export default function HomeBody() {
     const { t } = useI18N();
+    // 首页板块完全由「当前接入的音源」能力决定：源不支持就不显示，没装源就只留装源入口
+    const installed = useSortedPlugins();
+    const activePlugins = installed.filter(plugin =>
+        PluginManager.isEnabled(plugin),
+    ) as unknown as { methods?: Record<string, unknown> }[];
+    const hasSource = activePlugins.some(
+        plugin => typeof plugin.methods?.getMediaSource === "function",
+    );
+    const can = (method: string) =>
+        activePlugins.some(plugin => typeof plugin.methods?.[method] === "function");
+    const showTop = can("getTopLists") && can("getTopListDetail");
+    const showSheets =
+        can("getRecommendSheetTags") || can("getRecommendPlaylistTags");
+    const showMv = can("getTopLists");
+    const showAlbum = can("getAlbumInfo");
     const breakpoint = useBreakpoint();
     const isWide = breakpoint !== "compact";
     const palette = useConceptPalette();
+    const navigate = useNavigate();
 
     const [refreshToken, setRefreshToken] = useState(0);
     const [refreshing, setRefreshing] = useState(false);
@@ -126,6 +142,29 @@ export default function HomeBody() {
         }
     }, [refreshSignal, onRefresh]);
 
+    if (!hasSource) {
+        return (
+            <View style={[styles.flex1, styles.emptyWrap]}>
+                <View style={[styles.emptyCard, { backgroundColor: palette.surfaceGlass }]}>
+                    <Text style={[styles.emptyTitle, { color: palette.text }]}>
+                        {t("home.noSourceTitle")}
+                    </Text>
+                    <Text style={[styles.emptyDesc, { color: palette.textSecondary }]}>
+                        {t("home.noSourceDesc")}
+                    </Text>
+                    <TouchableOpacity
+                        activeOpacity={0.85}
+                        style={[styles.emptyButton, { backgroundColor: palette.accent }]}
+                        onPress={() => navigate(ROUTE_PATH.EXTENSIONS)}>
+                        <Text style={[styles.emptyButtonText, { color: palette.onAccent }]}>
+                            {t("home.installSource")}
+                        </Text>
+                    </TouchableOpacity>
+                </View>
+            </View>
+        );
+    }
+
     return (
         <ScrollView
             style={styles.flex1}
@@ -143,26 +182,36 @@ export default function HomeBody() {
             }
             contentContainerStyle={styles.scrollContent}>
             <View style={[styles.inner, isWide ? styles.innerWide : null]}>
-                <GenreBlindBoxCard
-                    refreshToken={refreshToken}
-                    onRefreshDone={onSectionDone}
-                />
-                <SheetsSection
-                    refreshToken={refreshToken}
-                    onRefreshDone={onSectionDone}
-                />
-                <MvSection
-                    refreshToken={refreshToken}
-                    onRefreshDone={onSectionDone}
-                />
-                <AlbumSection
-                    refreshToken={refreshToken}
-                    onRefreshDone={onSectionDone}
-                />
-                <TopListSection
-                    refreshToken={refreshToken}
-                    onRefreshDone={onSectionDone}
-                />
+                {showTop ? (
+                    <GenreBlindBoxCard
+                        refreshToken={refreshToken}
+                        onRefreshDone={onSectionDone}
+                    />
+                ) : null}
+                {showSheets ? (
+                    <SheetsSection
+                        refreshToken={refreshToken}
+                        onRefreshDone={onSectionDone}
+                    />
+                ) : null}
+                {showMv ? (
+                    <MvSection
+                        refreshToken={refreshToken}
+                        onRefreshDone={onSectionDone}
+                    />
+                ) : null}
+                {showAlbum ? (
+                    <AlbumSection
+                        refreshToken={refreshToken}
+                        onRefreshDone={onSectionDone}
+                    />
+                ) : null}
+                {showTop ? (
+                    <TopListSection
+                        refreshToken={refreshToken}
+                        onRefreshDone={onSectionDone}
+                    />
+                ) : null}
             </View>
         </ScrollView>
     );
@@ -674,6 +723,39 @@ const styles = responsiveStyles(() =>
         lineHeight: rpx(36),
         paddingHorizontal: rpx(32),
         textAlign: "center",
+    },
+    emptyWrap: {
+        alignItems: "center",
+        justifyContent: "center",
+        paddingHorizontal: rpx(32),
+    },
+    emptyCard: {
+        width: "100%",
+        maxWidth: rpx(520),
+        borderRadius: rpx(20),
+        paddingVertical: rpx(40),
+        paddingHorizontal: rpx(28),
+        alignItems: "center",
+    },
+    emptyTitle: {
+        fontSize: rpx(18),
+        fontWeight: "600",
+    },
+    emptyDesc: {
+        marginTop: rpx(12),
+        fontSize: rpx(13),
+        lineHeight: rpx(20),
+        textAlign: "center",
+    },
+    emptyButton: {
+        marginTop: rpx(24),
+        borderRadius: rpx(999),
+        paddingHorizontal: rpx(28),
+        paddingVertical: rpx(12),
+    },
+    emptyButtonText: {
+        fontSize: rpx(15),
+        fontWeight: "600",
     },
     }),
 );

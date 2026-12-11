@@ -889,5 +889,5 @@ export const EXTENSION_SOURCE_URLS = [
     // raw.githubusercontent 不吃 CDN 缓存，优先走它，保证拿到最新插件
     'https://raw.githubusercontent.com/oynana8023/FreeTune-pro/main/plugins/kugou-lite.js',
     // jsDelivr @main 有小时级缓存，带 ?v= 兜底
-    'https://cdn.jsdelivr.net/gh/oynana8023/FreeTune-pro@main/plugins/kugou-lite.js?v=20261211d',
+    'https://cdn.jsdelivr.net/gh/oynana8023/FreeTune-pro@main/plugins/kugou-lite.js?v=20261211e',
 ];

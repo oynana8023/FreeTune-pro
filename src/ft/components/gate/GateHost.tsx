@@ -10,6 +10,7 @@ import { AppState } from 'react-native';
 
 import { usePlaybackState } from '@/compat/trackPlayer';
 import LegalGate from '@/ft/components/legal/LegalGate';
+import { hasConsented } from '@/ft/components/legal/state';
 import PermissionSetup from '@/ft/components/onboarding/PermissionSetup';
 import { maybeShowOnboarding } from '@/ft/components/onboarding/state';
 import { openGate, probeGate, takePendingGate } from '@/ft/core/gates';
@@ -22,17 +23,36 @@ export default function GateHost() {
     const playback = usePlaybackState();
 
     useEffect(() => {
-        // 首启：先亮出完整权限引导（存储/通知/后台/悬浮窗，各自直达）；
-        // 已经看过引导的，改为在启动时补一次「后台保活」提示。
-        const timer = setTimeout(() => {
+        // 顺序必须是「用户须知 → 权限引导」。没同意须知前，一条权限弹窗都不许出现。
+        // 同意后再进入权限引导（storage/通知/后台/悬浮窗）。
+        let timer: ReturnType<typeof setTimeout> | null = null;
+        let interval: ReturnType<typeof setInterval> | null = null;
+        const startPermissionFlow = () => {
             maybeShowOnboarding();
             void probeGate('battery').then(status => {
                 if (status === 'missing') {
                     void openGate('battery', 'startup');
                 }
             });
-        }, 1200);
-        return () => clearTimeout(timer);
+        };
+        const schedule = () => {
+            if (hasConsented()) {
+                timer = setTimeout(startPermissionFlow, 600);
+                return;
+            }
+            interval = setInterval(() => {
+                if (hasConsented() && interval) {
+                    clearInterval(interval);
+                    interval = null;
+                    timer = setTimeout(startPermissionFlow, 600);
+                }
+            }, 500);
+        };
+        schedule();
+        return () => {
+            if (timer) clearTimeout(timer);
+            if (interval) clearInterval(interval);
+        };
     }, []);
 
     // 用户被送去系统页（电池/通知/存储/悬浮窗）后，回前台立刻复检：
