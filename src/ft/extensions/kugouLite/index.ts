@@ -4,7 +4,6 @@
  * 主程序默认不带这个音源；用户在「设置 → 扩展包」里点下载才装（装的是一个 kugou-lite 插件），
  * 卸载时把插件源码、登录 Cookie、设备指纹一并清掉，回到“没有这个扩展”的状态。
  */
-import { DocumentDirectoryPath, writeFile } from '@dr.pogodin/react-native-fs';
 
 import pluginManager, { useSortedPlugins } from '@/compat/pluginManager';
 
@@ -15,7 +14,6 @@ import {
     cookieString,
     readCookie,
 } from './api';
-import { BUNDLED_PLUGIN_SOURCE } from './bundled';
 
 
 export { EXTENSION_PLATFORM };
@@ -52,19 +50,6 @@ export async function installExtension(): Promise<{ message: string }> {
         } catch (error) {
             lastError = (error as Error).message;
         }
-    }
-    // 网络源全部失败（国内网络/模拟器常见）→ 从安装包内置的插件源码装，保证能装上
-    try {
-        const localPath = `${DocumentDirectoryPath}/kugou-lite-bundled.js`;
-        await writeFile(localPath, BUNDLED_PLUGIN_SOURCE, 'utf8');
-        const local = await pluginManager.installPluginFromLocalFile(localPath);
-        const installed = pluginManager.getByPlatform(EXTENSION_PLATFORM);
-        if (local.success && String(installed?.version || '') === EXTENSION_VERSION) {
-            return { message: '已使用安装包内置插件，扩展包安装成功' };
-        }
-        lastError = local.message || lastError;
-    } catch (error) {
-        lastError = `${lastError}；内置插件兜底也失败：${(error as Error).message}`;
     }
     throw new Error(lastError || '扩展包下载失败，请检查网络后重试');
 }

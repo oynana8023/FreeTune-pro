@@ -1,8 +1,8 @@
 /**
  * 扩展包页（设置 → 扩展包）
  *
- * 主程序默认不带第三方音源；这里列出可下载的扩展，装完才会出现对应的账号入口。
- * 装 = 安装一个 kugou-lite 插件（源码从仓库 CDN 拉），卸 = 插件源码 + Cookie 一并清掉。
+ * 主程序默认不带任何第三方音源；这里列出可下载的扩展包，装完才出现对应能力。
+ * 装 = 从网络拉插件源码安装（主程序不内置源码），卸 = 插件源码 + 登录凭据一并清掉。
  */
 import AppBar from "@ft/base/appBar";
 import ConceptBackground from "@ft/base/conceptBackground";
@@ -11,7 +11,6 @@ import StatusBar from "@ft/base/statusBar";
 import ThemeText from "@ft/base/themeText";
 import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
 import { showDialog } from "@ft/components/dialogs/useDialog";
-import { useI18N } from "@ft/i18n";
 import { ROUTE_PATH, useNavigate } from "@ft/router";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
@@ -19,36 +18,49 @@ import Toast from "@ft/utils/toast";
 import React, { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
-import { installExtension, uninstallExtension, useExtensionInstalled } from "@/ft/extensions/kugouLite";
+import {
+    installPackage,
+    uninstallPackage,
+    usePackageInstalled,
+} from "@/ft/extensions/installer";
+import { EXTENSION_PACKAGES, ExtensionPackage } from "@/ft/extensions/registry";
 
-export default function Extensions() {
-    const { t } = useI18N();
-    const palette = useConceptPalette();
+function PackageCard({
+    pkg,
+    palette,
+    onChanged,
+}: {
+    pkg: ExtensionPackage;
+    palette: ReturnType<typeof useConceptPalette>;
+    onChanged: () => void;
+}) {
+    const installed = usePackageInstalled(pkg.platform);
     const navigate = useNavigate();
-    const installed = useExtensionInstalled();
     const [busy, setBusy] = useState(false);
 
     const handleInstall = useCallback(async () => {
         setBusy(true);
         try {
-            const result = await installExtension();
+            const result = await installPackage(pkg);
             Toast.success(result.message);
+            onChanged();
         } catch (error) {
             Toast.warn((error as Error).message);
         } finally {
             setBusy(false);
         }
-    }, []);
+    }, [onChanged, pkg]);
 
     const handleUninstall = useCallback(() => {
         showDialog("SimpleDialog", {
-            title: t("kugouExt.name"),
-            content: t("kugouExt.uninstall"),
+            title: pkg.name,
+            content: "卸载会删除插件源码、登录凭据与本地变量，确定卸载吗？",
             onOk: async () => {
                 setBusy(true);
                 try {
-                    await uninstallExtension();
-                    Toast.success(t("kugouExt.notInstalled"));
+                    await uninstallPackage(pkg);
+                    Toast.success(`${pkg.name} 已卸载，未保留任何数据`);
+                    onChanged();
                 } catch (error) {
                     Toast.warn((error as Error).message);
                 } finally {
@@ -56,66 +68,93 @@ export default function Extensions() {
                 }
             },
         });
-    }, [t]);
+    }, [onChanged, pkg]);
+
+    return (
+        <View style={[styles.card, { backgroundColor: palette.surfaceGlass }]}>
+            <View style={styles.header}>
+                <View style={[styles.iconBox, { backgroundColor: palette.accentSoft }]}>
+                    <Icon name="musical-note" size={22} color={palette.accent} />
+                </View>
+                <View style={styles.headerText}>
+                    <ThemeText style={styles.name}>{pkg.name}</ThemeText>
+                    <ThemeText
+                        style={[styles.state, { color: installed ? palette.success : palette.textTertiary }]}>
+                        {installed ? `已安装 · v${pkg.version}` : "未安装"}
+                    </ThemeText>
+                </View>
+            </View>
+
+            <ThemeText style={[styles.desc, { color: palette.textSecondary }]}>{pkg.desc}</ThemeText>
+            <View style={styles.tags}>
+                {pkg.abilities.map(item => (
+                    <View
+                        key={item}
+                        style={[styles.tag, { borderColor: palette.divider, backgroundColor: palette.accentSoft }]}>
+                        <ThemeText style={[styles.tagText, { color: palette.textSecondary }]}>{item}</ThemeText>
+                    </View>
+                ))}
+            </View>
+
+            {installed ? (
+                <View style={styles.actions}>
+                    {pkg.accountRoute ? (
+                        <Pressable
+                            onPress={() => navigate(ROUTE_PATH.KUGOU_ACCOUNT)}
+                            style={[styles.primaryBtn, { backgroundColor: palette.accent }]}>
+                            <ThemeText style={styles.primaryText}>进入账号</ThemeText>
+                        </Pressable>
+                    ) : null}
+                    <Pressable
+                        disabled={busy}
+                        onPress={handleUninstall}
+                        style={[styles.secondaryBtn, { borderColor: palette.divider }]}>
+                        <ThemeText style={styles.secondaryText}>卸载（清除全部数据）</ThemeText>
+                    </Pressable>
+                </View>
+            ) : (
+                <Pressable
+                    disabled={busy}
+                    onPress={handleInstall}
+                    style={[styles.primaryBtn, { backgroundColor: palette.accent, opacity: busy ? 0.6 : 1 }]}>
+                    {busy ? (
+                        <ActivityIndicator size="small" color="#fff" />
+                    ) : (
+                        <ThemeText style={styles.primaryText}>下载并启用</ThemeText>
+                    )}
+                </Pressable>
+            )}
+
+            {installed ? (
+                <Pressable disabled={busy} onPress={handleInstall}>
+                    <ThemeText style={[styles.link, { color: palette.accent }]}>重新下载最新版</ThemeText>
+                </Pressable>
+            ) : null}
+        </View>
+    );
+}
+
+export default function Extensions() {
+    const palette = useConceptPalette();
+    const [, forceRefresh] = useState(0);
 
     return (
         <VerticalSafeAreaView>
             <StatusBar />
             <ConceptBackground />
-            <AppBar>{t("kugouExt.title")}</AppBar>
+            <AppBar>扩展包</AppBar>
             <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-                <View style={[styles.card, { backgroundColor: palette.surfaceGlass }]}>
-                    <View style={styles.header}>
-                        <View style={[styles.iconBox, { backgroundColor: palette.accentSoft }]}>
-                            <Icon name="musical-note" size={22} color={palette.accent} />
-                        </View>
-                        <View style={styles.headerText}>
-                            <ThemeText style={styles.name}>{t("kugouExt.name")}</ThemeText>
-                            <ThemeText style={[styles.state, { color: installed ? palette.success : palette.textTertiary }]}>
-                                {installed ? t("kugouExt.installed") : t("kugouExt.notInstalled")}
-                            </ThemeText>
-                        </View>
-                    </View>
-
-                    <ThemeText style={[styles.desc, { color: palette.textSecondary }]}>
-                        {t("kugouExt.desc")}
-                    </ThemeText>
-
-                    {installed ? (
-                        <View style={styles.actions}>
-                            <Pressable
-                                onPress={() => navigate(ROUTE_PATH.KUGOU_ACCOUNT)}
-                                style={[styles.primaryBtn, { backgroundColor: palette.accent }]}>
-                                <ThemeText style={styles.primaryText}>{t("kugouExt.account")}</ThemeText>
-                            </Pressable>
-                            <Pressable
-                                disabled={busy}
-                                onPress={handleUninstall}
-                                style={[styles.secondaryBtn, { borderColor: palette.divider }]}>
-                                <ThemeText style={styles.secondaryText}>{t("kugouExt.uninstall")}</ThemeText>
-                            </Pressable>
-                        </View>
-                    ) : (
-                        <Pressable
-                            disabled={busy}
-                            onPress={handleInstall}
-                            style={[styles.primaryBtn, { backgroundColor: palette.accent, opacity: busy ? 0.6 : 1 }]}>
-                            {busy ? (
-                                <ActivityIndicator size="small" color="#fff" />
-                            ) : (
-                                <ThemeText style={styles.primaryText}>{t("kugouExt.install")}</ThemeText>
-                            )}
-                        </Pressable>
-                    )}
-
-                    {installed ? (
-                        <Pressable disabled={busy} onPress={handleInstall}>
-                            <ThemeText style={[styles.link, { color: palette.accent }]}>
-                                {t("kugouExt.reinstall")}
-                            </ThemeText>
-                        </Pressable>
-                    ) : null}
-                </View>
+                <ThemeText style={[styles.tip, { color: palette.textTertiary }]}>
+                    主程序不内置任何音源。下面每个包安装后才生效，卸载即彻底删除。
+                </ThemeText>
+                {EXTENSION_PACKAGES.map(pkg => (
+                    <PackageCard
+                        key={pkg.id}
+                        pkg={pkg}
+                        palette={palette}
+                        onChanged={() => forceRefresh(v => v + 1)}
+                    />
+                ))}
             </ScrollView>
         </VerticalSafeAreaView>
     );
@@ -131,6 +170,10 @@ const styles = responsiveStyles(() =>
             maxWidth: 900,
             width: "100%",
             alignSelf: "center",
+        },
+        tip: {
+            fontSize: rpx(22),
+            lineHeight: rpx(34),
         },
         card: {
             borderRadius: rpx(28),
@@ -163,6 +206,20 @@ const styles = responsiveStyles(() =>
         desc: {
             fontSize: rpx(24),
             lineHeight: rpx(38),
+        },
+        tags: {
+            flexDirection: "row",
+            flexWrap: "wrap",
+            gap: rpx(12),
+        },
+        tag: {
+            paddingHorizontal: rpx(14),
+            paddingVertical: rpx(6),
+            borderRadius: rpx(10),
+            borderWidth: StyleSheet.hairlineWidth,
+        },
+        tagText: {
+            fontSize: rpx(20),
         },
         actions: {
             gap: rpx(16),
