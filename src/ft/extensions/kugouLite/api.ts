@@ -631,6 +631,7 @@ export interface LoginResult {
 export interface AccountInfo {
     userid: string;
     nickname: string;
+    avatar?: string;
     vipType: number;
     vipEndTime: number;
 }
@@ -700,6 +701,12 @@ export async function fetchAccount(): Promise<AccountInfo | null> {
     return {
         userid: String(body.userid || cookie.userid || 0),
         nickname: body.nickname || body.info?.nickname || '',
+        avatar:
+            body.pic ||
+            body.user_pic ||
+            body.pic_url ||
+            body.info?.pic ||
+            '',
         vipType,
         vipEndTime,
     };

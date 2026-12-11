@@ -195,7 +195,8 @@ const artworkOf = (image, hash) => {
 /** 各种列表行 → FreeTune MusicItem（搜索/榜单/歌单的行结构不一样，统一在这里归一） */
 function toMusic(row) {
     const audio = row.audio_info || row.audio || {};
-    const albumInfo = row.album_info || {};
+    const albumInfo = row.album_info || row.albuminfo || {};
+    const singer = Array.isArray(row.singerinfo) ? row.singerinfo : [];
     const hash =
         row.FileHash ||
         row.hash ||
@@ -204,48 +205,65 @@ function toMusic(row) {
         audio.hash_flac ||
         "";
     const singers = Array.isArray(row.Singers)
-        ? row.Singers.map(s => s.name).filter(Boolean)
-        : [];
-    const artist =
+        ? row.Singers.map(item => item.name).filter(Boolean)
+        : singer.map(item => item.name).filter(Boolean);
+    let artist =
         singers.join("、") ||
         row.author_name ||
         row.SingerName ||
         row.Singer ||
         row.singername ||
         "";
-    let title = row.SongName || row.songname || row.FileName || row.filename || "";
+    let title =
+        row.SongName ||
+        row.songname ||
+        row.FileName ||
+        row.filename ||
+        row.name ||
+        "";
+    // 歌单行 name 形如 "上传者 - 歌名"；搜索行 filename 形如 "歌名 - 歌手"
     if (!row.SongName && !row.songname && title.includes(" - ")) {
-        // 老接口 filename 是 "歌名 - 歌手"
-        title = title.split(" - ")[0];
+        const parts = title.split(" - ");
+        if (artist && parts[0] === artist) {
+            title = parts.slice(1).join(" - ");
+        } else if (!artist) {
+            artist = parts[0];
+            title = parts.slice(1).join(" - ");
+        } else {
+            title = parts[0];
+        }
     }
     const cover =
         row.Image ||
         row.AlbumImage ||
         albumInfo.sizable_cover ||
         albumInfo.cover ||
+        row.cover ||
         row.union_cover ||
         "";
+    const duration = row.Duration
+        ? row.Duration * 1000
+        : row.timelen || audio.duration_128 || 0;
     return {
         id: `kugou-lite:${hash}`,
         source: "kugou-lite",
         title: title || "未知歌曲",
         artist,
-        album: row.AlbumName || albumInfo.album_name || row.album_name || "",
+        album: row.AlbumName || albumInfo.albumname || row.album_name || "",
         artwork: artworkOf(cover, hash),
-        duration:
-            (row.Duration ||
-                row.timelength ||
-                audio.duration_128 ||
-                0) * (row.Duration ? 1000 : 1),
+        duration,
         rawId: hash,
         khash: hash,
-        albumId: row.AlbumID || row.AlbumId || row.album_id || 0,
-        albumAudioId:
+        albumId: Number(row.AlbumID || row.AlbumId || row.album_id || 0),
+        albumAudioId: Number(
             row.EMixSongID ||
-            row.MixSongID ||
-            row.album_audio_id ||
-            row.audio_id ||
-            0,
+                row.MixSongID ||
+                row.mixsongid ||
+                row.add_mixsongid ||
+                row.album_audio_id ||
+                row.audio_id ||
+                0,
+        ),
     };
 }
 
@@ -412,51 +430,57 @@ const QUALITY_MAP = {
 };
 
 async function getMediaSource(musicItem, quality) {
-    const hash = musicItem.rawId || musicItem.khash || "";
-    if (!hash) {
+    const rawHash = musicItem.rawId || musicItem.khash || "";
+    if (!rawHash) {
         return null;
     }
     if (!userCookie().token) {
         throw new Error("[kugou-lite] 未登录酷狗概念版，请在设置里登录后再播放");
     }
-    const q = QUALITY_MAP[quality] || 128;
-    const data = await request(
-        "/v5/url",
-        {
-            baseURL: "https://trackercdn.kugou.com",
-            params: {
-                album_id: Number(musicItem.albumId || 0),
-                area_code: 1,
-                hash: String(hash).toLowerCase(),
-                ssa_flag: "is_fromtrack",
-                version: 11430,
-                page_id: 967177915,
-                quality: q,
-                album_audio_id: Number(musicItem.albumAudioId || 0),
-                behavior: "play",
-                pid: 411,
-                cmd: 26,
-                pidversion: 3001,
-                IsFreePart: 0,
-                ppage_id: "356753938,823673182,967485191",
-                cdnBackup: 1,
-                module: "",
-                clientver: 11430,
-            },
-            encryptKey: true,
-            headers: { "x-router": "trackercdn.kugou.com" },
-        },
-    );
-    const url = (Array.isArray(data.url) ? data.url[0] : data.url) || "";
-    if (!url) {
-        throw new Error("[kugou-lite] 该曲目没有可用的播放地址");
-    }
-    return {
-        url,
-        headers: { "User-Agent": UA },
-        quality:
-            q >= 1000 ? "super" : q >= 320 ? "high" : "standard",
+    const hash = String(rawHash).toUpperCase();
+    const base = {
+        album_id: Number(musicItem.albumId || 0),
+        area_code: 1,
+        hash,
+        ssa_flag: "is_fromtrack",
+        version: 11430,
+        page_id: 967177915,
+        album_audio_id: Number(musicItem.albumAudioId || 0),
+        behavior: "play",
+        pid: 411,
+        cmd: 26,
+        pidversion: 3001,
+        IsFreePart: 0,
+        ppage_id: "356753938,823673182,967485191",
+        cdnBackup: 1,
+        module: "",
+        clientver: 11430,
     };
+    const qualities = quality === "low" ? [128] : [128, 320];
+    let lastError = "";
+    for (const q of qualities) {
+        try {
+            const data = await request("/v5/url", {
+                baseURL: "https://trackercdn.kugou.com",
+                params: Object.assign({}, base, { quality: q }),
+                encryptKey: true,
+                headers: { "x-router": "trackercdn.kugou.com" },
+            });
+            const url =
+                (Array.isArray(data.url) ? data.url[0] : data.url) || "";
+            if (url) {
+                return {
+                    url,
+                    headers: { "User-Agent": UA },
+                    quality: q >= 320 ? "high" : "standard",
+                };
+            }
+            lastError = data.error || data.errmsg || `errcode=${data.errcode}`;
+        } catch (error) {
+            lastError = (error && error.message) || String(error);
+        }
+    }
+    throw new Error(`[kugou-lite] 该曲目没有可用的播放地址(${lastError})`);
 }
 
 /* ------------------------------ 歌词 / 详情 ------------------------------ */
@@ -583,37 +607,39 @@ async function getTopListDetail(topListItem, page) {
 /* ------------------------------ 歌单 ------------------------------ */
 
 async function getPlaylistInfo(playlist, page) {
-    const ids = [playlist.rawId || playlist.specialId].filter(Boolean);
-    if (!ids.length) {
+    const gcid = playlist.rawId || playlist.globalCollectionId || playlist.specialId;
+    if (!gcid) {
         return null;
     }
-    const data = await request("/v3/get_list_info", {
-        method: "POST",
-        data: {
-            data: ids.map(id => ({ global_collection_id: String(id) })),
-            userid: Number(userCookie().userid || 0),
-            token: userCookie().token || "",
+    const pagesize = 30;
+    const beginIdx = ((page || 1) - 1) * pagesize;
+    const data = await request("/pubsongs/v2/get_other_list_file_nofilt", {
+        params: {
+            area_code: 1,
+            begin_idx: beginIdx,
+            plat: 1,
+            type: 1,
+            mode: 1,
+            personal_switch: 1,
+            extend_fields: "abtags,hot_cmt,popularization",
+            pagesize,
+            global_collection_id: String(gcid),
         },
-        headers: { "x-router": "pubsongs.kugou.com" },
     });
-    const detail =
-        (data.data && (data.data.info || data.data.list))?.[0] ||
-        (data.data && data.data[0]) ||
-        {};
-    const songs =
-        detail.songs ||
-        detail.songlist ||
-        detail.audios ||
-        (data.data && (data.data.songs || data.data.song_list)) ||
-        [];
+    const body = data.data || {};
+    const info = body.list_info || {};
+    const songs = body.songs || body.files || [];
     const musicList = songs.map(row => toMusic(row)).filter(item => item.rawId);
     return {
-        isEnd: musicList.length < 30,
+        isEnd: musicList.length < pagesize,
         musicList,
         playlistItem: {
-            title: detail.specialname || detail.name || playlist.title,
-            artwork: detail.img || detail.imgurl || playlist.artwork,
-            worksNum: detail.songcount || playlist.worksNum,
+            title: info.specialname || info.name || playlist.title,
+            artwork: artworkOf(
+                info.pic || info.imgurl || playlist.artwork,
+                "",
+            ),
+            worksNum: body.count || info.songcount || playlist.worksNum,
         },
     };
 }
@@ -717,7 +743,8 @@ async function getRecommendPlaylistsByTag(tag, page) {
 /* ------------------------------ 评论 ------------------------------ */
 
 async function getMusicComments(musicItem, page) {
-    const mixsongid = musicItem.albumAudioId || musicItem.rawId || "";
+    const mixsongid =
+        musicItem.mixsongid || musicItem.albumAudioId || musicItem.rawId || "";
     if (!mixsongid) {
         return { isEnd: true, data: [] };
     }
@@ -760,7 +787,7 @@ async function getMusicComments(musicItem, page) {
 
 module.exports = {
     platform: "kugou-lite",
-    version: "1.0.4",
+    version: "1.0.5",
     author: "FreeTune",
     description: "酷狗音乐概念版音源（登录后免费听）",
     defaultSearchType: "music",

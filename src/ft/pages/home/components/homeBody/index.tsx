@@ -155,7 +155,7 @@ export default function HomeBody() {
                     <TouchableOpacity
                         activeOpacity={0.85}
                         style={[styles.emptyButton, { backgroundColor: palette.accent }]}
-                        onPress={() => navigate(ROUTE_PATH.EXTENSIONS)}>
+                        onPress={() => navigate(ROUTE_PATH.SETTING, { type: "plugin" })}>
                         <Text style={[styles.emptyButtonText, { color: palette.onAccent }]}>
                             {t("home.installSource")}
                         </Text>
