@@ -958,11 +958,17 @@ async function getRecommendPlaylistsByTag(tag, page) {
 
 /* ------------------------------ 评论 ------------------------------ */
 
+let LAST_COMMENT_ERROR = "";
+
+function getCommentDebug() {
+    return LAST_COMMENT_ERROR || "评论接口没有返回数据（原因未记录）";
+}
+
 async function getMusicComments(musicItem, page) {
     const mixsongid =
         musicItem.mixsongid || musicItem.albumAudioId || musicItem.rawId || "";
     if (!mixsongid) {
-        return { isEnd: true, data: [] };
+        throw new Error("这首曲目没有 mixsongid，无法请求评论");
     }
     const cookie = userCookie();
     const params = {
@@ -987,7 +993,21 @@ async function getMusicComments(musicItem, page) {
         });
     } catch (error) {
         console.warn("[kugou-lite] comments failed", error);
-        return { isEnd: true, data: [] };
+        LAST_COMMENT_ERROR =
+            "评论接口异常：" +
+            ((error && (error.message || error.errmsg)) || String(error)) +
+            (cookie.token ? "（已带 token）" : "（插件内 token 为空，登录态没同步进来）");
+        throw new Error(LAST_COMMENT_ERROR);
+    }
+    if (!data || !data.data) {
+        LAST_COMMENT_ERROR =
+            "评论接口返回空数据：status=" +
+            (data && data.status) +
+            " errcode=" +
+            (data && (data.errcode || data.error_code)) +
+            " msg=" +
+            (data && (data.errmsg || data.error || data.msg || ""));
+        throw new Error(LAST_COMMENT_ERROR);
     }
     const rows = (data.data && (data.data.list || data.data.comments)) || [];
     const comments = rows
@@ -1005,12 +1025,26 @@ async function getMusicComments(musicItem, page) {
             };
         })
         .filter(item => item.comment);
+    if (!comments.length && rows.length) {
+        LAST_COMMENT_ERROR = "评论返回了 " + rows.length + " 条原始数据但字段解析后为空";
+    } else if (comments.length) {
+        LAST_COMMENT_ERROR = "";
+    } else {
+        LAST_COMMENT_ERROR =
+            "评论列表为空：status=" +
+            (data.status) +
+            " errcode=" +
+            (data.errcode || data.error_code || "") +
+            " msg=" +
+            (data.errmsg || data.error || "");
+        throw new Error(LAST_COMMENT_ERROR);
+    }
     return { isEnd: rows.length < 30, data: comments };
 }
 
 module.exports = {
     platform: "kugou-lite",
-    version: "1.0.9",
+    version: "1.0.10",
     author: "FreeTune",
     description: "酷狗音乐概念版音源（登录后免费听）",
     defaultSearchType: "music",
@@ -1069,6 +1103,7 @@ module.exports = {
             userid: cookie.userid || "",
         };
     },
+    getCommentDebug,
     getMusicMVs,
     getVideoUrl,
 

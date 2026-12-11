@@ -23,13 +23,14 @@ import globalStyle from "@ft/tokens/globalStyle";
 import { MAX_CONTENT_WIDTH, MUSIC_BAR_RESERVE } from "@ft/tokens/uiTokens";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import { FlashList } from "@shopify/flash-list";
+import { useAtomValue } from "jotai";
 import React from "react";
 import { StyleSheet, View } from "react-native";
 
 import { useCurrentMusic } from "@/compat/trackPlayer";
 
 import Comment from "./comment";
-import useComments from "./useComments";
+import useComments, { commentsErrorAtom } from "./useComments";
 
 
 export default function MusicCommentsPage() {
@@ -42,6 +43,7 @@ export default function MusicCommentsPage() {
     const musicItem = params?.musicItem ?? currentMusic;
 
     // hook 不允许条件调用，没歌时给个空对象占位；请求侧对无 id 的曲目会直接返回
+    const errorMessage = useAtomValue(commentsErrorAtom);
     const [state, comments, loadMore] = useComments(musicItem ?? ({ id: "", platform: "" } as IMusic.IMusicItem));
 
     return (
@@ -73,7 +75,16 @@ export default function MusicCommentsPage() {
                     data={comments}
                     keyExtractor={(item, index) => `${item.nickName ?? "c"}-${index}`}
                     renderItem={({ item }) => <Comment comment={item} />}
-                    ListEmptyComponent={<ListEmpty state={state} onRetry={loadMore} />}
+                    ListEmptyComponent={
+                        <View style={styles.errorBox}>
+                            {errorMessage ? (
+                                <ThemeText style={[styles.errorText, { color: palette.textSecondary }]}>
+                                    {`评论没取到：${errorMessage}`}
+                                </ThemeText>
+                            ) : null}
+                            <ListEmpty state={state} onRetry={loadMore} />
+                        </View>
+                    }
                     ListFooterComponent={
                         comments.length ? <ListFooter state={state} onRetry={loadMore} /> : null
                     }
@@ -126,5 +137,14 @@ const styles = responsiveStyles(() =>
     artist: {
         fontSize: rpx(22),
     },
-    }),
-);
+    errorBox: {
+        paddingHorizontal: rpx(24),
+        paddingTop: rpx(48),
+        gap: rpx(16),
+    },
+    errorText: {
+        fontSize: rpx(24),
+        lineHeight: rpx(36),
+        textAlign: "center",
+    },
+}));

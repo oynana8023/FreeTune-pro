@@ -18,6 +18,9 @@ const commentsAtom = atom<{
     state: RequestStateCode.PENDING_FIRST_PAGE,
 });
 
+/** 评论失败的具体原因，给空态直接展示用 */
+export const commentsErrorAtom = atom<string>("");
+
 export default function useComments(mediaItem: ICommon.IMediaBase) {
     const mountedRef = useRef(true);
     const commentsValue = useAtomValue(commentsAtom);
@@ -101,6 +104,7 @@ export default function useComments(mediaItem: ICommon.IMediaBase) {
             }
 
             // 查看是否是同一首歌
+            getDefaultStore().set(commentsErrorAtom, "");
             if (mountedRef.current && isSameMediaItem(mediaItem, getDefaultStore().get(commentsAtom).mediaItem)) {
                 nextComments = nextComments.concat(result.data || []);
 
@@ -111,7 +115,8 @@ export default function useComments(mediaItem: ICommon.IMediaBase) {
                     state: result.isEnd === false ? RequestStateCode.PARTLY_DONE : RequestStateCode.FINISHED,
                 });
             }
-        } catch {
+        } catch (error) {
+            let message = (error as any)?.message || String(error) || "";
             // 酷狗评论依赖插件里的登录态：首次失败时把本机 cookie 补推一次再重试
             if (mediaItem.platform === "kugou-lite") {
                 try {
@@ -124,6 +129,7 @@ export default function useComments(mediaItem: ICommon.IMediaBase) {
                         nextPage,
                     );
                     if (retry?.data?.length) {
+                        getDefaultStore().set(commentsErrorAtom, "");
                         getDefaultStore().set(commentsAtom, {
                             mediaItem,
                             comments: nextComments.concat(retry.data),
@@ -135,18 +141,17 @@ export default function useComments(mediaItem: ICommon.IMediaBase) {
                         });
                         return;
                     }
-                } catch {
-                    // 重试也失败，走下面的空态
+                } catch (retryError) {
+                    message = (retryError as any)?.message || message;
                 }
             }
-            if (mountedRef.current && isSameMediaItem(mediaItem, getDefaultStore().get(commentsAtom).mediaItem)) {
-                getDefaultStore().set(commentsAtom, {
-                    mediaItem,
-                    comments: nextComments,
-                    page: nextPage,
-                    state: RequestStateCode.ERROR,
-                });
-            }
+            getDefaultStore().set(commentsErrorAtom, message);
+            getDefaultStore().set(commentsAtom, {
+                mediaItem,
+                comments: nextComments,
+                page: nextPage,
+                state: RequestStateCode.ERROR,
+            });
         }
 
     }, [mediaItem]);
