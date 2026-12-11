@@ -33,6 +33,25 @@ function http(path, { method = "GET", params, data, cookie } = {}) {
     }).then(res => res.data);
 }
 
+/** 简单 TTL 缓存：列表/详情/评论重复打开时不再重复打网络 */
+const CACHE = new Map();
+const CACHE_MAX = 200;
+function cached(key, ttl, loader) {
+    const now = Date.now();
+    const hit = CACHE.get(key);
+    if (hit && hit.expire > now) {
+        return Promise.resolve(hit.value);
+    }
+    return Promise.resolve(loader()).then(value => {
+        if (CACHE.size >= CACHE_MAX) {
+            const first = CACHE.keys().next().value;
+            if (first !== undefined) CACHE.delete(first);
+        }
+        CACHE.set(key, { value, expire: now + ttl });
+        return value;
+    });
+}
+
 const cookieOf = () => {
     try {
         const raw = env.userVariables && env.userVariables.cookie;
@@ -73,6 +92,7 @@ function toSheet(playlist) {
 }
 
 async function searchSong(keyword, page, pagesize) {
+    return cached(`search:song:${keyword}:${page}:${pagesize}`, 60_000, async () => {
     const data = await http("/api/search/get/web", {
         method: "POST",
         params: {
@@ -89,9 +109,11 @@ async function searchSong(keyword, page, pagesize) {
     });
     const songs = (data.result && data.result.songs) || [];
     return { isEnd: songs.length < pagesize, data: songs.map(toMusic) };
+    });
 }
 
 async function searchSheet(keyword, page, pagesize) {
+    return cached(`search:sheet:${keyword}:${page}:${pagesize}`, 60_000, async () => {
     const data = await http("/api/search/get/web", {
         method: "POST",
         params: {
@@ -105,6 +127,7 @@ async function searchSheet(keyword, page, pagesize) {
     const list =
         (data.result && (data.result.playlists || data.result.playList)) || [];
     return { isEnd: list.length < pagesize, data: list.map(toSheet) };
+    });
 }
 
 async function searchAlbum(keyword, page, pagesize) {
@@ -210,7 +233,9 @@ async function getMusicInfo(musicItem) {
 
 async function getLyric(musicItem) {
     const raw = musicItem.rawId || String(musicItem.id).split(":")[1];
-    const data = await http(`/api/song/lyric?id=${raw}&lv=-1&kv=-1&tv=-1`);
+    const data = await cached(`lyric:${raw}`, 30 * 60_000, () =>
+        http(`/api/song/lyric?id=${raw}&lv=-1&kv=-1&tv=-1`),
+    );
     return {
         rawLrc: (data.lrc && data.lrc.lyric) || "",
         translation:
@@ -221,7 +246,7 @@ async function getLyric(musicItem) {
 }
 
 async function getTopLists() {
-    const data = await http("/api/toplist/detail");
+    const data = await cached("toplist", 5 * 60_000, () => http("/api/toplist/detail"));
     const groups = [
         {
             title: "网易云排行榜",
@@ -241,7 +266,9 @@ async function getTopLists() {
 async function getPlaylistInfo(playlist, page) {
     const raw =
         playlist.rawId || String(playlist.id).split(":").pop();
-    const data = await http(`/api/v6/playlist/detail?id=${raw}&n=1000`);
+    const data = await cached(`sheet:${raw}`, 5 * 60_000, () =>
+        http(`/api/v6/playlist/detail?id=${raw}&n=1000`),
+    );
     const detail = data.playlist || {};
     const all = (detail.tracks || []).map(toMusic);
     const pagesize = 100;
@@ -268,7 +295,7 @@ async function getTopListDetail(topListItem, page) {
 
 async function getAlbumInfo(albumItem, page) {
     const raw = albumItem.rawId || String(albumItem.id).split(":").pop();
-    const data = await http(`/api/album/${raw}`);
+    const data = await cached(`album:${raw}`, 10 * 60_000, () => http(`/api/album/${raw}`));
     const album = data.album || {};
     const songs = (data.songs || []).map(toMusic);
     return {
@@ -289,8 +316,8 @@ async function getMusicComments(musicItem, page = 1) {
     const raw = musicItem.rawId || String(musicItem.id).split(":")[1];
     const limit = 20;
     const offset = (page - 1) * limit;
-    const data = await http(
-        `/api/v1/resource/comments/R_SO_4_${raw}?limit=${limit}&offset=${offset}`,
+    const data = await cached(`cmt:${raw}:${page}`, 60_000, () =>
+        http(`/api/v1/resource/comments/R_SO_4_${raw}?limit=${limit}&offset=${offset}`),
     );
     const list = data.comments || data.hotComments || [];
     return {
@@ -308,7 +335,7 @@ async function getMusicComments(musicItem, page = 1) {
 
 module.exports = {
     platform: PLATFORM,
-    version: "1.0.0",
+    version: "1.0.2",
     author: "FreeTune",
     description: "网易云音乐全能力源：搜索、榜单、歌单、专辑、歌词、评论、播放",
     supportedSearchType: ["music", "album", "artist", "sheet"],

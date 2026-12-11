@@ -103,6 +103,33 @@ const signature = (params, data) => {
 /**
  * 统一请求：GET 走 query（含签名），POST 走 JSON body（签名里要拼同一串请求体）
  */
+/** 读接口短缓存：同一批列表反复滚动/返回时不再重复打网络（取流与 MV 直链不缓存） */
+const READ_CACHE = new Map();
+const READ_CACHE_MAX = 200;
+function cacheKeyOf(path, params, body) {
+    const clean = {};
+    Object.keys(params).forEach(key => {
+        if (key !== "signature" && key !== "clienttime") {
+            clean[key] = params[key];
+        }
+    });
+    return `${path}|${JSON.stringify(clean)}|${body || ""}`;
+}
+function cacheGet(key, ttl) {
+    const hit = READ_CACHE.get(key);
+    if (hit && hit.expire > Date.now()) {
+        return hit.value;
+    }
+    return undefined;
+}
+function cacheSet(key, value, ttl) {
+    if (READ_CACHE.size >= READ_CACHE_MAX) {
+        const first = READ_CACHE.keys().next().value;
+        if (first !== undefined) READ_CACHE.delete(first);
+    }
+    READ_CACHE.set(key, { value, expire: Date.now() + ttl });
+}
+
 async function request(path, options) {
     const opt = options || {};
     const cookie = userCookie();
@@ -160,6 +187,18 @@ async function request(path, options) {
         opt.headers || {},
     );
 
+    const noCachePath =
+        path.indexOf("/v5/url") >= 0 ||
+        path.indexOf("/v2/interface") >= 0 ||
+        path.indexOf("/v1/video") >= 0;
+    const ttl = opt.cacheTtl === undefined ? (noCachePath ? 0 : 45_000) : opt.cacheTtl;
+    const ck = ttl > 0 ? cacheKeyOf(path, params, body) : "";
+    if (ck) {
+        const hit = cacheGet(ck, ttl);
+        if (hit !== undefined) {
+            return hit;
+        }
+    }
     const response = await axios({
         baseURL: opt.baseURL || GATEWAY,
         url: path,
@@ -182,6 +221,9 @@ async function request(path, options) {
     if (!data || (data.status !== undefined && data.status !== 1)) {
         const message = data?.error || data?.error_msg || "酷狗接口返回异常";
         throw new Error(`[kugou-lite] ${path} ${message}`);
+    }
+    if (ck) {
+        cacheSet(ck, data, ttl);
     }
     return data;
 }
@@ -966,7 +1008,7 @@ async function getMusicComments(musicItem, page) {
 
 module.exports = {
     platform: "kugou-lite",
-    version: "1.0.7",
+    version: "1.0.8",
     author: "FreeTune",
     description: "酷狗音乐概念版音源（登录后免费听）",
     defaultSearchType: "music",

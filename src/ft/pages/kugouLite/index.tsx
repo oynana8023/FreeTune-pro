@@ -262,6 +262,8 @@ export default function KugouLiteAccount() {
     }, [stopPolling, stopWxPoll]);
 
     const handleCheckIn = useCallback(async () => {
+        // 签到接口对登录态最敏感：先确认插件拿到最新 cookie，再请求
+        pushCookieToPlugin();
         setChecking(true);
         try {
             const record = await dailyCheckIn(true);

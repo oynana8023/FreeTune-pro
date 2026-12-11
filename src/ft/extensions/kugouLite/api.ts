@@ -637,6 +637,33 @@ export interface AccountInfo {
 }
 
 /** 概念版会员详情：kugouvip 的 union vip 接口 */
+/** 深度扫 vip_type / vip_end_time 等字段（响应层级不稳定） */
+function findVipFields(input: unknown, depth = 0): { vipType: number; vipEndTime: number } {
+    if (!input || typeof input !== 'object' || depth > 5) {
+        return { vipType: 0, vipEndTime: 0 };
+    }
+    const obj = input as Record<string, unknown>;
+    const end = Number(
+        obj.vip_end_time || obj.vip_endtime || obj.end_time || obj.expire_time || 0,
+    );
+    const type = Number(obj.vip_type || obj.vipType || obj.vip_type_id || 0);
+    if (end || type) {
+        return { vipType: type, vipEndTime: end };
+    }
+    for (const value of Object.values(obj)) {
+        if (Array.isArray(value)) {
+            for (const item of value) {
+                const hit = findVipFields(item, depth + 1);
+                if (hit.vipEndTime || hit.vipType) return hit;
+            }
+        } else if (value && typeof value === 'object') {
+            const hit = findVipFields(value, depth + 1);
+            if (hit.vipEndTime || hit.vipType) return hit;
+        }
+    }
+    return { vipType: 0, vipEndTime: 0 };
+}
+
 export async function fetchVipDetail(): Promise<{
     vipType: number;
     vipEndTime: number;
@@ -646,20 +673,12 @@ export async function fetchVipDetail(): Promise<{
         withCookie: true,
         params: { busi_type: 'concept' },
     });
-    const body = data?.data?.data || data?.data || {};
-    const fields =
-        body.vip_list?.[0] ||
-        body.union_vip ||
-        body.info ||
-        body;
-    const vipEndTime = Number(
-        fields.vip_end_time || fields.vip_endtime || fields.end_time || 0,
-    );
-    const vipType = Number(fields.vip_type || fields.vipType || 0);
-    if (!vipEndTime && !vipType) {
+    // 不同账号/版本返回层级不一样，做一次深度查找，避免「会员到期未知」
+    const found = findVipFields(data);
+    if (!found.vipEndTime && !found.vipType) {
         return null;
     }
-    return { vipType, vipEndTime };
+    return found;
 }
 
 export async function fetchAccount(): Promise<AccountInfo | null> {
@@ -854,6 +873,8 @@ export async function dailyCheckIn(force = false): Promise<CheckInRecord> {
             // 131001 = 今日 VIP 已领取（正常，别当失败）
             ok = true;
             messages.push('今日已领取');
+        } else if (Number(data?.error_code) === 51002) {
+            messages.push('登录态没同步到插件(51002)：请到账号页点「同步登录态」再签到');
         } else {
             messages.push(
                 data?.error_msg ||
@@ -896,7 +917,7 @@ export const EXTENSION_SOURCE_URLS = [
     // raw.githubusercontent 不吃 CDN 缓存，优先走它，保证拿到最新插件
     'https://raw.githubusercontent.com/oynana8023/FreeTune-pro/main/plugins/kugou-lite.js',
     // jsDelivr @main 有小时级缓存，带 ?v= 兜底
-    'https://cdn.jsdelivr.net/gh/oynana8023/FreeTune-pro@main/plugins/kugou-lite.js?v=20261211h',
+    'https://cdn.jsdelivr.net/gh/oynana8023/FreeTune-pro@main/plugins/kugou-lite.js?v=20261211i',
     // 国内可达的 GitHub 加速镜像（模拟器/国内网络打不开 raw 时用）
     'https://ghproxy.net/https://raw.githubusercontent.com/oynana8023/FreeTune-pro/main/plugins/kugou-lite.js',
     'https://gh-proxy.com/https://raw.githubusercontent.com/oynana8023/FreeTune-pro/main/plugins/kugou-lite.js',
