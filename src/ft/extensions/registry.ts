@@ -40,8 +40,8 @@ export const EXTENSION_PACKAGES: ExtensionPackage[] = [
         name: '酷狗音乐概念版',
         desc: '登录概念版后免费听；支持搜索、排行榜、歌单、评论、歌词、每日签到领 VIP 时长。',
         abilities: ['播放源', '评论源', '歌词', '榜单/歌单', 'MV'],
-        version: '1.0.10',
-        urls: sources('kugou-lite.js', '20261211k'),
+        version: '1.0.11',
+        urls: sources('kugou-lite.js', '20261211l'),
         accountRoute: 'kugou-account',
     },
     {
@@ -52,6 +52,15 @@ export const EXTENSION_PACKAGES: ExtensionPackage[] = [
         abilities: ['播放源', '评论源', '歌词', '榜单/歌单'],
         version: '1.0.2',
         urls: sources('netease.js', '20261211c'),
+    },
+    {
+        id: 'aggregator',
+        platform: 'aggregator',
+        name: '聚合增强包',
+        desc: '不提供播放：QQ 音乐评论区（按歌名反查）、网易云歌手 1v1 写真/头像/专辑封面墙、网易云新碟速递。',
+        abilities: ['评论源', '歌手写真', '新专辑'],
+        version: '1.0.0',
+        urls: sources('aggregator.js', '20261211a'),
     },
 ];
 

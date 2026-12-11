@@ -214,12 +214,27 @@ async function request(path, options) {
     if (typeof response.data === "string" && response.data.trim().startsWith("<")) {
         throw new Error(`[kugou-lite] ${path} HTTP ${response.status} ${String(response.config && response.config.url)} urlfull=${response.config && response.config.url}?${new URLSearchParams(response.config.params||{}).toString()} base=${response.config && response.config.baseURL} xr=${response.config && response.config.headers && response.config.headers['x-router']}`);
     }
-    const data = typeof response.data === "string"
-        ? JSON.parse(response.data)
-        : response.data;
+    let data;
+    if (typeof response.data === "string") {
+        try {
+            data = JSON.parse(response.data);
+        } catch (e) {
+            throw new Error(
+                `[kugou-lite] ${path} 非 JSON 响应(HTTP ${response.status})：` +
+                    String(response.data).slice(0, 120).replace(/\s+/g, " ")
+            );
+        }
+    } else {
+        data = response.data;
+    }
     // 网关约定：status=1 成功；短信/契约接口另有 code=200 形式，交给调用处判断
     if (!data || (data.status !== undefined && data.status !== 1)) {
-        const message = data?.error || data?.error_msg || "酷狗接口返回异常";
+        const message =
+            data?.error ||
+            data?.error_msg ||
+            data?.errmsg ||
+            data?.message ||
+            ("status=" + data?.status + " errcode=" + (data?.errcode || data?.error_code || ""));
         throw new Error(`[kugou-lite] ${path} ${message}`);
     }
     if (ck) {
@@ -989,7 +1004,6 @@ async function getMusicComments(musicItem, page) {
         data = await request("/mcomment/v1/cmtlist", {
             method: "POST",
             params,
-            headers: { "x-router": "mcomment.kugou.com" },
         });
     } catch (error) {
         console.warn("[kugou-lite] comments failed", error);
@@ -1044,7 +1058,7 @@ async function getMusicComments(musicItem, page) {
 
 module.exports = {
     platform: "kugou-lite",
-    version: "1.0.10",
+    version: "1.0.11",
     author: "FreeTune",
     description: "酷狗音乐概念版音源（登录后免费听）",
     defaultSearchType: "music",

@@ -23,14 +23,15 @@ import globalStyle from "@ft/tokens/globalStyle";
 import { MAX_CONTENT_WIDTH, MUSIC_BAR_RESERVE } from "@ft/tokens/uiTokens";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import { FlashList } from "@shopify/flash-list";
-import { useAtomValue } from "jotai";
+import { getDefaultStore, useAtomValue } from "jotai";
 import React from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
+import PluginManager from "@/compat/pluginManager";
 import { useCurrentMusic } from "@/compat/trackPlayer";
 
 import Comment from "./comment";
-import useComments, { commentsErrorAtom } from "./useComments";
+import useComments, { commentSourceAtom, commentsErrorAtom } from "./useComments";
 
 
 export default function MusicCommentsPage() {
@@ -44,7 +45,8 @@ export default function MusicCommentsPage() {
 
     // hook 不允许条件调用，没歌时给个空对象占位；请求侧对无 id 的曲目会直接返回
     const errorMessage = useAtomValue(commentsErrorAtom);
-    const [state, comments, loadMore] = useComments(musicItem ?? ({ id: "", platform: "" } as IMusic.IMusicItem));
+    const source = useAtomValue(commentSourceAtom);
+    const [state, comments, loadMore, reload] = useComments(musicItem ?? ({ id: "", platform: "" } as IMusic.IMusicItem));
 
     return (
         <VerticalSafeAreaView style={globalStyle.fwflex1}>
@@ -71,6 +73,14 @@ export default function MusicCommentsPage() {
                         </ThemeText>
                     </View>
                 </View>
+                <CommentSourceBar
+                    palette={palette}
+                    current={source}
+                    onChange={platform => {
+                        getDefaultStore().set(commentSourceAtom, platform);
+                        reload();
+                    }}
+                />
                 <FlashList
                     data={comments}
                     keyExtractor={(item, index) => `${item.nickName ?? "c"}-${index}`}
@@ -102,6 +112,55 @@ export default function MusicCommentsPage() {
     );
 }
 
+
+const SOURCE_LABEL: Record<string, string> = {
+    "": "跟随本曲",
+    aggregator: "QQ 音乐",
+    netease: "网易云",
+    "kugou-lite": "酷狗",
+};
+
+function CommentSourceBar(props: {
+    palette: ReturnType<typeof useConceptPalette>;
+    current: string;
+    onChange: (platform: string) => void;
+}) {
+    const platforms = PluginManager.getSortedPlugins()
+        .filter(p => p.enabled && p.supportedMethods?.has?.("getMusicComments"))
+        .map(p => p.platform);
+    const options = ["", ...platforms];
+    if (options.length < 3) return null;
+    return (
+        <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.sourceBar}>
+            {options.map(platform => {
+                const active = platform === props.current;
+                return (
+                    <Pressable
+                        key={platform || "auto"}
+                        onPress={() => props.onChange(platform)}
+                        style={[
+                            styles.sourceChip,
+                            {
+                                borderColor: active ? props.palette.accent : props.palette.divider,
+                                backgroundColor: active ? props.palette.accent : "transparent",
+                            },
+                        ]}>
+                        <ThemeText
+                            style={[
+                                styles.sourceChipText,
+                                { color: active ? "#FFFFFF" : props.palette.textSecondary },
+                            ]}>
+                            {SOURCE_LABEL[platform] ?? platform}
+                        </ThemeText>
+                    </Pressable>
+                );
+            })}
+        </ScrollView>
+    );
+}
 
 const styles = responsiveStyles(() =>
     StyleSheet.create({
@@ -135,6 +194,21 @@ const styles = responsiveStyles(() =>
         fontSize: rpx(28),
     },
     artist: {
+        fontSize: rpx(22),
+    },
+    sourceBar: {
+        flexDirection: "row",
+        gap: rpx(12),
+        paddingHorizontal: rpx(24),
+        paddingBottom: rpx(12),
+    },
+    sourceChip: {
+        paddingHorizontal: rpx(18),
+        paddingVertical: rpx(8),
+        borderRadius: rpx(999),
+        borderWidth: StyleSheet.hairlineWidth,
+    },
+    sourceChipText: {
         fontSize: rpx(22),
     },
     errorBox: {

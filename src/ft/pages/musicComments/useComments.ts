@@ -21,6 +21,9 @@ const commentsAtom = atom<{
 /** 评论失败的具体原因，给空态直接展示用 */
 export const commentsErrorAtom = atom<string>("");
 
+/** 用户手动指定的评论源平台（空串=跟随歌曲所属音源） */
+export const commentSourceAtom = atom<string>("");
+
 export default function useComments(mediaItem: ICommon.IMediaBase) {
     const mountedRef = useRef(true);
     const commentsValue = useAtomValue(commentsAtom);
@@ -71,8 +74,25 @@ export default function useComments(mediaItem: ICommon.IMediaBase) {
             return;
         }
 
-        const plugin = PluginManager.getByMedia(mediaItem);
-        if (!plugin) {
+        const selected = getDefaultStore().get(commentSourceAtom);
+        const allPlugins = PluginManager.getSortedPlugins().filter(p => p.enabled);
+        const candidates = selected
+            ? allPlugins.filter(p => p.platform === selected)
+            : [
+                  PluginManager.getByMedia(mediaItem),
+                  allPlugins.find(p => p.platform === "aggregator"),
+              ].filter(Boolean);
+        const usable = (candidates as any[]).filter(
+            p => p && p.methods && (p.methods as any).getMusicComments,
+        );
+        if (!usable.length) {
+            getDefaultStore().set(commentsErrorAtom, "没有可用的评论源，请先在扩展包页安装聚合增强包");
+            getDefaultStore().set(commentsAtom, {
+                mediaItem,
+                comments: nextComments,
+                page: nextPage,
+                state: RequestStateCode.ERROR,
+            });
             return;
         }
 
@@ -84,8 +104,23 @@ export default function useComments(mediaItem: ICommon.IMediaBase) {
         });
 
         try {
-            let result = await plugin.methods
-                .getMusicComments(mediaItem as any, nextPage);
+            let result: any = { data: [], isEnd: true };
+            const reasons: string[] = [];
+            for (const candidate of usable as any[]) {
+                try {
+                    const got = await candidate.methods.getMusicComments(mediaItem as any, nextPage);
+                    if (got && (got.data || []).length) {
+                        result = got;
+                        break;
+                    }
+                    result = got;
+                } catch (e) {
+                    reasons.push(`${candidate.platform}: ${(e as any)?.message || e}`);
+                }
+            }
+            if (!(result.data || []).length && reasons.length) {
+                throw new Error(reasons.join(" / "));
+            }
 
             // 酷狗评论接口必须带登录 token，否则接口报错、插件吞异常返回空数组。
             // 首屏空结果时补推一次登录态再重试，覆盖「App 已登录但插件没拿到 cookie」。
@@ -97,7 +132,7 @@ export default function useComments(mediaItem: ICommon.IMediaBase) {
                 try {
                     const { pushCookieToPlugin } = require('@/ft/extensions/kugouLite');
                     pushCookieToPlugin();
-                    result = await plugin.methods.getMusicComments(mediaItem as any, nextPage);
+                    result = await (usable[0] as any).methods.getMusicComments(mediaItem as any, nextPage);
                 } catch {
                     // 扩展包未安装等情况：保持空结果
                 }
@@ -124,7 +159,7 @@ export default function useComments(mediaItem: ICommon.IMediaBase) {
                         "@/ft/extensions/kugouLite"
                     );
                     pushCookieToPlugin();
-                    const retry = await plugin.methods.getMusicComments(
+                    const retry = await (usable[0] as any).methods.getMusicComments(
                         mediaItem as any,
                         nextPage,
                     );
@@ -163,5 +198,16 @@ export default function useComments(mediaItem: ICommon.IMediaBase) {
     }, []);
 
 
-    return [commentsValue.state, commentsValue.comments, getComments] as const;
+    /** 切换评论源后从头拉一遍 */
+    const reload = useCallback(() => {
+        getDefaultStore().set(commentsAtom, {
+            mediaItem: null,
+            comments: [],
+            page: 1,
+            state: RequestStateCode.PENDING_FIRST_PAGE,
+        });
+        getComments();
+    }, [getComments]);
+
+    return [commentsValue.state, commentsValue.comments, getComments, reload] as const;
 }
