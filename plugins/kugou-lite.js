@@ -158,7 +158,9 @@ async function request(path, options) {
         baseURL: opt.baseURL || GATEWAY,
         url: path,
         method: opt.method || "GET",
-        params: body ? {} : params,
+        // POST 也必须把参数留在 query：酷狗服务端只从 URL 参数里取参数与 signature，
+        // 之前 POST 把参数扔了，导致排行榜/歌单/曲风这些全是未签名请求、一律被拒。
+        params: params,
         data: body ? opt.data : undefined,
         headers,
         timeout: opt.timeout || 10_000,
@@ -608,7 +610,7 @@ async function getRecommendPlaylistsByTag(tag, page) {
 
 module.exports = {
     platform: "kugou-lite",
-    version: "1.0.0",
+    version: "1.0.1",
     author: "FreeTune",
     description: "酷狗音乐概念版音源（登录后免费听）",
     defaultSearchType: "music",

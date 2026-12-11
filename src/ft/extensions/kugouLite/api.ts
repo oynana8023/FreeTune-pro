@@ -843,6 +843,6 @@ export async function dailyCheckIn(force = false): Promise<CheckInRecord> {
 
 export const EXTENSION_PLATFORM = 'kugou-lite';
 export const EXTENSION_SOURCE_URLS = [
-    'https://cdn.jsdelivr.net/gh/oynana8023/FreeTune-pro@main/plugins/kugou-lite.js',
+    'https://cdn.jsdelivr.net/gh/oynana8023/FreeTune-pro@main/plugins/kugou-lite.js?v=20261211b',
     'https://raw.githubusercontent.com/oynana8023/FreeTune-pro/main/plugins/kugou-lite.js',
 ];

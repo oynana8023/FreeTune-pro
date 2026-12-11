@@ -16,6 +16,9 @@ import {
 
 export { EXTENSION_PLATFORM };
 
+/** 扩展包自身版本；低于这个版本会静默重装一次，保证老用户拿到修好的插件 */
+export const EXTENSION_VERSION = '1.0.1';
+
 export function isExtensionInstalled(plugins: { platform?: string }[]): boolean {
     return plugins.some(plugin => plugin.platform === EXTENSION_PLATFORM);
 }
@@ -61,6 +64,18 @@ export async function uninstallExtension(): Promise<void> {
     } finally {
         clearCookie();
     }
+}
+
+/** 插件版本落后就静默重装（CDN 换源/修 bug 后老安装能自愈） */
+export async function ensureExtensionFresh(): Promise<void> {
+    const target = pluginManager.getByPlatform(EXTENSION_PLATFORM);
+    if (!target) {
+        return;
+    }
+    if (String(target.version || '') === EXTENSION_VERSION) {
+        return;
+    }
+    await installExtension().catch(() => undefined);
 }
 
 /** 把 Cookie 写进插件变量（插件每次请求都从 env.userVariables.cookie 读） */

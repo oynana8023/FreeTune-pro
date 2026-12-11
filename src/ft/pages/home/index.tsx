@@ -16,7 +16,7 @@ import { StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 
-import { pushCookieToPlugin, useExtensionInstalled } from "@/ft/extensions/kugouLite";
+import { ensureExtensionFresh, pushCookieToPlugin, useExtensionInstalled } from "@/ft/extensions/kugouLite";
 import { cookieHealth } from "@/ft/extensions/kugouLite/api";
 
 import HomeDrawer from "./components/drawer";
@@ -41,6 +41,9 @@ function Home() {
         healthChecked = true;
         // 冷启动时把已存的登录态再写一遍进插件变量（插件重装/升级后变量会丢）
         pushCookieToPlugin();
+        ensureExtensionFresh()
+            .then(() => pushCookieToPlugin())
+            .catch(() => undefined);
         cookieHealth()
             .then(result => {
                 if (!result.valid) {
