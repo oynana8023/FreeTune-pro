@@ -1064,17 +1064,15 @@ async function getMusicComments(musicItem, page) {
             (cookie.token ? "（已带 token）" : "（插件内 token 为空，登录态没同步进来）");
         throw new Error(LAST_COMMENT_ERROR);
     }
-    if (!data || !data.data) {
-        LAST_COMMENT_ERROR =
-            "评论接口返回空数据：status=" +
-            (data && data.status) +
-            " errcode=" +
-            (data && (data.errcode || data.error_code)) +
-            " msg=" +
-            (data && (data.errmsg || data.error || data.msg || ""));
-        throw new Error(LAST_COMMENT_ERROR);
+    // 响应形态兼容：{data:{list}} / {data:[...]} / {list} / 直接数组
+    const payload = data.data !== undefined ? data.data : data;
+    const rows = Array.isArray(payload)
+        ? payload
+        : (payload && (payload.list || payload.comments || payload.comment_list)) || [];
+    if (!rows.length) {
+        // status=1 但评论数为 0 属于正常空态（新歌/冷门歌确实没有评论），不再当作错误
+        return { isEnd: true, data: [] };
     }
-    const rows = (data.data && (data.data.list || data.data.comments)) || [];
     const comments = rows
         .map(row => {
             const user = row.user || row.user_info || {};
@@ -1095,21 +1093,14 @@ async function getMusicComments(musicItem, page) {
     } else if (comments.length) {
         LAST_COMMENT_ERROR = "";
     } else {
-        LAST_COMMENT_ERROR =
-            "评论列表为空：status=" +
-            (data.status) +
-            " errcode=" +
-            (data.errcode || data.error_code || "") +
-            " msg=" +
-            (data.errmsg || data.error || "");
-        throw new Error(LAST_COMMENT_ERROR);
+        LAST_COMMENT_ERROR = "";
     }
     return { isEnd: rows.length < 30, data: comments };
 }
 
 module.exports = {
     platform: "kugou-lite",
-    version: "1.0.12",
+    version: "1.0.13",
     author: "FreeTune",
     description: "酷狗音乐概念版音源（登录后免费听）",
     defaultSearchType: "music",

@@ -917,7 +917,7 @@ export const EXTENSION_SOURCE_URLS = [
     // raw.githubusercontent 不吃 CDN 缓存，优先走它，保证拿到最新插件
     'https://raw.githubusercontent.com/oynana8023/FreeTune-pro/main/plugins/kugou-lite.js',
     // jsDelivr @main 有小时级缓存，带 ?v= 兜底
-    'https://cdn.jsdelivr.net/gh/oynana8023/FreeTune-pro@main/plugins/kugou-lite.js?v=20261211m',
+    'https://cdn.jsdelivr.net/gh/oynana8023/FreeTune-pro@main/plugins/kugou-lite.js?v=20261211n',
     // 国内可达的 GitHub 加速镜像（模拟器/国内网络打不开 raw 时用）
     'https://ghproxy.net/https://raw.githubusercontent.com/oynana8023/FreeTune-pro/main/plugins/kugou-lite.js',
     'https://gh-proxy.com/https://raw.githubusercontent.com/oynana8023/FreeTune-pro/main/plugins/kugou-lite.js',

@@ -134,6 +134,7 @@ function CommentSourceBar(props: {
         <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
+            style={styles.sourceScroll}
             contentContainerStyle={styles.sourceBar}>
             {options.map(platform => {
                 const active = platform === props.current;
@@ -196,15 +197,22 @@ const styles = responsiveStyles(() =>
     artist: {
         fontSize: rpx(22),
     },
+    sourceScroll: {
+        flexGrow: 0,
+        flexShrink: 0,
+        height: rpx(64),
+        marginBottom: rpx(8),
+    },
     sourceBar: {
         flexDirection: "row",
+        alignItems: "center",
         gap: rpx(12),
         paddingHorizontal: rpx(24),
-        paddingBottom: rpx(12),
     },
     sourceChip: {
-        paddingHorizontal: rpx(18),
-        paddingVertical: rpx(8),
+        height: rpx(48),
+        justifyContent: "center",
+        paddingHorizontal: rpx(20),
         borderRadius: rpx(999),
         borderWidth: StyleSheet.hairlineWidth,
     },

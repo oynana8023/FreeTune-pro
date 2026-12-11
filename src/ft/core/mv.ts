@@ -150,6 +150,7 @@ function mvFromMvid(song: IMusic.IMusicItem, mvid: number): IMv.IMvItem {
 export async function listMusicMVs(
     musicItem: IMusic.IMusicItem,
     page = 1,
+    preferredPlatform?: string,
 ): Promise<IMv.IMvItem[]> {
     const methods = methodsOf(musicItem);
     const own = pluginManager.getByMedia(musicItem);
@@ -209,6 +210,9 @@ export async function listMusicMVs(
                 // 下一个源
             }
         }
+    }
+    if (preferredPlatform && preferredPlatform !== "auto") {
+        return collected.filter(item => (item as any).pluginPlatform === preferredPlatform);
     }
     return collected;
 }

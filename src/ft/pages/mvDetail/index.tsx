@@ -113,6 +113,9 @@ export default function MvDetail() {
     } | null>(null);
     const [state, setState] = useState<PlayState>("loading");
     const [related, setRelated] = useState<IMv.IMvItem[]>([]);
+    /** MV 换源：auto=按本曲音源优先，其余=只看指定音源的 MV */
+    const [mvSource, setMvSource] = useState<"auto" | "kugou-lite" | "netease">("auto");
+    const [mvSourceBusy, setMvSourceBusy] = useState(false);
     const [paused, setPaused] = useState(false);
     const [failed, setFailed] = useState("");
     /** 全屏键：锁横屏（画面本身已整屏铺满，这里只管方向） */
@@ -185,14 +188,14 @@ export default function MvDetail() {
             return;
         }
         let alive = true;
-        listMusicMVs(anchor, 1).then(list => {
+        listMusicMVs(anchor, 1, mvSource).then(list => {
             if (!alive) return;
             setRelated(list.filter(item => item.id !== mvItem.id).slice(0, 4));
         });
         return () => {
             alive = false;
         };
-    }, [mvItem, musicItem]);
+    }, [mvItem, musicItem, mvSource]);
 
     /** 进页面就沉浸式：整屏布满手机，状态栏/导航栏都不占位置 */
     useEffect(() => {
@@ -806,6 +809,82 @@ export default function MvDetail() {
                         renderItem={({ item }) => <Comment comment={item} />}
                         ListHeaderComponent={
                             <>
+                                <ScrollView
+                                    horizontal
+                                    showsHorizontalScrollIndicator={false}
+                                    style={styles.mvSourceScroll}
+                                    contentContainerStyle={styles.mvSourceRow}>
+                                    {(
+                                        [
+                                            ["auto", "自动"],
+                                            ["kugou-lite", "酷狗 MV"],
+                                            ["netease", "网易云 MV"],
+                                        ] as const
+                                    ).map(([platform, label]) => {
+                                        const active = mvSource === platform;
+                                        return (
+                                            <Pressable
+                                                key={platform}
+                                                disabled={mvSourceBusy}
+                                                onPress={() => {
+                                                    setMvSource(platform);
+                                                    // 切到指定源时，如果当前 MV 不是该源，直接跳到该源的第一条
+                                                    if (
+                                                        platform !== "auto" &&
+                                                        (mvItem as any).pluginPlatform !== platform
+                                                    ) {
+                                                        const anchor =
+                                                            mvItem.musicItem ?? musicItem;
+                                                        if (!anchor) return;
+                                                        setMvSourceBusy(true);
+                                                        listMusicMVs(anchor, 1, platform)
+                                                            .then(list => {
+                                                                const hit = list.find(
+                                                                    item =>
+                                                                        item.id !== mvItem.id,
+                                                                );
+                                                                if (hit) {
+                                                                    navigate(
+                                                                        ROUTE_PATH.MV_DETAIL,
+                                                                        {
+                                                                            mvItem: hit,
+                                                                            musicItem:
+                                                                                hit.musicItem,
+                                                                        },
+                                                                    );
+                                                                }
+                                                            })
+                                                            .finally(() =>
+                                                                setMvSourceBusy(false),
+                                                            );
+                                                    }
+                                                }}
+                                                style={[
+                                                    styles.mvSourceChip,
+                                                    {
+                                                        borderColor: active
+                                                            ? palette.accent
+                                                            : palette.divider,
+                                                        backgroundColor: active
+                                                            ? palette.accent
+                                                            : "transparent",
+                                                    },
+                                                ]}>
+                                                <ThemeText
+                                                    style={[
+                                                        styles.mvSourceChipText,
+                                                        {
+                                                            color: active
+                                                                ? palette.onAccent
+                                                                : palette.textSecondary,
+                                                        },
+                                                    ]}>
+                                                    {label}
+                                                </ThemeText>
+                                            </Pressable>
+                                        );
+                                    })}
+                                </ScrollView>
                                 {mvItem.desc ? (
                                     <ThemeText style={[styles.desc, { color: palette.textSecondary }]}>
                                         {mvItem.desc}
@@ -1062,6 +1141,22 @@ const styles = responsiveStyles(() =>
         desc: {
             fontSize: rpx(22),
             lineHeight: rpx(32),
+        },
+        mvSourceScroll: {
+            flexGrow: 0,
+            height: rpx(64),
+            marginBottom: rpx(8),
+        },
+        mvSourceRow: { gap: rpx(12), alignItems: "center" },
+        mvSourceChip: {
+            height: rpx(48),
+            justifyContent: "center",
+            paddingHorizontal: rpx(20),
+            borderRadius: rpx(999),
+            borderWidth: StyleSheet.hairlineWidth,
+        },
+        mvSourceChipText: {
+            fontSize: rpx(22),
         },
         relatedTitle: {
             marginTop: rpx(16),
