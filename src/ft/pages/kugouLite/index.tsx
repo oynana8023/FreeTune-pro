@@ -16,6 +16,7 @@ import Toast from "@ft/utils/toast";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
+import pluginManager from "@/compat/pluginManager";
 import { pushCookieToPlugin } from "@/ft/extensions/kugouLite";
 import {
     clearCookie,
@@ -68,6 +69,23 @@ export default function KugouLiteAccount() {
         if (pollTimer.current) {
             clearTimeout(pollTimer.current);
             pollTimer.current = null;
+        }
+    }, []);
+
+    const handleSyncAuth = useCallback(async () => {
+        pushCookieToPlugin();
+        const plugin = pluginManager.getByPlatform("kugou-lite");
+        try {
+            const status = (await (plugin?.methods as any)?.getAuthStatus?.()) as
+                | { hasToken?: boolean; tokenLength?: number }
+                | undefined;
+            if (status?.hasToken) {
+                Toast.success(`登录态已同步到插件（token ${status.tokenLength} 位）`);
+            } else {
+                Toast.warn("插件仍未收到登录态，请重新扫码登录");
+            }
+        } catch {
+            Toast.warn("同步失败，请重试");
         }
     }, []);
 
@@ -328,6 +346,15 @@ export default function KugouLiteAccount() {
                                 </ThemeText>
                             )}
                         </Pressable>
+                        {loggedIn ? (
+                            <Pressable
+                                onPress={handleSyncAuth}
+                                style={[styles.secondaryBtn, { borderColor: palette.divider }]}>
+                                <ThemeText style={styles.secondaryText}>
+                                    同步登录态
+                                </ThemeText>
+                            </Pressable>
+                        ) : null}
                         {loggedIn ? (
                             <Pressable
                                 onPress={handleLogout}

@@ -6,7 +6,8 @@
  */
 import pluginManager, { useSortedPlugins } from '@/compat/pluginManager';
 
-import { clearCookie as clearKugouCookie } from './kugouLite/api';
+import { pushCookieToPlugin } from './kugouLite';
+import { clearCookie as clearKugouCookie, readCookie } from './kugouLite/api';
 import { EXTENSION_PACKAGES, ExtensionPackage } from './registry';
 
 export function isPackageInstalled(plugins: { platform?: string }[], platform: string): boolean {
@@ -29,6 +30,10 @@ export async function installPackage(pkg: ExtensionPackage): Promise<{ message: 
             }
             const installed = pluginManager.getByPlatform(pkg.platform);
             if (String(installed?.version || '') === pkg.version) {
+                // 重装会清空插件变量：把本机已存的登录态立刻补回去
+                if (pkg.platform === 'kugou-lite' && readCookie()?.token) {
+                    pushCookieToPlugin();
+                }
                 return { message: `${pkg.name} 安装成功` };
             }
             lastError = `拿到的版本是 ${installed?.version || '未知'}，不是 ${pkg.version}`;
@@ -48,13 +53,13 @@ export async function uninstallPackage(pkg: ExtensionPackage): Promise<void> {
     // 插件变量（登录 Cookie、token、设备指纹）随之清空
     try {
         await pluginManager.setUserVariables(pkg.platform, {});
-    } catch (e) {
+    } catch {
         // 忽略：插件实体已删除时可能没有变量可清
     }
     if (pkg.platform === 'kugou-lite') {
         try {
         await clearKugouCookie();
-    } catch (e) {
+    } catch {
         // 忽略
     }
     }

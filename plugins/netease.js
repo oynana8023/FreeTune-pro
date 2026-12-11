@@ -159,26 +159,33 @@ async function searchArtist(keyword, page, pagesize) {
 }
 
 async function getMediaSource(musicItem) {
-    const id = musicItem.rawId || musicItem.id.replace(`${PLATFORM}:`, "");
-    const res = await axios.get(
-        `${BASE}/song/media/outer/url?id=${encodeURIComponent(id)}.mp3`,
-        {
+    const id = musicItem.rawId || String(musicItem.id).replace(`${PLATFORM}:`, "");
+    const outer = `${BASE}/song/media/outer/url?id=${encodeURIComponent(id)}.mp3`;
+    try {
+        // HEAD 只解析 302 跳转，不下载音频；GET 会拉整首歌，导致点播放要等很久
+        const res = await axios.request({
+            url: outer,
+            method: "HEAD",
             headers: { "User-Agent": UA, Referer: `${BASE}/` },
             maxRedirects: 5,
-            timeout: 15000,
+            timeout: 6000,
             validateStatus: () => true,
-        },
-    );
-    const finalUrl =
-        (res.request &&
-            res.request.res &&
-            res.request.res.responseUrl) ||
-        res.config.url;
-    if (!finalUrl || /\/404$/.test(finalUrl)) {
-        throw new Error("[netease] 该曲目暂无可用外链（版权限制或需要会员）");
+        });
+        const finalUrl =
+            (res.request && res.request.res && res.request.res.responseUrl) ||
+            res.config.url;
+        if (finalUrl && !/\/404$/.test(finalUrl)) {
+            return {
+                url: finalUrl,
+                headers: { "User-Agent": UA, Referer: `${BASE}/` },
+                quality: "standard",
+            };
+        }
+    } catch (error) {
+        // 预解析失败就直接把外链交给播放器，让播放器自己跟随跳转
     }
     return {
-        url: finalUrl,
+        url: outer,
         headers: { "User-Agent": UA, Referer: `${BASE}/` },
         quality: "standard",
     };
@@ -289,13 +296,13 @@ async function getMusicComments(musicItem, page = 1) {
     return {
         isEnd: list.length < limit,
         data: list.map(item => ({
-            id: String(item.commentId),
-            nickname: (item.user && item.user.nickname) || "",
+            id: String(item.commentId || ""),
+            nickName: (item.user && item.user.nickname) || "网易云用户",
             avatar: pic(item.user && item.user.avatarUrl),
-            message: item.content || "",
-            time: item.time,
-            likedCount: item.likedCount || 0,
-        })),
+            comment: item.content || "",
+            like: Number(item.likedCount || 0),
+            createdAt: Number(item.time || 0),
+        })).filter(item => item.comment),
     };
 }
 

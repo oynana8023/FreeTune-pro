@@ -444,7 +444,9 @@ async function getMediaSource(musicItem, quality) {
         return null;
     }
     if (!userCookie().token) {
-        throw new Error("[kugou-lite] 未登录酷狗概念版，请在设置里登录后再播放");
+        throw new Error(
+            "[kugou-lite] 插件还没收到登录态：请到 设置→酷狗概念版 点一次“重新推送登录态”",
+        );
     }
     const hash = String(rawHash).toUpperCase();
     const base = {
@@ -933,10 +935,16 @@ async function getMusicComments(musicItem, page) {
         token: cookie.token || "",
         userid: Number(cookie.userid || 0),
     };
-    const data = await request("/mcomment/v1/cmtlist", {
-        method: "POST",
-        params,
-    });
+    let data;
+    try {
+        data = await request("/mcomment/v1/cmtlist", {
+            method: "POST",
+            params,
+        });
+    } catch (error) {
+        console.warn("[kugou-lite] comments failed", error);
+        return { isEnd: true, data: [] };
+    }
     const rows = (data.data && (data.data.list || data.data.comments)) || [];
     const comments = rows
         .map(row => {
@@ -958,7 +966,7 @@ async function getMusicComments(musicItem, page) {
 
 module.exports = {
     platform: "kugou-lite",
-    version: "1.0.6",
+    version: "1.0.7",
     author: "FreeTune",
     description: "酷狗音乐概念版音源（登录后免费听）",
     defaultSearchType: "music",
@@ -1008,6 +1016,15 @@ module.exports = {
     getRecommendPlaylistTags,
     getRecommendPlaylistsByTag,
     getMusicComments,
+    /** 给 App 做自检：插件到底有没有拿到登录态 */
+    getAuthStatus() {
+        const cookie = userCookie();
+        return {
+            hasToken: !!cookie.token,
+            tokenLength: String(cookie.token || "").length,
+            userid: cookie.userid || "",
+        };
+    },
     getMusicMVs,
     getVideoUrl,
 

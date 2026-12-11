@@ -39,8 +39,8 @@ export const EXTENSION_PACKAGES: ExtensionPackage[] = [
         name: '酷狗音乐概念版',
         desc: '登录概念版后免费听；支持搜索、排行榜、歌单、评论、歌词、每日签到领 VIP 时长。',
         abilities: ['播放源', '评论源', '歌词', '榜单/歌单', 'MV'],
-        version: '1.0.6',
-        urls: sources('kugou-lite.js', '20261211g'),
+        version: '1.0.7',
+        urls: sources('kugou-lite.js', '20261211h'),
         accountRoute: 'kugou-account',
     },
     {
@@ -49,8 +49,8 @@ export const EXTENSION_PACKAGES: ExtensionPackage[] = [
         name: '网易云音乐',
         desc: '一个包带全：搜索、排行榜、歌单、专辑、歌词、评论、免费曲目播放；MV 暂未开放。',
         abilities: ['播放源', '评论源', '歌词', '榜单/歌单'],
-        version: '1.0.0',
-        urls: sources('netease.js', '20261211a'),
+        version: '1.0.1',
+        urls: sources('netease.js', '20261211b'),
     },
 ];
 
