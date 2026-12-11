@@ -192,24 +192,60 @@ const artworkOf = (image, hash) => {
     return hash ? `https://imge.kugou.com/stdmusic/240/${String(hash).toUpperCase()}.jpg` : "";
 };
 
-/** 搜索结果行 → FreeTune MusicItem */
+/** 各种列表行 → FreeTune MusicItem（搜索/榜单/歌单的行结构不一样，统一在这里归一） */
 function toMusic(row) {
-    const hash = row.FileHash || row.HQFileHash || row.hash || "";
-    const singers = row.Singers
+    const audio = row.audio_info || row.audio || {};
+    const albumInfo = row.album_info || {};
+    const hash =
+        row.FileHash ||
+        row.hash ||
+        audio.hash_128 ||
+        audio.hash_320 ||
+        audio.hash_flac ||
+        "";
+    const singers = Array.isArray(row.Singers)
         ? row.Singers.map(s => s.name).filter(Boolean)
-        : [row.SingerName || row.Singer || ""].filter(Boolean);
+        : [];
+    const artist =
+        singers.join("、") ||
+        row.author_name ||
+        row.SingerName ||
+        row.Singer ||
+        row.singername ||
+        "";
+    let title = row.SongName || row.songname || row.FileName || row.filename || "";
+    if (!row.SongName && !row.songname && title.includes(" - ")) {
+        // 老接口 filename 是 "歌名 - 歌手"
+        title = title.split(" - ")[0];
+    }
+    const cover =
+        row.Image ||
+        row.AlbumImage ||
+        albumInfo.sizable_cover ||
+        albumInfo.cover ||
+        row.union_cover ||
+        "";
     return {
         id: `kugou-lite:${hash}`,
         source: "kugou-lite",
-        title: row.SongName || row.FileName || "未知歌曲",
-        artist: singers.join("、"),
-        album: row.AlbumName || "",
-        artwork: artworkOf(row.Image || row.AlbumImage, hash),
-        duration: (row.Duration || 0) * 1000,
+        title: title || "未知歌曲",
+        artist,
+        album: row.AlbumName || albumInfo.album_name || row.album_name || "",
+        artwork: artworkOf(cover, hash),
+        duration:
+            (row.Duration ||
+                row.timelength ||
+                audio.duration_128 ||
+                0) * (row.Duration ? 1000 : 1),
         rawId: hash,
         khash: hash,
-        albumId: row.AlbumID || row.AlbumId || 0,
-        albumAudioId: row.EMixSongID || row.MixSongID || 0,
+        albumId: row.AlbumID || row.AlbumId || row.album_id || 0,
+        albumAudioId:
+            row.EMixSongID ||
+            row.MixSongID ||
+            row.album_audio_id ||
+            row.audio_id ||
+            0,
     };
 }
 
@@ -498,7 +534,7 @@ async function getTopLists() {
                 source: "kugou-lite",
                 title: row.rankname || row.name || "酷狗榜单",
                 artist: "",
-                artwork: row.image || row.img || "",
+                artwork: artworkOf(row.imgurl || row.image || row.img || row.banner_9 || ""),
                 worksNum: row.songcount || 0,
                 rawId: String(row.rankid || row.rank_id || ""),
             })),
@@ -530,8 +566,13 @@ async function getTopListDetail(topListItem, page) {
         },
         headers: { "kg-tid": "369" },
     });
+    // /openapi/kmr/v2/rank/audio 的真实返回是 data.songlist
     const rows =
-        (data.data && (data.data.info || data.data.list || data.data.audios)) ||
+        (data.data &&
+            (data.data.songlist ||
+                data.data.info ||
+                data.data.list ||
+                data.data.audios)) ||
         [];
     return {
         isEnd: rows.length < 30,
@@ -562,6 +603,7 @@ async function getPlaylistInfo(playlist, page) {
     const songs =
         detail.songs ||
         detail.songlist ||
+        detail.audios ||
         (data.data && (data.data.songs || data.data.song_list)) ||
         [];
     const musicList = songs.map(row => toMusic(row)).filter(item => item.rawId);
@@ -603,11 +645,18 @@ async function getAlbumInfo(albumItem, page) {
 /* ------------------------------ 曲风 / 推荐歌单 ------------------------------ */
 
 async function getRecommendPlaylistTags() {
+    // 这个接口不要带 x-router：gateway 默认路由才对，带了会 404
     const data = await request("/pubsongs/v1/get_tags_by_type", {
         method: "POST",
         data: { tag_type: "collection", tag_id: 0, source: 3 },
     });
-    const tags = (data.data && (data.data.list || data.data.info)) || [];
+    // 返回是 data 直接数组，每个大类带 son 子标签
+    const roots = Array.isArray(data.data)
+        ? data.data
+        : (data.data && (data.data.list || data.data.info)) || [];
+    const tags = roots.flatMap(root =>
+        Array.isArray(root.son) && root.son.length ? root.son : [root],
+    );
     return {
         pinned: [],
         data: [
@@ -624,14 +673,18 @@ async function getRecommendPlaylistTags() {
 }
 
 async function getRecommendPlaylistsByTag(tag, page) {
-    const data = await request("/pubsongs/v2/get_list_by_tag", {
+    const cookie = userCookie();
+    const data = await request("/scene/v1/distribution/collection_list", {
         method: "POST",
         data: {
+            appid: APPID,
+            clientver: CLIENTVER,
+            token: cookie.token || "",
+            userid: Number(cookie.userid || 0),
             tag_id: tag.rawId || 0,
-            tag_type: "collection",
             page: page || 1,
-            pagesize: 30,
-            source: 3,
+            page_size: 30,
+            exposed_data: [],
         },
     });
     const rows =
@@ -645,7 +698,7 @@ async function getRecommendPlaylistsByTag(tag, page) {
 
 module.exports = {
     platform: "kugou-lite",
-    version: "1.0.2",
+    version: "1.0.3",
     author: "FreeTune",
     description: "酷狗音乐概念版音源（登录后免费听）",
     defaultSearchType: "music",

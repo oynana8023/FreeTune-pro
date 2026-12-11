@@ -635,6 +635,32 @@ export interface AccountInfo {
     vipEndTime: number;
 }
 
+/** 概念版会员详情：kugouvip 的 union vip 接口 */
+export async function fetchVipDetail(): Promise<{
+    vipType: number;
+    vipEndTime: number;
+} | null> {
+    const data = await request<any>('/v1/get_union_vip', {
+        baseURL: 'https://kugouvip.kugou.com',
+        withCookie: true,
+        params: { busi_type: 'concept' },
+    });
+    const body = data?.data?.data || data?.data || {};
+    const fields =
+        body.vip_list?.[0] ||
+        body.union_vip ||
+        body.info ||
+        body;
+    const vipEndTime = Number(
+        fields.vip_end_time || fields.vip_endtime || fields.end_time || 0,
+    );
+    const vipType = Number(fields.vip_type || fields.vipType || 0);
+    if (!vipEndTime && !vipType) {
+        return null;
+    }
+    return { vipType, vipEndTime };
+}
+
 export async function fetchAccount(): Promise<AccountInfo | null> {
     const cookie = readCookie();
     if (!cookie?.token) {
@@ -661,11 +687,21 @@ export async function fetchAccount(): Promise<AccountInfo | null> {
     if (!body || (!body.nickname && !body.userid && !body.vip_type)) {
         return null;
     }
+    let vipType = Number(body.vip_type || body.vipType || 0);
+    let vipEndTime = Number(body.vip_end_time || body.vipEndTime || 0);
+    if (!vipEndTime) {
+        // 概念版会员看联合会员接口（get_my_info 不带到期时间）
+        const vip = await fetchVipDetail().catch(() => null);
+        if (vip) {
+            vipType = vip.vipType || vipType;
+            vipEndTime = vip.vipEndTime || vipEndTime;
+        }
+    }
     return {
         userid: String(body.userid || cookie.userid || 0),
         nickname: body.nickname || body.info?.nickname || '',
-        vipType: Number(body.vip_type || body.vipType || 0),
-        vipEndTime: Number(body.vip_end_time || body.vipEndTime || 0),
+        vipType,
+        vipEndTime,
     };
 }
 
@@ -807,6 +843,10 @@ export async function dailyCheckIn(force = false): Promise<CheckInRecord> {
         if (data?.status === 1) {
             ok = true;
             messages.push('签到成功');
+        } else if (Number(data?.error_code) === 131001) {
+            // 131001 = 今日 VIP 已领取（正常，别当失败）
+            ok = true;
+            messages.push('今日已领取');
         } else {
             messages.push(
                 data?.error_msg ||
@@ -849,5 +889,5 @@ export const EXTENSION_SOURCE_URLS = [
     // raw.githubusercontent 不吃 CDN 缓存，优先走它，保证拿到最新插件
     'https://raw.githubusercontent.com/oynana8023/FreeTune-pro/main/plugins/kugou-lite.js',
     // jsDelivr @main 有小时级缓存，带 ?v= 兜底
-    'https://cdn.jsdelivr.net/gh/oynana8023/FreeTune-pro@main/plugins/kugou-lite.js?v=20261211c',
+    'https://cdn.jsdelivr.net/gh/oynana8023/FreeTune-pro@main/plugins/kugou-lite.js?v=20261211d',
 ];
