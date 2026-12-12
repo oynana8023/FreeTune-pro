@@ -334,70 +334,69 @@ function SheetsSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
 
         (async () => {
             /*
-             * 推荐歌单必须带「标签对象」调用：
-             * 旧实现直接塞 {title:"", id:""}，音源侧拿不到有效标签就直接返回空，
-             * 于是发现页永远显示「安装插件后展示」。这里改成先取标签列表、
-             * 用第一个真实标签去请求，标签拿不到时才退回空标签（仍兼容不返回标签的插件）。
+             * 推荐歌单必须带「标签对象」调用：旧实现塞空标签，音源侧直接返回空。
+             * 这里是「多插件」口径：按插件顺序逐个试，谁先给出非空歌单就用谁；
+             * 单个插件内部再按标签逐个试（限流/空分类都不会让整块消失）。
              */
-            const tags = await PluginManager.callPluginMethod<any>(
-                plugins[0]!,
-                ['getRecommendSheetTags', 'getRecommendPlaylistTags'],
-                [],
-                null,
-            ).catch(() => null);
-            // 音源实际返回两种形态（扁平 tag 数组 / 分组），统一归一化后再取第一个真实标签
-            const normalized = normalizeSheetTags(tags);
-            /**
-             * 候选标签：pinned 优先，然后所有标签，最后兜底空标签（音源按空标签返回它的默认推荐）。
-             * 音源对某些分类会返回空列表（接口限流 / 分类不存在），所以逐个试到有数据为止，
-             * 而不是第一个标签空着就整块消失。
-             */
-            const candidates = [
-                ...normalized.pinned,
-                ...normalized.flat,
-                { title: '', id: '' },
-            ].filter((tag, index, arr) => {
-                const key = String(tag?.id ?? tag?.title ?? '');
-                return (
-                    arr.findIndex(
-                        other =>
-                            String(other?.id ?? other?.title ?? '') === key,
-                    ) === index
-                );
-            });
-
             let sheetsResult: IMusic.IMusicSheetItemBase[] | null = null;
-            for (const tag of candidates.slice(0, 4)) {
-                try {
-                    // 旧协议 getRecommendSheetsByTag / 上游 getRecommendPlaylistsByTag
-                    const res = await withTimeout(
-                        Promise.resolve(
-                            PluginManager.callPluginMethod<any>(
-                                plugins[0]!,
-                                [
-                                    'getRecommendSheetsByTag',
-                                    'getRecommendPlaylistsByTag',
-                                ],
-                                [tag, 1],
-                                null,
-                            ),
-                        ),
-                        REQ_TIMEOUT,
-                        null,
+            let resultHash = '';
+            for (const plugin of plugins) {
+                if (sheetsResult) {
+                    break;
+                }
+                const tags = await PluginManager.callPluginMethod<any>(
+                    plugin,
+                    ['getRecommendSheetTags', 'getRecommendPlaylistTags'],
+                    [],
+                    null,
+                ).catch(() => null);
+                const normalized = normalizeSheetTags(tags);
+                const candidates = [
+                    ...normalized.pinned,
+                    ...normalized.flat,
+                    { title: '', id: '' },
+                ].filter((tag, index, arr) => {
+                    const key = String(tag?.id ?? tag?.title ?? '');
+                    return (
+                        arr.findIndex(
+                            other =>
+                                String(other?.id ?? other?.title ?? '') === key,
+                        ) === index
                     );
-                    if (res?.data?.length) {
-                        sheetsResult = res.data.slice(0, 8);
-                        break;
+                });
+
+                for (const tag of candidates.slice(0, 4)) {
+                    try {
+                        const res = await withTimeout(
+                            Promise.resolve(
+                                PluginManager.callPluginMethod<any>(
+                                    plugin,
+                                    [
+                                        'getRecommendSheetsByTag',
+                                        'getRecommendPlaylistsByTag',
+                                    ],
+                                    [tag, 1],
+                                    null,
+                                ),
+                            ),
+                            REQ_TIMEOUT,
+                            null,
+                        );
+                        if (res?.data?.length) {
+                            sheetsResult = res.data.slice(0, 8);
+                            resultHash = plugin.hash;
+                            break;
+                        }
+                    } catch {
+                        // 换下一个标签/插件
                     }
-                } catch {
-                    // 换下一个标签
                 }
             }
 
             if (sheetsResult) {
                 const data = {
                     sheets: sheetsResult,
-                    hash: plugins[0]!.hash,
+                    hash: resultHash,
                 } as SheetsCacheData;
                 writeDiscoverCache(cacheKey, data);
                 if (alive) {

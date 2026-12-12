@@ -813,22 +813,32 @@ export class SourceResolver {
         quality: QualityKey,
         deadline: number,
     ): Promise<Candidate | null> {
-        const priority = ['kugou-lite', 'netease'];
-        for (const platform of priority) {
-            if (platform === item.platform || Date.now() >= deadline) {
+        /*
+         * 跨源同曲换源：优先内置两家（酷狗概念版 → 网易云），
+         * 之后按插件列表顺序接上所有「能搜 + 能取链」的其它插件。
+         * 这样用户自己导入的任意插件也能参与兜底，不会因为不在预置名单里就永远不被尝试。
+         */
+        const preferred = ['kugou-lite', 'netease'];
+        const usable = this.#plugins
+            .getAll()
+            .filter(
+                p =>
+                    p.platform !== item.platform &&
+                    this.#plugins.isEnabled(p.platform) &&
+                    p.supportedMethods.has('search') &&
+                    p.supportedMethods.has('getMediaSource'),
+            );
+        const ordered = [
+            ...preferred
+                .map(name => usable.find(p => p.platform === name))
+                .filter((p): p is NonNullable<typeof p> => !!p),
+            ...usable.filter(p => !preferred.includes(p.platform)),
+        ];
+        for (const plugin of ordered) {
+            if (Date.now() >= deadline) {
                 continue;
             }
-            const plugin = this.#plugins
-                .getAll()
-                .find(p => p.platform === platform);
-            if (
-                !plugin ||
-                !this.#plugins.isEnabled(platform) ||
-                !plugin.supportedMethods.has('search') ||
-                !plugin.supportedMethods.has('getMediaSource')
-            ) {
-                continue;
-            }
+            const platform = plugin.platform;
             const query = similarSearchTitle(item);
             if (!query) {
                 continue;
