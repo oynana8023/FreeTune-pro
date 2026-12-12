@@ -9,6 +9,7 @@ import ConceptBackground from "@ft/base/conceptBackground";
 import StatusBar from "@ft/base/statusBar";
 import ThemeText from "@ft/base/themeText";
 import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
+import { getAuthProvider } from "@ft/core/authProvider";
 import { useI18N } from "@ft/i18n";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
@@ -23,8 +24,6 @@ import {
     dailyCheckIn,
     fetchAccount,
     lastCheckIn,
-    qrCreate,
-    qrPoll,
     readCookie,
     saveCookie,
     selfCheck,
@@ -122,18 +121,25 @@ export default function KugouLiteAccount() {
     const pollQr = useCallback(
         async (key: string) => {
             try {
-                const state = await qrPoll(key);
-                if (state.status === 4 && state.token) {
+                // 登录能力由桥决定：插件实现了协议四方法就走插件，否则回落内置实现
+                const state = await getAuthProvider("kugou-lite").qrPoll(key);
+                if (state.status === "success" && state.credential) {
                     stopPolling();
-                    await finishLogin(state.token, state.userid || "0");
+                    const credential = JSON.parse(state.credential) as {
+                        token?: string;
+                        userid?: string;
+                    };
+                    await finishLogin(credential.token ?? "", credential.userid || "0");
                     return;
                 }
-                if (state.status === 0) {
+                if (state.status === "expired") {
                     setQrPhase("expired");
                     stopPolling();
                     return;
                 }
-                setQrPhase(state.status === 2 ? "scan-confirm" : "waiting");
+                setQrPhase(
+                    state.status === "scanned" ? "scan-confirm" : "waiting",
+                );
             } catch {
                 // 网络抖动继续轮询
             }
@@ -150,9 +156,11 @@ export default function KugouLiteAccount() {
     const startQrLogin = useCallback(async () => {
         setQrPhase("loading");
         try {
-            const { key, content } = await qrCreate();
+            const { key, content } = await getAuthProvider(
+                "kugou-lite",
+            ).qrCreate();
             setQrKey(key);
-            setQrContent(content);
+            setQrContent(content ?? "");
             qrStartedAt.current = Date.now();
             setQrPhase("waiting");
             pollQr(key);

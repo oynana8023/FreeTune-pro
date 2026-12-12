@@ -162,11 +162,18 @@ App 行为：能力为 `0` 的入口**不渲染**（评论按钮、MV 入口、�
 ```js
 async getAuthStatus()            // → { loggedIn: boolean, nickname?: string, avatar?: string }
 async loginQrCreate()            // → { key: string, qrUrl?: string, qrImage?: string }
-async loginQrPoll(key)           // → { status: "waiting"|"scanned"|"success"|"failed", message?: string }
+async loginQrPoll(key)           // → { status, message?, credential? }
+                                 //   status: "waiting"|"scanned"|"success"|"failed"|"expired"
+                                 //   success 时必须给 credential（字符串，插件自定义格式）
 async logout()                   // → void
 ```
 
-没有实现这四个方法的包，App 不显示账号入口（不会再出现"点了没反应"）。
+约定：
+
+- `credential` 是登录成功后的凭据，App 原样落盘，重启后通过 `setup` 的 userVariables 回推插件，插件自己解析、自己用；
+- QR 二维码的绘制由 App 完成（`qrUrl` 或 `qrImage` 二选一），插件只管拿 key 和轮询状态；
+- App 侧有一层能力桥：四个方法齐全 → 走插件；不齐全 → 回落 App 内置的过渡实现（当前只有酷狗）。所以第三方包补齐四方法后，账号页会自动切到插件，App 不用发版；
+- 没有四方法的包，App 不显示账号入口（不会再出现"点了没反应"）。
 
 ## 7. 错误码与可诊断性
 
