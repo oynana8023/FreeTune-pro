@@ -13,7 +13,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
-import path from 'node:path';
 import vm from 'node:vm';
 
 const nodeRequire = createRequire(import.meta.url);
@@ -115,9 +114,9 @@ function looksLikeLx(src) {
     );
 }
 
-function checkPlugin(src, name) {
+function checkPlugin(src, fileLabel) {
     if (looksLikeLx(src)) {
-        checkLxSource(src, name);
+        checkLxSource(src, fileLabel);
         return;
     }
 
@@ -158,7 +157,7 @@ function checkPlugin(src, name) {
     sandbox.exports = sandbox.module.exports;
     let exported;
     try {
-        vm.runInNewContext(src, sandbox, { timeout: 3000, filename: name });
+        vm.runInNewContext(src, sandbox, { timeout: 3000, filename: fileLabel });
         exported = sandbox.module.exports?.default ?? sandbox.module.exports;
     } catch (e) {
         errors.push(`执行失败: ${e.message}`);
@@ -241,7 +240,7 @@ function checkPlugin(src, name) {
     infos.push(`文件大小: ${(src.length / 1024).toFixed(1)} KB`);
 }
 
-function checkLxSource(src, name) {
+function checkLxSource(src, fileLabel) {
     infos.push('识别为 LX / 落雪事件式源，将由 App 桥接为 lx-<hash> 插件');
     if (!/EVENT_NAMES|'request'|"request"/.test(src)) {
         errors.push('没有注册 request 事件处理（lx.on("request", ...)）');
