@@ -25,6 +25,7 @@ import * as Sharing from "expo-sharing";
 import React, { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
+import { diagnostics, ownerLabel } from "@/core/diagnostics";
 import { sessionLog } from "@/core/sessionLog";
 import { appVersion, os } from "@/infra/device";
 
@@ -80,8 +81,18 @@ export default function SessionLogPage() {
     const palette = useConceptPalette();
     // 日志对象原地追加，靠订阅计数触发重渲染
     const [, setVersion] = useState(0);
-    useEffect(() => sessionLog.subscribe(() => setVersion(v => v + 1)), []);
+    useEffect(
+        () =>
+            sessionLog.subscribe(() => setVersion(v => v + 1)),
+        [],
+    );
+    useEffect(
+        () =>
+            diagnostics.subscribe(() => setVersion(v => v + 1)),
+        [],
+    );
     const entries = [...sessionLog.getEntries()].sort((a, b) => b.at - a.at);
+    const diag = diagnostics.summary();
     const label = (tag: string) => {
         const key = TAG_KEY[tag];
         return key ? t(key as never) : tag;
@@ -142,6 +153,19 @@ export default function SessionLogPage() {
                         onPress: onExport,
                     },
                     {
+                        icon: "circle-stack",
+                        title: t("diag.copy"),
+                        onPress: async () => {
+                            await Clipboard.setStringAsync(
+                                diagnostics.formatReport({
+                                    version: appVersion,
+                                    platform: os,
+                                }),
+                            );
+                            Toast.success(t("diag.copied"));
+                        },
+                    },
+                    {
                         icon: "trash-outline",
                         title: t("sessionLog.clear"),
                         onPress: () => sessionLog.clear(),
@@ -150,6 +174,88 @@ export default function SessionLogPage() {
                 {t("errorLog.title")}
             </AppBar>
             <View style={styles.wrapper}>
+                <View style={[styles.diagCard, { borderColor: palette.divider }]}>
+                    <View style={styles.diagHead}>
+                        <ThemeText fontWeight="bold">
+                            {t("diag.title")}
+                        </ThemeText>
+                        <ThemeText
+                            style={[
+                                styles.diagTotal,
+                                { color: palette.textSecondary },
+                            ]}>
+                            {t("diag.total", { n: diag.total, f: diag.failures })}
+                        </ThemeText>
+                    </View>
+                    <View style={styles.diagChips}>
+                        {(
+                            [
+                            ["network", diag.byOwner.network, palette.warn],
+                            ["source", diag.byOwner.source, palette.accent],
+                            ["plugin", diag.byOwner.plugin, palette.text],
+                            ["app", diag.byOwner.app, palette.textSecondary],
+                            ] as const
+                        ).map(([owner, count, color]) => (
+                            <View
+                                key={owner}
+                                style={[
+                                    styles.diagChip,
+                                    { backgroundColor: palette.accentSoft },
+                                ]}>
+                                <ThemeText fontSize="description" style={{ color }}>
+                                    {`${ownerLabel(owner)} ${count}`}
+                                </ThemeText>
+                            </View>
+                        ))}
+                    </View>
+                    {diag.byPlugin.length ? (
+                        <ThemeText
+                            fontSize="description"
+                            style={[styles.diagLine, { color: palette.textSecondary }]}>
+                            {t("diag.pluginFail", {
+                                list: diag.byPlugin
+                                    .map(p => `${p.plugin}×${p.count}`)
+                                    .join("、"),
+                            })}
+                        </ThemeText>
+                    ) : null}
+                    {diag.byVendor.length ? (
+                        <ThemeText
+                            fontSize="description"
+                            style={[styles.diagLine, { color: palette.textSecondary }]}>
+                            {t("diag.health", {
+                                list: diag.byVendor
+                                    .map(
+                                        v =>
+                                            `${v.vendor} ${v.success}/${v.success + v.fail} · ${v.p95}ms`,
+                                    )
+                                    .join("；"),
+                            })}
+                        </ThemeText>
+                    ) : null}
+                    {diag.recent.length ? (
+                        <View style={styles.diagRecent}>
+                            <ThemeText fontSize="description" fontWeight="bold">
+                                {t("diag.recent")}
+                            </ThemeText>
+                            {diag.recent.slice(0, 5).map(span => (
+                                <ThemeText
+                                    key={span.id}
+                                    fontSize="description"
+                                    style={[
+                                        styles.diagLine,
+                                        { color: palette.textSecondary },
+                                    ]}>
+                                    {`[${span.layer}/${ownerLabel(span.owner)}] ${span.stage} ${
+                                        span.errorCode ?? ""
+                                    } · ${span.durationMs}ms${
+                                        span.detail ? ` · ${span.detail}` : ""
+                                    }`}
+                                </ThemeText>
+                            ))}
+                        </View>
+                    ) : null}
+                </View>
                 <ThemeText style={[styles.hint, { color: palette.textSecondary }]}>
                     {t("sessionLog.hint")}
                 </ThemeText>
@@ -189,6 +295,40 @@ const styles = responsiveStyles(() =>
             width: "100%",
             maxWidth: MAX_CONTENT_WIDTH,
             alignSelf: "center",
+        },
+        diagCard: {
+            marginHorizontal: rpx(24),
+            marginTop: rpx(8),
+            padding: rpx(16),
+            borderWidth: StyleSheet.hairlineWidth,
+            borderRadius: rpx(16),
+        },
+        diagHead: {
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+        },
+        diagTotal: {
+            fontSize: rpx(22),
+        },
+        diagChips: {
+            flexDirection: "row",
+            flexWrap: "wrap",
+            gap: rpx(8),
+            marginTop: rpx(10),
+        },
+        diagChip: {
+            paddingHorizontal: rpx(12),
+            paddingVertical: rpx(4),
+            borderRadius: rpx(999),
+        },
+        diagLine: {
+            fontSize: rpx(20),
+            lineHeight: rpx(28),
+            marginTop: rpx(8),
+        },
+        diagRecent: {
+            marginTop: rpx(6),
         },
         hint: {
             fontSize: rpx(22),

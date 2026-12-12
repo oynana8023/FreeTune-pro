@@ -20,9 +20,11 @@ import { routes } from "@ft/router/routes";
 import Theme from "@ft/theme";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useEffect, useMemo } from "react";
-import { useColorScheme } from "react-native";
+import { AppState, useColorScheme } from "react-native";
 
 import { useAppConfig } from "@/compat/appConfig";
+
+import { beginSession, endSession, warnIfAbnormal } from "@ft/core/crashGuard";
 
 import { Providers } from "./providers";
 
@@ -48,6 +50,21 @@ function SystemThemeSync() {
     return null;
 }
 
+/** 会话标记：启动时判断上次是否异常退出，切后台时标记正常结束 */
+function SessionGuard() {
+    useEffect(() => {
+        const state = beginSession();
+        warnIfAbnormal(state.abnormal);
+        const sub = AppState.addEventListener("change", next => {
+            if (next !== "active") {
+                endSession();
+            }
+        });
+        return () => sub.remove();
+    }, []);
+    return null;
+}
+
 function Root() {
     const desktop = useIsWideLayout();
 
@@ -63,6 +80,7 @@ function Root() {
 
     return (
         <Providers>
+            <SessionGuard />
             <SystemThemeSync />
             <ErrorBoundary>
                 <DesktopShell>

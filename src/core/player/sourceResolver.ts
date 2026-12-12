@@ -20,6 +20,7 @@ import {
     type ResolvedSource,
 } from './sourceCache';
 
+import { diagnostics } from '@/core/diagnostics';
 import type { IConfig } from '@/core/config';
 import type { IMediaMeta } from '@/core/mediaMeta';
 import type { IPluginManager, Plugin } from '@/core/plugin';
@@ -265,6 +266,23 @@ export class SourceResolver {
     }
 
     async resolve(
+        item: MusicItem,
+        quality: QualityKey,
+        opts?: ResolveOptions,
+    ): Promise<SourceOutcome> {
+        const startedAt = Date.now();
+        const outcome = await this.#resolveInner(item, quality, opts);
+        diagnostics.noteResolve({
+            ok: outcome.ok,
+            reason: outcome.ok ? undefined : outcome.reason,
+            vendor: String(item.platform ?? ""),
+            title: `${item.title ?? ""} · ${item.artist ?? ""}`,
+            durationMs: Date.now() - startedAt,
+        });
+        return outcome;
+    }
+
+    async #resolveInner(
         item: MusicItem,
         quality: QualityKey,
         opts?: ResolveOptions,

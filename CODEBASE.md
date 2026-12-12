@@ -39,3 +39,12 @@
 ## 来源判断铁律（2026-12-12）
 
 App 的 normalizer 会把每条的 `platform` 统一盖成插件标识（`kugou-lite`），所以**插件里不能拿 platform 判断来源**，只看 `id` 前缀和 `source`：`qq_*` → QQ，`ne_*`/`netease*` → 网易云，其余 → 酷狗。榜单详情、歌单详情、专辑详情、评论都按这条走；违反这条的现象是「点进 QQ/网易云榜单或专辑是空列表/出错啦」。
+
+## 诊断与异常（P0）
+
+- `src/core/diagnostics/index.ts`：span 记录、分层归属（L1~L5）、健康统计、人读摘要
+- 打点位置：`src/core/plugin/methods.ts`（所有插件方法调用）、`src/core/player/sourceResolver.ts`（播放解析结果）
+- `src/ft/core/crashGuard.ts`：上次会话是否异常退出（切后台才标记正常结束）
+- 页面：设置 → 关于 → 运行日志（顶部「诊断概览」，菜单可「复制诊断摘要」）
+
+排查口诀：先看归属标签——网络/源站/插件/软件，再点开单条看阶段与耗时。

@@ -14,9 +14,22 @@ async function callExtension(
     if (typeof fn !== 'function') {
         return null;
     }
+    const startedAt = Date.now();
     try {
-        return (await fn.apply(def, args)) ?? null;
-    } catch {
+        const result = (await fn.apply(def, args)) ?? null;
+        diagnostics.notePluginCall({
+            plugin: ctx.platform,
+            method: name,
+            durationMs: Date.now() - startedAt,
+        });
+        return result;
+    } catch (error) {
+        diagnostics.notePluginCall({
+            plugin: ctx.platform,
+            method: name,
+            durationMs: Date.now() - startedAt,
+            error,
+        });
         return null;
     }
 }
@@ -26,6 +39,8 @@ async function callExtension(
  * 单方法 = ensureLoaded() → 取 definition 方法（无则回退 deprecated 旧名）→ normalizeArgs → 调用 → normalizeResult / defaultResult
  * 只做规范化；缓存·重试·mediaMeta·本地歌词包在归口外（core/player·lyric·mediaMeta）
  */
+import { diagnostics } from '@/core/diagnostics';
+
 import {
     deprecatedMethodFallbacks,
     methodNormalizers,
@@ -96,10 +111,27 @@ async function callPluginMethod<R>(
             finalArgs,
         );
     }
-    const raw = (await fn.apply(def, finalArgs)) ?? spec.defaultResult();
-    return (
-        spec.normalizeResult ? spec.normalizeResult(raw, ctx.platform) : raw
-    ) as R;
+    const startedAt = Date.now();
+    try {
+        const raw = (await fn.apply(def, finalArgs)) ?? spec.defaultResult();
+        const result = (
+            spec.normalizeResult ? spec.normalizeResult(raw, ctx.platform) : raw
+        ) as R;
+        diagnostics.notePluginCall({
+            plugin: ctx.platform,
+            method,
+            durationMs: Date.now() - startedAt,
+        });
+        return result;
+    } catch (error) {
+        diagnostics.notePluginCall({
+            plugin: ctx.platform,
+            method,
+            durationMs: Date.now() - startedAt,
+            error,
+        });
+        throw error;
+    }
 }
 
 /** 装配类型化方法门面：外部调用点拿到 PluginMethods 的完整类型，归口内部统一走 callPluginMethod */
