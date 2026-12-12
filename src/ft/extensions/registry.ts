@@ -160,19 +160,44 @@ function gitHubRepoToRaw(path: string): { owner: string; repo: string; branch: s
     return { owner: parts[1] ?? '', repo: parts[2] ?? '', branch: parts[4] || 'main' };
 }
 
+/** Gitee 仓库地址 → 原始文件地址（https://gitee.com/o/r、/tree/branch） */
+function giteeRepoToRaw(path: string): { owner: string; repo: string; branch: string } | null {
+    const cleaned = path.replace(/https?:\/\//, '').replace(/\.git$/, '');
+    const parts = cleaned.split('/');
+    if (parts[0] !== 'gitee.com' || parts.length < 3) {
+        return null;
+    }
+    const tree = parts.indexOf('tree');
+    return {
+        owner: parts[1] ?? '',
+        repo: parts[2] ?? '',
+        branch: tree >= 0 ? parts[tree + 1] ?? '' : '',
+    };
+}
+
 /** 在线仓库导入：读仓库里的 plugins/manifest.json（找不到再试根目录 manifest.json） */
 export async function resolveRepoManifest(url: string): Promise<RemotePackage[]> {
-    const repo = gitHubRepoToRaw(url.trim());
-    if (!repo) {
+    const trimmed = url.trim();
+    const gitee = giteeRepoToRaw(trimmed);
+    const repo = gitee ? null : gitHubRepoToRaw(trimmed);
+    if (!gitee && !repo) {
         return [];
     }
-    const owner = repo.owner ?? '';
-    const branch = repo.branch || 'main';
-    const name = repo.repo ?? '';
-    const candidates = [
-        `https://raw.githubusercontent.com/${owner}/${name}/${branch}/plugins/manifest.json`,
-        `https://raw.githubusercontent.com/${owner}/${name}/${branch}/manifest.json`,
-    ];
+    const owner = (gitee ?? repo)?.owner ?? '';
+    const name = (gitee ?? repo)?.repo ?? '';
+    const branchNames = gitee
+        ? [gitee.branch || 'master', 'master', 'main']
+        : [(repo?.branch || 'main')];
+    const branch = branchNames[0] ?? 'master';
+    const candidates = gitee
+        ? branchNames.flatMap(b => [
+              `https://gitee.com/${owner}/${name}/raw/${b}/plugins/manifest.json`,
+              `https://gitee.com/${owner}/${name}/raw/${b}/manifest.json`,
+          ])
+        : [
+              `https://raw.githubusercontent.com/${owner}/${name}/${branchNames[0]}/plugins/manifest.json`,
+              `https://raw.githubusercontent.com/${owner}/${name}/${branchNames[0]}/manifest.json`,
+          ];
     for (const candidate of candidates) {
         try {
             const res = await fetch(candidate);
@@ -190,10 +215,15 @@ export async function resolveRepoManifest(url: string): Promise<RemotePackage[]>
                     desc: String(item.desc || ''),
                     abilities: Array.isArray(item.abilities) ? item.abilities : [],
                     version: String(item.version),
-                    urls: [
-                        `https://raw.githubusercontent.com/${owner}/${name}/${branch}/${dir}${item.file || item.platform + '.js'}`,
-                        `https://cdn.jsdelivr.net/gh/${owner}/${name}@${branch}/${dir}${item.file || item.platform + '.js'}?v=${item.version}`,
-                    ],
+                    urls: gitee
+                        ? [
+                              `https://gitee.com/${owner}/${name}/raw/${branch}/${dir}${item.file || item.platform + '.js'}`,
+                              `https://gitee.com/${owner}/${name}/raw/master/${dir}${item.file || item.platform + '.js'}`,
+                          ]
+                        : [
+                              `https://raw.githubusercontent.com/${owner}/${name}/${branch}/${dir}${item.file || item.platform + '.js'}`,
+                              `https://cdn.jsdelivr.net/gh/${owner}/${name}@${branch}/${dir}${item.file || item.platform + '.js'}?v=${item.version}`,
+                          ],
                     accountRoute: item.accountRoute,
                     vendors: Array.isArray(item.vendors) ? item.vendors : undefined,
                     sha256: typeof item.sha256 === 'string' ? item.sha256 : undefined,

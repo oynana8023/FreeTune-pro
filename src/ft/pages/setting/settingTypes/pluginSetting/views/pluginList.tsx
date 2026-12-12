@@ -6,6 +6,7 @@ import { IIconName } from "@ft/base/icon";
 import Loading from "@ft/base/loading";
 import { showDialog } from "@ft/components/dialogs/useDialog";
 import { showPanel } from "@ft/components/panels/usePanel";
+import { installPluginsFromZip } from "@ft/core/zipImport";
 import { useI18N } from "@ft/i18n";
 import { IInstallPluginResult } from "@ft/types/core/pluginManager";
 import { trace } from "@ft/utils/log";
@@ -18,8 +19,8 @@ import React, { useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 
 import Config from "@/compat/appConfig";
-import { resolveRepoManifest } from "@/ft/extensions/registry";
 import PluginManager, { useSortedPlugins } from "@/compat/pluginManager";
+import { resolveRepoManifest } from "@/ft/extensions/registry";
 
 
 import PluginItem from "../components/pluginItem";
@@ -76,7 +77,12 @@ export default function PluginList() {
             const results = await DocumentPicker.getDocumentAsync({
                 copyToCacheDirectory: true,
                 multiple: true,
-                type: ["application/javascript", "text/javascript"],
+                type: [
+                    "application/javascript",
+                    "text/javascript",
+                    "application/zip",
+                    "application/x-zip-compressed",
+                ],
             });
             if (results.canceled) {
                 // 用户取消
@@ -84,23 +90,46 @@ export default function PluginList() {
             }
             setLoading(true);
 
-            const installResults = await Promise.all(
-                results.assets.map(async it => {
-                    try {
-                        return await PluginManager.installPluginFromLocalFile(it.uri, {
-                            notCheckVersion: Config.getConfig(
-                                "basic.notCheckPluginVersion",
-                            ),
-                            useExpoFs: true,
-                        });
-                    } catch (e: any) {
-                        return {
-                            success: false,
-                            message: e?.message ?? t("plugin.unknownError"),
-                        } as IInstallPluginResult;
-                    }
-                }),
-            );
+            const installResults = (
+                await Promise.all(
+                    results.assets.map(async it => {
+                        // zip 包：解出所有 .js 逐个装，结果铺平
+                        if (/\.zip$/i.test(it.name ?? it.uri)) {
+                            try {
+                                return await installPluginsFromZip(it.uri);
+                            } catch (e: any) {
+                                return [
+                                    {
+                                        success: false,
+                                        message: String(e?.message ?? e),
+                                    } as IInstallPluginResult,
+                                ];
+                            }
+                        }
+                        try {
+                            const one =
+                                await PluginManager.installPluginFromLocalFile(
+                                    it.uri,
+                                    {
+                                        notCheckVersion: Config.getConfig(
+                                            "basic.notCheckPluginVersion",
+                                        ),
+                                        useExpoFs: true,
+                                    },
+                                );
+                            return [one];
+                        } catch (e: any) {
+                            return [
+                                {
+                                    success: false,
+                                    message:
+                                        e?.message ?? t("plugin.unknownError"),
+                                } as IInstallPluginResult,
+                            ];
+                        }
+                    }),
+                )
+            ).flat();
             // 检查真实安装结果，不能无条件提示"成功"——否则插件实际失败用户却被误导
             const failed = installResults.filter(r => !r.success);
             if (failed.length) {
@@ -134,7 +163,7 @@ export default function PluginList() {
 
                 const raw = text.trim();
                 const looksRepo =
-                    /github\.com|raw\.githubusercontent\.com/i.test(raw) &&
+                    /github\.com|raw\.githubusercontent\.com|gitee\.com/i.test(raw) &&
                     !/\.js(\?|$)/i.test(raw);
                 let result: IInstallPluginResult[] = [];
                 if (looksRepo) {

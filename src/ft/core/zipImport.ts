@@ -1,0 +1,80 @@
+/**
+ * zip 插件包导入
+ *
+ * 常见于别人打包好的「一个包多个 .js」：解出所有 .js 逐个安装，
+ * 单个失败不影响其它文件，结果按文件顺序返回。
+ * 只在本地文件路径上工作（网络 zip 先落盘再走同一条路）。
+ */
+import { readFile } from "@dr.pogodin/react-native-fs";
+import JSZip from "jszip";
+
+import PluginManager from "@/compat/pluginManager";
+
+import type { IInstallPluginResult } from "@ft/types/core/pluginManager";
+
+const MAX_FILE_BYTES = 4 * 1024 * 1024;
+
+export async function installPluginsFromZip(
+    path: string,
+): Promise<IInstallPluginResult[]> {
+    let zip: JSZip;
+    try {
+        const base64 = await readFile(path, "base64");
+        zip = await JSZip.loadAsync(base64, { base64: true });
+    } catch (e: any) {
+        return [
+            {
+                success: false,
+                message: `压缩包打不开：${String(e?.message ?? e)}`,
+                pluginUrl: path,
+            },
+        ];
+    }
+
+    const entries = Object.values(zip.files).filter(
+        f => !f.dir && f.name.toLowerCase().endsWith(".js"),
+    );
+    if (!entries.length) {
+        return [
+            { success: false, message: "压缩包里没有 .js 插件文件", pluginUrl: path },
+        ];
+    }
+
+    const results: IInstallPluginResult[] = [];
+    for (const entry of entries) {
+        let text: string;
+        try {
+            const blob = await entry.async("uint8array");
+            if (blob.byteLength > MAX_FILE_BYTES) {
+                results.push({
+                    success: false,
+                    message: `${entry.name} 超过 4MB，已跳过`,
+                    pluginUrl: `${path}#${entry.name}`,
+                });
+                continue;
+            }
+            text = await entry.async("string");
+        } catch (e: any) {
+            results.push({
+                success: false,
+                message: `${entry.name} 读取失败：${String(e?.message ?? e)}`,
+                pluginUrl: `${path}#${entry.name}`,
+            });
+            continue;
+        }
+        try {
+            const one = await PluginManager.installPluginFromSource(
+                text,
+                `${path}#${entry.name}`,
+            );
+            results.push(one);
+        } catch (e: any) {
+            results.push({
+                success: false,
+                message: String(e?.message ?? e),
+                pluginUrl: `${path}#${entry.name}`,
+            });
+        }
+    }
+    return results;
+}

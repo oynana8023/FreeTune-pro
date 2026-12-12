@@ -14,9 +14,9 @@
  */
 import CryptoJS from 'crypto-js';
 
+import type { PluginMethods } from './types';
 import type { PluginDefinition } from '@/types';
 
-import type { PluginMethods } from './types';
 
 const INIT_TIMEOUT_MS = 1800;
 
@@ -167,7 +167,7 @@ function urlOf(result: any): string | undefined {
 
 export function compileLxSource(
     source: string,
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+     
     _env?: unknown,
 ): { definition: PluginDefinition; supportedMethods: string[] } {
     const runtime = createRuntime();
