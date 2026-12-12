@@ -14,7 +14,8 @@
     "clean": "react-native clean --include android",
     "build-android": "react-native build-android --tasks assembleRelease",
     "connect-mumu": "adb kill-server & adb connect localhost:7555",
-    "prepare": "husky"
+    "prepare": "husky",
+    "check:plugin": "node scripts/check-plugin.mjs"
   },
   "dependencies": {
     "@dr.pogodin/react-native-fs": "~2.40.4",
