@@ -5,9 +5,11 @@
  * 且本地存有上一版源码（prev-<platform>.js），就自动回退，并提示用户。
  * 一版只回退一次，避免来回抖。
  */
-import { diagnostics as Diagnostics } from "@/core/diagnostics";
 import { rollbackPackage } from "@ft/extensions/installer";
+import i18n from "@ft/i18n";
 import Toast from "@ft/utils/toast";
+
+import { diagnostics as Diagnostics } from "@/core/diagnostics";
 
 const FAIL_WINDOW_MS = 10 * 60 * 1000;
 const FAIL_THRESHOLD = 3;
@@ -38,7 +40,9 @@ async function evaluate(platform: string) {
     rolledBack.add(platform);
     failures.delete(platform);
     const ok = await rollbackPackage(platform);
-    Toast.warn(ok ? "插件连续出错，已自动回退到上一版" : "插件连续出错，但本地没有可回退的版本");
+    Toast.warn(
+        i18n.t(ok ? "pluginCheck.rollbackOk" : "pluginCheck.rollbackNone"),
+    );
 }
 
 export function startPluginWatchdog(): () => void {

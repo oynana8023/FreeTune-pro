@@ -13,6 +13,7 @@ import Icon from "@ft/base/icon";
 import StatusBar from "@ft/base/statusBar";
 import ThemeText from "@ft/base/themeText";
 import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
+import { getLastProbe, runPluginProbe } from "@ft/core/pluginProbe";
 import { useI18N } from "@ft/i18n";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import globalStyle from "@ft/tokens/globalStyle";
@@ -26,7 +27,6 @@ import React, { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { diagnostics, ownerLabel } from "@/core/diagnostics";
-import { getLastProbe, runPluginProbe } from "@ft/core/pluginProbe";
 import { sessionLog } from "@/core/sessionLog";
 import { appVersion, os } from "@/infra/device";
 
@@ -81,21 +81,21 @@ export default function SessionLogPage() {
     const [probe, setProbe] = React.useState(() => getLastProbe());
     const [probing, setProbing] = React.useState(false);
 
+    const { t } = useI18N();
     const onProbe = React.useCallback(async () => {
         setProbing(true);
         try {
             const report = await runPluginProbe();
             setProbe(report);
             Toast.success(
-                report?.pass ? "体检通过" : "体检发现失败项，详见下方",
+                t(report?.pass ? "pluginCheck.pass" : "pluginCheck.fail"),
             );
         } catch (e: any) {
             Toast.warn(String(e?.message || e));
         } finally {
             setProbing(false);
         }
-    }, []);
-    const { t } = useI18N();
+    }, [t]);
     const palette = useConceptPalette();
     // 日志对象原地追加，靠订阅计数触发重渲染
     const [, setVersion] = useState(0);

@@ -9,6 +9,7 @@ import {
     toLegacyPlugin,
     toRawPlugin,
 } from '@ft/core/legacyPlugin';
+import i18n from '@ft/i18n';
 import { useEffect, useMemo, useReducer } from 'react';
 
 import { hasPluginAbility } from '@/compat/pluginAbility';
@@ -177,11 +178,11 @@ const pluginManagerCompat = {
         try {
             const text = await readFile(path, 'utf8');
             const result = await pluginManager.installFromSource(text, path);
-            const legacy = toLegacyInstallResult(result, path);
-            if (legacy.success && result?.ok && !result.skipped) {
-                legacy.message = capabilitySummary(result.platform);
+            const legacyResult = toLegacyInstallResult(result, path);
+            if (legacyResult.success && result?.ok && !result.skipped) {
+                legacyResult.message = capabilitySummary(result.platform);
             }
-            return legacy;
+            return legacyResult;
         } catch {
             const results = await pluginManager.installFromFile(path);
             return toLegacyInstallResult(results[0], path);
@@ -214,11 +215,11 @@ const pluginManagerCompat = {
             }
             const text = await res.text();
             const result = await pluginManager.installFromSource(text, url);
-            const legacy = toLegacyInstallResult(result, url);
-            if (legacy.success && result?.ok && !result.skipped) {
-                legacy.message = capabilitySummary(result.platform);
+            const legacyResult = toLegacyInstallResult(result, url);
+            if (legacyResult.success && result?.ok && !result.skipped) {
+                legacyResult.message = capabilitySummary(result.platform);
             }
-            return legacy;
+            return legacyResult;
         } catch {
             const results = await pluginManager.installFromUrl(url);
             return toLegacyInstallResult(results[0], url);
@@ -339,19 +340,24 @@ function capabilitySummary(platform: string): string {
     }
     const methods = plugin.methods as unknown as Record<string, unknown>;
     const pick = (key: string) => (typeof methods?.[key] === 'function');
+    const label = (key: string) => i18n.t(`plugin.capability.${key}` as never);
     const parts: string[] = [];
-    if (pick('search')) parts.push('搜索');
-    if (pick('getTopLists')) parts.push('榜单');
-    if (pick('getMediaSource')) parts.push('播放');
-    if (pick('getLyric')) parts.push('歌词');
-    if (pick('getMusicComments')) parts.push('评论');
-    if (pick('getMusicMVs') || pick('getVideoUrl')) parts.push('MV');
-    if (pick('getAlbumInfo')) parts.push('专辑');
-    if (pick('getMusicSheetInfo') || pick('getRecommendSheetsByTag')) parts.push('歌单');
+    if (pick('search')) parts.push(label('search'));
+    if (pick('getTopLists')) parts.push(label('rank'));
+    if (pick('getMediaSource')) parts.push(label('play'));
+    if (pick('getLyric')) parts.push(label('lyric'));
+    if (pick('getMusicComments')) parts.push(label('comment'));
+    if (pick('getMusicMVs') || pick('getVideoUrl')) parts.push(label('mv'));
+    if (pick('getAlbumInfo')) parts.push(label('album'));
+    if (pick('getMusicSheetInfo') || pick('getRecommendSheetsByTag')) parts.push(label('sheet'));
     const missing: string[] = [];
-    if (!pick('search')) missing.push('搜索');
-    if (!pick('getMediaSource')) missing.push('播放');
-    return `能力：${parts.join('/') || '无'}${missing.length ? `（缺 ${missing.join('/')}）` : ''}`;
+    if (!pick('search')) missing.push(label('search'));
+    if (!pick('getMediaSource')) missing.push(label('play'));
+    const list = parts.join('/');
+    const tail = missing.length
+        ? i18n.t("plugin.capability.missing", { list: missing.join('/') })
+        : '';
+    return i18n.t("plugin.capability", { list }) + tail;
 }
 
 function toLegacyInstallResult(

@@ -14,6 +14,25 @@ export interface ILanguageData {
     "diag.probeRun": string;
     "diag.probeRunning": string;
     "diag.probeNone": string;
+    "pluginCheck.pass": string;
+    "pluginCheck.fail": string;
+    "pluginCheck.rollbackOk": string;
+    "pluginCheck.rollbackNone": string;
+    "comments.vendorUnsupported": string;
+    "plugin.zip.bad": string;
+    "plugin.zip.empty": string;
+    "plugin.zip.tooLarge": string;
+    "plugin.zip.readFail": string;
+    "plugin.capability": string;
+    "plugin.capability.missing": string;
+    "plugin.capability.search": string;
+    "plugin.capability.rank": string;
+    "plugin.capability.play": string;
+    "plugin.capability.lyric": string;
+    "plugin.capability.comment": string;
+    "plugin.capability.mv": string;
+    "plugin.capability.album": string;
+    "plugin.capability.sheet": string;
 
     // 通用词汇
     "common.setting": string; // 设置

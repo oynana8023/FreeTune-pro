@@ -6,6 +6,7 @@
  * 只在本地文件路径上工作（网络 zip 先落盘再走同一条路）。
  */
 import { readFile } from "@dr.pogodin/react-native-fs";
+import i18n from "@ft/i18n";
 import JSZip from "jszip";
 
 import PluginManager from "@/compat/pluginManager";
@@ -25,7 +26,7 @@ export async function installPluginsFromZip(
         return [
             {
                 success: false,
-                message: `压缩包打不开：${String(e?.message ?? e)}`,
+                message: i18n.t("plugin.zip.bad", { reason: String(e?.message ?? e) }),
                 pluginUrl: path,
             },
         ];
@@ -36,7 +37,11 @@ export async function installPluginsFromZip(
     );
     if (!entries.length) {
         return [
-            { success: false, message: "压缩包里没有 .js 插件文件", pluginUrl: path },
+            {
+            success: false,
+            message: i18n.t("plugin.zip.empty"),
+            pluginUrl: path,
+        },
         ];
     }
 
@@ -48,7 +53,7 @@ export async function installPluginsFromZip(
             if (blob.byteLength > MAX_FILE_BYTES) {
                 results.push({
                     success: false,
-                    message: `${entry.name} 超过 4MB，已跳过`,
+                    message: i18n.t("plugin.zip.tooLarge", { name: entry.name }),
                     pluginUrl: `${path}#${entry.name}`,
                 });
                 continue;
@@ -57,7 +62,10 @@ export async function installPluginsFromZip(
         } catch (e: any) {
             results.push({
                 success: false,
-                message: `${entry.name} 读取失败：${String(e?.message ?? e)}`,
+                message: i18n.t("plugin.zip.readFail", {
+                    name: entry.name,
+                    reason: String(e?.message ?? e),
+                }),
                 pluginUrl: `${path}#${entry.name}`,
             });
             continue;
