@@ -172,7 +172,7 @@ export default function PluginList() {
                     const pkgs = await resolveRepoManifest(raw);
                     if (pkgs.length) {
                         for (const pkg of pkgs) {
-                            const one = await installPluginFromUrl(pkg.urls[0] ?? '').catch(() => []);
+                            const one = await installPluginFromUrl(pkg.urls?.[0] ?? '').catch(() => []);
                             result.push(...one);
                         }
                     } else {

@@ -1,8 +1,8 @@
 /**
- * 扩展包仓库清单（主程序只放“下载地址 + 元信息”，不内置任何音源源码/凭据）
+ * 扩展包元信息（仅用于界面展示与能力声明，主程序不内置任何源码/凭据）
  *
- * 每个包里可以带多种能力：播放源、评论源、歌词源、榜单/歌单源。
- * 引擎按插件声明的方法自动识别能力，所以“一个包全能”和“按能力拆包”都能装。
+ * 空壳原则：App 里不存任何第三方包的下载地址。用户要么从作者处拿 .js 文件本地导入，
+ * 要么自己贴仓库地址（github/gitee）走「导入」流程，App 不主动发起任何分发请求。
  */
 /** 协议 v2：包内平台与能力声明 */
 export interface VendorAbilities {
@@ -35,28 +35,17 @@ export interface ExtensionPackage {
     /** 能力标签，仅用于展示 */
     abilities: string[];
     version: string;
-    /** 下载源，按顺序尝试（国内镜像 + CDN 兜底） */
-    urls: string[];
+    /**
+     * 下载源：仅当用户自己提供仓库地址时才有值。
+     * 主程序内置条目一律不填，保证 App 里没有任何预置分发链接。
+     */
+    urls?: string[];
     /** 装好后可进的账号/设置页路由名，没有登录需求就不填 */
     accountRoute?: string;
     /** 协议 v2：包内平台能力矩阵；缺省表示按插件级能力处理（兼容 v1） */
     vendors?: VendorDeclaration[];
     /** 源码 sha256（低 64 位十六进制）；清单给了就校验，不给就跳过 */
     sha256?: string;
-}
-
-const RAW = 'https://raw.githubusercontent.com/oynana8023/FreeTune-pro/main/plugins';
-const CDN = 'https://cdn.jsdelivr.net/gh/oynana8023/FreeTune-pro@main/plugins';
-const MIRROR = 'https://ghproxy.net/https://raw.githubusercontent.com/oynana8023/FreeTune-pro/main/plugins';
-
-function sources(file: string, cacheKey: string): string[] {
-    // 国内网络 raw 常超时；CDN 通常最快，镜像次之，raw 兜底。
-    // 每个源在 installer 里最多等 8s，三个源串下来仍能在半分钟内给出结论。
-    return [
-        `${CDN}/${file}?v=${cacheKey}`,
-        `${MIRROR}/${file}`,
-        `${RAW}/${file}`,
-    ];
 }
 
 export const EXTENSION_PACKAGES: ExtensionPackage[] = [
@@ -87,63 +76,13 @@ export const EXTENSION_PACKAGES: ExtensionPackage[] = [
             },
         ],
         version: '3.2.0',
-        sha256: '69fbc7399ceb782ba4817b422e31d1c94543f39a9e066bdaadbeeb31b2b26548',
-        urls: sources('kugou-lite.js', '3.2.0'),
         accountRoute: 'kugou-account',
     },
 ];
 
-/**
- * 远程清单：驱动「插件在线更新」。
- * 只要仓库里的 manifest.json 版本号变了，App 下次启动就会自动拉新插件，
- * 以后改接口/加平台都只动插件 + 清单，不用重新编译安装包。
- */
-const MANIFEST_URLS = [
-    `${MIRROR}/manifest.json`,
-    `${CDN}/manifest.json?v=${Date.now()}`,
-    `${RAW}/manifest.json`,
-];
-
+/** 用户自己导入的仓库清单条目（urls 由用户提供的仓库地址派生） */
 export interface RemotePackage extends ExtensionPackage {
     file?: string;
-}
-
-export async function fetchRemoteManifest(): Promise<RemotePackage[]> {
-    for (const url of MANIFEST_URLS) {
-        try {
-            const res = await fetch(url);
-            if (!res.ok) {
-                continue;
-            }
-            const text = await res.text();
-            const json = JSON.parse(text);
-            const list = Array.isArray(json?.packages) ? json.packages : [];
-            const mapped: RemotePackage[] = list
-                .filter((item: any) => item && item.platform && item.version)
-                .map((item: any) => ({
-                    id: String(item.id || item.platform),
-                    platform: String(item.platform),
-                    name: String(item.name || item.platform),
-                    desc: String(item.desc || ''),
-                    abilities: Array.isArray(item.abilities) ? item.abilities : [],
-                    version: String(item.version),
-                    urls: sources(
-                    String(item.file || `${item.platform}.js`),
-                    String(item.version),
-                ),
-                    accountRoute: item.accountRoute,
-                    vendors: Array.isArray(item.vendors) ? item.vendors : undefined,
-                    sha256: typeof item.sha256 === 'string' ? item.sha256 : undefined,
-                    file: item.file,
-                }));
-            if (mapped.length) {
-                return mapped;
-            }
-        } catch {
-            // 下一个源
-        }
-    }
-    return [];
 }
 
 /** 把「GitHub 仓库地址」解析成 raw 清单地址（支持 https://github.com/o/r、/tree/branch） */

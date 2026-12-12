@@ -1,8 +1,10 @@
 /**
  * 扩展包页（设置 → 扩展包）
  *
- * 主程序默认不带任何第三方音源；这里列出可下载的扩展包，装完才出现对应能力。
- * 装 = 从网络拉插件源码安装（主程序不内置源码），卸 = 插件源码 + 登录凭据一并清掉。
+ * 空壳原则：这里既不带源码，也不带任何预置下载地址。
+ * 页面只负责两件事——展示已装/未装状态、给一个「导入」入口；
+ * 具体怎么拿到包（本地 .js/.zip、作者给的仓库地址）由用户自己决定。
+ * 卸载 = 插件源码 + 登录凭据 + 插件变量一并清掉。
  */
 import AppBar from '@ft/base/appBar';
 import ConceptBackground from '@ft/base/conceptBackground';
@@ -16,16 +18,10 @@ import { useConceptPalette } from '@ft/tokens/conceptTokens';
 import rpx, { responsiveStyles } from '@ft/utils/rpx';
 import Toast from '@ft/utils/toast';
 import React, { useCallback, useState } from 'react';
-import {
-    ActivityIndicator,
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    View,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import pluginManager from '@/compat/pluginManager';
 import {
-    installPackage,
     uninstallPackage,
     usePackageInstalled,
 } from '@/ft/extensions/installer';
@@ -41,25 +37,16 @@ function PackageCard({
     onChanged: () => void;
 }) {
     const installed = usePackageInstalled(pkg.platform);
+    // 版本取已装插件的真实版本：用户自己导入的包可能比内置元信息描述更新
+    const installedVersion = pluginManager.getByPlatform(pkg.platform)?.version;
     const navigate = useNavigate();
     const [busy, setBusy] = useState(false);
-    // 失败原因留在卡片上，不只弹一下 Toast：用户切个 App 回来就看不到原因了，
-    // 于是只剩「按钮一直在转」这种无从判断的现象。
     const [error, setError] = useState('');
 
-    const handleInstall = useCallback(async () => {
-        setBusy(true);
-        setError('');
-        try {
-            const result = await installPackage(pkg);
-            Toast.success(result.message);
-            onChanged();
-        } catch (err) {
-            setError((err as Error).message || '下载失败');
-        } finally {
-            setBusy(false);
-        }
-    }, [onChanged, pkg]);
+    /** 导入而不是下载：跳插件页，那里支持本地文件 / zip / 仓库地址三种导入 */
+    const goImport = useCallback(() => {
+        navigate(ROUTE_PATH.SETTING, { type: 'plugin' });
+    }, [navigate]);
 
     const handleUninstall = useCallback(() => {
         showDialog('SimpleDialog', {
@@ -71,8 +58,8 @@ function PackageCard({
                     await uninstallPackage(pkg);
                     Toast.success(`${pkg.name} 已卸载，未保留任何数据`);
                     onChanged();
-                } catch (error) {
-                    setError((error as Error).message);
+                } catch (err) {
+                    setError((err as Error).message);
                 } finally {
                     setBusy(false);
                 }
@@ -107,7 +94,9 @@ function PackageCard({
                             },
                         ]}
                     >
-                        {installed ? `已安装 · v${pkg.version}` : '未安装'}
+                        {installed
+                            ? `已安装 · v${installedVersion ?? pkg.version}`
+                            : '未安装'}
                     </ThemeText>
                 </View>
             </View>
@@ -168,38 +157,41 @@ function PackageCard({
                     </Pressable>
                 </View>
             ) : (
-                <Pressable
-                    disabled={busy}
-                    onPress={handleInstall}
-                    style={[
-                        styles.primaryBtn,
-                        {
-                            backgroundColor: palette.accent,
-                            opacity: busy ? 0.6 : 1,
-                        },
-                    ]}
-                >
-                    {busy ? (
-                        <ActivityIndicator size="small" color="#fff" />
-                    ) : (
+                <View style={styles.actions}>
+                    <Pressable
+                        onPress={goImport}
+                        style={[
+                            styles.primaryBtn,
+                            { backgroundColor: palette.accent },
+                        ]}
+                    >
                         <ThemeText style={styles.primaryText}>
-                            下载并启用
+                            去导入扩展包
                         </ThemeText>
-                    )}
-                </Pressable>
+                    </Pressable>
+                </View>
             )}
+
+            {!installed ? (
+                <ThemeText
+                    style={[styles.tip, { color: palette.textTertiary }]}
+                >
+                    本应用不提供下载地址：把作者给的 .js / .zip
+                    放进手机，或用作者仓库地址在插件页导入。
+                </ThemeText>
+            ) : null}
 
             {error ? (
                 <ThemeText
                     style={[styles.errorText, { color: palette.textSecondary }]}
                 >
-                    下载失败：{error}（换个网络或稍后重试）
+                    操作失败：{error}
                 </ThemeText>
             ) : null}
             {installed ? (
-                <Pressable disabled={busy} onPress={handleInstall}>
+                <Pressable disabled={busy} onPress={goImport}>
                     <ThemeText style={[styles.link, { color: palette.accent }]}>
-                        重新下载最新版
+                        导入新版（覆盖安装）
                     </ThemeText>
                 </Pressable>
             ) : null}
@@ -223,7 +215,7 @@ export default function Extensions() {
                 <ThemeText
                     style={[styles.tip, { color: palette.textTertiary }]}
                 >
-                    主程序不内置任何音源。下面每个包安装后才生效，卸载即彻底删除。
+                    主程序不内置任何音源，也不提供下载地址。扩展包由你自己获取并导入，装完才生效，卸载即彻底删除。
                 </ThemeText>
                 {EXTENSION_PACKAGES.map(pkg => (
                     <PackageCard
