@@ -22,6 +22,8 @@ import { appVersion, os } from '@/infra/device';
 
 import { deprecatedMethodFallbacks } from './normalizer';
 
+import { compileLxSource, looksLikeLxSource } from './lxAdapter';
+
 import type { PluginMethods } from './types';
 import type { PluginDefinition } from '@/types';
 
@@ -269,6 +271,10 @@ type PluginFactory = (
  * @throws 源码语法错 / 求值抛错 / 无有效 platform 时抛
  */
 export function compile(source: string, env: SandboxEnv): CompileResult {
+    // LX（落雪）事件式源：形态完全不同，先走桥接（包成只含取链/歌词的插件）
+    if (looksLikeLxSource(source)) {
+        return compileLxSource(source, env) as unknown as CompileResult;
+    }
     const module_: { exports: unknown } = { exports: {} };
     const process_ = {
         platform: env.os,

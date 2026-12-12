@@ -195,7 +195,7 @@ async logout()                   // → void
 | --- | --- |
 | FreeTune / MusicFree 单对象插件（`module.exports = { platform, version, ...方法 }`） | 直接导入，按方法存在性自动得出能力摘要，导入成功提示"能力：搜索/榜单/播放…" |
 | 订阅清单 `{ "plugins": [{ "url": ... }] }` | 逐个导入，失败的单独列原因 |
-| LX / 落雪事件式源（`globalThis.lx` + `request` 事件，无 `module.exports`） | **明确拒装**并提示"只提供取链，当前版本暂不支持直接导入"，不写入任何文件 |
+| LX / 落雪事件式源（`globalThis.lx` + `request` 事件，无 `module.exports`） | 由 App 内置桥接包成插件（platform 为 `lx-<源码 hash>`），能力只含取链/歌词；**仅酷狗曲目**可用（依赖 32 位 hash 映射），网易云/QQ 曲目会明确报"缺少 hash 映射" |
 | 只有播放取链、没有搜索/榜单的"纯取链"源 | 允许安装；能力摘要显示"（缺 搜索）"，只在播放兜底链里参与 |
 
 判定一律基于源码文本特征，不看域名后缀：`.js` 也可能是网页，反过来短链也可能直接给源码。

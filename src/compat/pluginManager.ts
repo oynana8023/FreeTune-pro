@@ -176,10 +176,6 @@ const pluginManagerCompat = {
     ): Promise<IInstallPluginResult> {
         try {
             const text = await readFile(path, 'utf8');
-            const blocked = detectUnsupportedSource(text);
-            if (blocked) {
-                return { success: false, message: blocked, pluginUrl: path };
-            }
             const result = await pluginManager.installFromSource(text, path);
             const legacy = toLegacyInstallResult(result, path);
             if (legacy.success && result?.ok && !result.skipped) {
@@ -217,10 +213,6 @@ const pluginManagerCompat = {
                 return toLegacyInstallResult(results[0], url);
             }
             const text = await res.text();
-            const blocked = detectUnsupportedSource(text);
-            if (blocked) {
-                return { success: false, message: blocked, pluginUrl: url };
-            }
             const result = await pluginManager.installFromSource(text, url);
             const legacy = toLegacyInstallResult(result, url);
             if (legacy.success && result?.ok && !result.skipped) {
@@ -339,15 +331,6 @@ export function usePluginEnabled(key: PluginKey | ILegacyPlugin): boolean {
 export { usePluginEnabled as usePluginEnabledCompat };
 
 /** 上游 InstallResult → 旧 IInstallPluginResult */
-/** 不认识的非标准源特征：装进来也只会是一个"空壳"，提前给出明确原因 */
-function detectUnsupportedSource(source: string): string | undefined {
-    const text = source.slice(0, 4000);
-    if (/globalThis\.lx|\blx\.on\(|lx\.EVENT_NAMES|request\s*:\s*function/.test(text) && !/module\.exports\s*=/.test(text)) {
-        return 'LX/落雪事件式源只提供取链，当前版本暂不支持直接导入';
-    }
-    return undefined;
-}
-
 /** 已装插件的能力摘要，导入成功后直接告诉用户"这个源能干什么" */
 function capabilitySummary(platform: string): string {
     const plugin = pluginManager.getByPlatform(platform);
