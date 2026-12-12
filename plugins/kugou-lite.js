@@ -866,27 +866,77 @@ function neSameSong(item, row) {
     return a === b || a.includes(b) || b.includes(a);
 }
 
+/** 网易云搜索兜底：官方 search 接在数据中心 IP/风控下会回 -462，这里再走一层公开检索 */
+async function neSearchViaVkeys(keyword) {
+    try {
+        const res = await axios({
+            url: "https://api.vkeys.cn/v2/music/netease",
+            method: "GET",
+            params: { word: keyword },
+            timeout: 12000,
+            headers: { "User-Agent": NE_UA },
+            validateStatus: () => true,
+        });
+        const rows = (res.data && res.data.data) || [];
+        return rows
+            .filter(row => row && row.id && row.song)
+            .map(row => ({ id: row.id, name: row.song, artists: [{ name: row.singer || "" }], vkeys: true }));
+    } catch (e) {
+        return [];
+    }
+}
+
 async function neSearchSongId(item) {
     const title = String(item.title || "").trim();
     if (!title) return null;
     const artist = String(item.artist || "").split(/[、,，/]/)[0].trim();
     const keyword = `${title} ${artist}`.trim();
-    const body = `s=${encodeURIComponent(keyword)}&type=1&offset=0&limit=10&total=true`;
-    const data = await neHttp("/api/search/get/web", {
-        method: "POST",
-        params: { s: keyword, type: 1, offset: 0, limit: 10, total: true },
-        data: body,
-    });
-    const songs = (data && data.result && data.result.songs) || [];
+    let songs = [];
+    try {
+        const body = `s=${encodeURIComponent(keyword)}&type=1&offset=0&limit=10&total=true`;
+        const data = await neHttp("/api/search/get/web", {
+            method: "POST",
+            params: { s: keyword, type: 1, offset: 0, limit: 10, total: true },
+            data: body,
+        });
+        songs = (data && data.result && data.result.songs) || [];
+    } catch (e) {
+        songs = [];
+    }
+    if (!songs.length) {
+        songs = await neSearchViaVkeys(keyword);
+    }
     const hit = songs.find(row => neSameSong(item, row));
     return hit ? hit.id : null;
 }
 
 /** 播放兜底：只在网易云有同一首歌时才给链，没有就返回 null（上层判断无原声） */
+async function neMetingUrl(id) {
+    try {
+        const res = await axios({
+            url: "https://api.injahow.cn/meting/",
+            method: "GET",
+            params: { server: "netease", type: "url", id },
+            timeout: 12000,
+            maxRedirects: 5,
+            headers: { "User-Agent": NE_UA },
+            validateStatus: () => true,
+        });
+        const finalUrl =
+            (res.request && res.request.res && res.request.res.responseUrl) ||
+            "";
+        if (finalUrl && /music\.126\.net/.test(finalUrl)) {
+            return finalUrl;
+        }
+    } catch (e) {
+        /* 落空 */
+    }
+    return "";
+}
+
 async function neUrlById(id, quality) {
     try {
         const outer = `${NE_BASE}/song/media/outer/url?id=${encodeURIComponent(id)}.mp3`;
-        let finalUrl = outer;
         try {
             const res = await axios.request({
                 url: outer,
@@ -900,15 +950,34 @@ async function neUrlById(id, quality) {
                 (res.request && res.request.res && res.request.res.responseUrl) ||
                 (res.config && res.config.url) ||
                 "";
-            if (/\/404$/.test(resolved)) {
-                return null;
+            const size = Number(
+                (res.headers && (res.headers["content-length"] || res.headers["Content-Length"])) || 0,
+            );
+            // 官方外链对 VIP/无版权曲回 200 + 几百字节的错误页，必须看体积，别把假链接交给播放器
+            if (resolved && !/\/404$/.test(resolved) && size > 50000) {
+                return {
+                    url: resolved,
+                    headers: { "User-Agent": NE_UA, Referer: `${NE_BASE}/` },
+                    quality: "standard",
+                    originSource: "netease",
+                    swapped: true,
+                };
             }
-            if (resolved) finalUrl = resolved;
         } catch (e) {
-            /* 解析失败也交给播放器跟随跳转 */
+            /* 继续走公开解析 */
+        }
+        const meting = await neMetingUrl(id);
+        if (meting) {
+            return {
+                url: meting,
+                headers: { "User-Agent": NE_UA, Referer: `${NE_BASE}/` },
+                quality: "standard",
+                originSource: "netease",
+                swapped: true,
+            };
         }
         return {
-            url: finalUrl,
+            url: outer,
             headers: { "User-Agent": NE_UA, Referer: `${NE_BASE}/` },
             quality: "standard",
             originSource: "netease",
@@ -1079,7 +1148,11 @@ async function neNewAlbums(page) {
             worksNum: Number(album.size || 0),
         };
     });
-    return { isEnd: albums.length < 30, data: albums };
+    return {
+        isEnd: albums.length < 30,
+        musicList: albums,
+        playlistItem: { title: "网易云新碟速递", artwork: "", worksNum: 0 },
+    };
 }
 
 /* ------------------------------ 歌词 / 详情 ------------------------------ */
@@ -1236,7 +1309,15 @@ async function qqRankDetail(item, page) {
             };
         })
         .filter(Boolean);
-    return { isEnd: list.length < songNum, data: list };
+    return {
+        isEnd: list.length < songNum,
+        musicList: list,
+        playlistItem: {
+            title: (item && item.title) || "QQ 榜单",
+            artwork: (item && item.artwork) || "",
+            worksNum: (item && item.worksNum) || 0,
+        },
+    };
 }
 
 async function neRankList() {
@@ -1280,7 +1361,15 @@ async function neRankDetail(item, page) {
         };
     });
     const total = Number(tracks.length || 0);
-    return { isEnd: start + slice.length >= total, data: list };
+    return {
+        isEnd: start + slice.length >= total,
+        musicList: list,
+        playlistItem: {
+            title: (item && item.title) || "网易云榜单",
+            artwork: (item && item.artwork) || "",
+            worksNum: total || (item && item.worksNum) || 0,
+        },
+    };
 }
 
 async function qqNewAlbums(page) {
@@ -1309,7 +1398,19 @@ async function qqNewAlbums(page) {
         description: "QQ音乐新碟",
         worksNum: 0,
     }));
-    return { isEnd: list.length < 30, data: page ? list : list };
+    return {
+        isEnd: list.length < 30,
+        musicList: list.map(album => ({
+            id: album.id,
+            platform: album.platform,
+            source: album.source,
+            rawId: album.rawId,
+            title: album.title,
+            artist: album.artist,
+            artwork: album.artwork,
+        })),
+        playlistItem: { title: "QQ音乐新碟", artwork: "", worksNum: 0 },
+    };
 }
 
 const QQ_SHEET_TAG_ID = "qq:recommend";
@@ -1757,7 +1858,7 @@ async function getMusicComments(musicItem, page) {
 
 module.exports = {
     platform: "kugou-lite",
-    version: "2.1.0",
+    version: "2.2.0",
     author: "FreeTune",
     description: "夏风Pro：酷狗概念版首选 + 网易云严格同名兜底；榜单/新碟/推荐歌单可三平台（酷狗·网易云·QQ）切换，播放只走酷狗→网易云",
     defaultSearchType: "music",
