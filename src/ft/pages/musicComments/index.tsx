@@ -115,7 +115,6 @@ export default function MusicCommentsPage() {
 
 const SOURCE_LABEL: Record<string, string> = {
     "": "跟随本曲",
-    aggregator: "QQ 音乐",
     netease: "网易云",
     "kugou-lite": "酷狗",
 };

@@ -78,15 +78,12 @@ export default function useComments(mediaItem: ICommon.IMediaBase) {
         const allPlugins = PluginManager.getSortedPlugins().filter(p => p.enabled);
         const candidates = selected
             ? allPlugins.filter(p => p.platform === selected)
-            : [
-                  PluginManager.getByMedia(mediaItem),
-                  allPlugins.find(p => p.platform === "aggregator"),
-              ].filter(Boolean);
+            : [PluginManager.getByMedia(mediaItem)].filter(Boolean);
         const usable = (candidates as any[]).filter(
             p => p && p.methods && (p.methods as any).getMusicComments,
         );
         if (!usable.length) {
-            getDefaultStore().set(commentsErrorAtom, "没有可用的评论源，请先在扩展包页安装聚合增强包");
+            getDefaultStore().set(commentsErrorAtom, "当前音源不支持评论");
             getDefaultStore().set(commentsAtom, {
                 mediaItem,
                 comments: nextComments,

@@ -310,7 +310,7 @@ export default function PermissionSetup() {
                                         { color: palette.onAccent },
                                     ]}>
                                     {missingCount > 1
-                                        ? t('onboarding.enableAll')
+                                        ? t('onboarding.enableAll', { count: missingCount })
                                         : t('onboarding.enableMissing')}
                                 </Text>
                             )}

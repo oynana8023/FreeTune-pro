@@ -1,0 +1,37 @@
+# 代码分区地图（改哪里 / 先看哪）
+
+原则：App = 壳 + 协议；音源、评论、MV、榜单等一切网络接口都在插件（`plugins/`）里。
+**改接口只动 plugins/*.js + plugins/manifest.json，不重新编译。**
+只有“协议”“引擎调度”“页面如何展示能力”才在 App 里。
+
+## 一、目录职责
+
+| 路径 | 职责 | 改这里的场景 |
+|---|---|---|
+| `plugins/kugou-lite.js` | 唯一在用的音源包（夏风Pro）：酷狗+网易云全部接口 | 接口失效、加平台、改解析、改返回字段 |
+| `plugins/manifest.json` | 插件清单（版本/文件名/能力） | 每次改插件后同步版本号，App 自动热更新 |
+| `plugins/PROTOCOL.md` | 第三方插件协议 | 新增能力方法、改返回结构 |
+| `src/core/plugin/` | 插件加载、编译、能力矩阵（supportedMethods） | 新增协议方法、兼容旧方法名 |
+| `src/core/player/sourceResolver.ts` | 播放取源顺序（本插件源 → 严格跨源 → 兜底） | 改播放优先级 |
+| `src/ft/core/mv.ts` | MV 聚合与取链 | 改 MV 多源策略 |
+| `src/ft/core/newReleases.ts` | 首页/新碟取数 | 改新碟数据来源 |
+| `src/ft/pages/*` | 各页面 UI，只读能力矩阵决定显示与否 | 改交互/样式 |
+| `src/ft/extensions/` | 扩展包安装/卸载/热更新/仓库导入 | 改安装流程 |
+| `src/ft/i18n/languages/*.json` | 文案 | 新增/修正文案（改完同步 i18n.d.ts） |
+
+## 二、按问题定位
+
+| 现象 | 先查 |
+|---|---|
+| 某源榜单空 | 插件 `getTopLists/getTopListDetail`，注意详情必须返回 `musicList` |
+| 详情页“什么都没有” | 插件详情返回结构是否 `{isEnd, musicList, playlistItem}` |
+| 评论报错/串源 | 插件 `getMusicComments`，评论应按 `item.platform` 跟随播放源 |
+| 播放没声音 | `sourceResolver.ts` 链路 + 插件 `getMediaSource` 返回值 |
+| 某入口不该出现 | 插件是否多声明了方法；页面用 `supportedMethods.has(x)` 判定 |
+| 插件不更新 | `plugins/manifest.json` 版本号是否提升 |
+
+## 三、已知约束
+
+- 一个 `platform` 只允许装一个版本；卸载会清源码+Cookie+变量
+- 插件返回字段名必须与 `PROTOCOL.md` 完全一致，App 不做字段猜测
+- 跨源播放只接受「歌名+歌手严格一致」，避免同名不同曲串台
