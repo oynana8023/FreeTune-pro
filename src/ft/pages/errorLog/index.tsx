@@ -111,6 +111,30 @@ export default function SessionLogPage() {
         }
     };
 
+    /** 导出诊断包：当前摘要 + 内存明细 + 上次运行失败，给开发者排查 */
+    const onDiagExport = async () => {
+        try {
+            const report =
+                diagnostics.formatReport({ version: appVersion, platform: os }) +
+                "\n\n--- persisted ---\n" +
+                JSON.stringify(diagnostics.getPersistedFailures(), null, 2);
+            if (!(await Sharing.isAvailableAsync())) {
+                await Clipboard.setStringAsync(report);
+                Toast.success(t("diag.exported"));
+                return;
+            }
+            const path = `${CachesDirectoryPath}/freetune-diag-${Date.now()}.txt`;
+            await writeFile(path, report, "utf8");
+            await Sharing.shareAsync(`file://${path}`, {
+                mimeType: "text/plain",
+                dialogTitle: t("diag.export"),
+            });
+            Toast.success(t("diag.exported"));
+        } catch (e: any) {
+            Toast.warn(String(e?.message || e));
+        }
+    };
+
     const onExport = async () => {
         try {
             const report = sessionLog.formatReport({
@@ -166,6 +190,11 @@ export default function SessionLogPage() {
                         },
                     },
                     {
+                        icon: "arrow-up-tray",
+                        title: t("diag.export"),
+                        onPress: onDiagExport,
+                    },
+                    {
                         icon: "trash-outline",
                         title: t("sessionLog.clear"),
                         onPress: () => sessionLog.clear(),
@@ -187,6 +216,18 @@ export default function SessionLogPage() {
                             {t("diag.total", { n: diag.total, f: diag.failures })}
                         </ThemeText>
                     </View>
+                    {(() => {
+                        const past = diagnostics.getPersistedFailures();
+                        return past.length ? (
+                            <ThemeText
+                                style={[
+                                    styles.diagLine,
+                                    { color: palette.textSecondary },
+                                ]}>
+                                {`${t("diag.lastRun")}: ${past.length}`}
+                            </ThemeText>
+                        ) : null;
+                    })()}
                     <View style={styles.diagChips}>
                         {(
                             [

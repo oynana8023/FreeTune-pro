@@ -7,6 +7,8 @@
  * 所以这里绝不缓存播放地址，只在用户点播放的瞬间取一次。
  * 音源没有这两个方法时（老插件），所有入口都应隐藏。
  */
+import { vendorAbility, vendorOfItem } from "@ft/core/vendor";
+
 import pluginManager from "@/compat/pluginManager";
 
 type AnyMethods = Record<string, ((...args: unknown[]) => Promise<unknown>) | undefined>;
@@ -35,6 +37,10 @@ function mvCapablePlugins(excludePlatform?: string) {
 
 /** 该歌所属音源是否支持 MV */
 export function hasMvSupport(musicItem: IMusic.IMusicItem): boolean {
+    // 协议 v2：插件明确声明该平台没有 MV 能力时，入口直接隐藏（如 QQ）
+    if (vendorAbility(vendorOfItem(musicItem as any), "mv") === false) {
+        return false;
+    }
     const methods = methodsOf(musicItem);
     if (methods?.getMusicMVs && methods?.getVideoUrl) {
         return true;

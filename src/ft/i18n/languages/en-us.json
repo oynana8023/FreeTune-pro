@@ -1153,5 +1153,8 @@
   "privacy.cleared": "Cleared",
   "home.noSourceTitle": "No music source yet",
   "home.noSourceDesc": "This app is an empty shell and ships with no music content. Install a source extension and playlists and charts will appear here.",
-  "home.installSource": "Install a source"
+  "home.installSource": "Install a source",
+  "diag.export": "Export diagnostics",
+  "diag.exported": "Diagnostics exported",
+  "diag.lastRun": "Last run"
 }

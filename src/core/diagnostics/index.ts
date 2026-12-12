@@ -13,6 +13,28 @@
  * 注意：core 层不得依赖 ft 层。这里只做数据与规则，UI 在 ft 侧读快照。
  */
 
+import { getObject, getOrCreateMMKV, setObject } from "@/infra/storage";
+
+const HIST_STORE_NAME = "freetune_diag";
+const HIST_KEY = "diag.failures.v1";
+
+let persistTimer: ReturnType<typeof setTimeout> | undefined;
+
+function schedulePersist() {
+    if (persistTimer) {
+        return;
+    }
+    persistTimer = setTimeout(() => {
+        persistTimer = undefined;
+        try {
+            const failures = diagnostics.getRecentFailures(60);
+            setObject(getOrCreateMMKV(HIST_STORE_NAME), HIST_KEY, failures);
+        } catch {
+            // 磁盘不可写就放弃，不影响运行
+        }
+    }, 1500);
+}
+
 export type DiagLayer = "L1" | "L2" | "L3" | "L4" | "L5";
 export type DiagOwner = "network" | "source" | "plugin" | "app";
 export type DiagStatus = "ok" | "fail" | "degraded";
@@ -207,6 +229,9 @@ class Diagnostics {
             if (stat.durations.length > 30) stat.durations.shift();
             this.#health.set(entry.vendor, stat);
         }
+        if (entry.status === "fail") {
+            schedulePersist();
+        }
         this.#emit();
     }
 
@@ -379,7 +404,23 @@ class Diagnostics {
     clear(): void {
         this.#spans = [];
         this.#health.clear();
+        try {
+            const store = getOrCreateMMKV(HIST_STORE_NAME);
+            setObject(store, HIST_KEY, undefined);
+        } catch {
+            // 存储不可用时只清内存
+        }
         this.#emit();
+    }
+
+    /** 上次运行留下的失败记录（进程重启后仍能看，用于判断"是不是每次开机都坏"） */
+    getPersistedFailures(): DiagSpan[] {
+        try {
+            const list = getObject<DiagSpan[]>(getOrCreateMMKV(HIST_STORE_NAME), HIST_KEY);
+            return Array.isArray(list) ? list : [];
+        } catch {
+            return [];
+        }
     }
 
     subscribe(fn: () => void): () => void {

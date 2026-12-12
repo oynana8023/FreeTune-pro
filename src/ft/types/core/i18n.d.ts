@@ -7,6 +7,9 @@ export interface ILanguageData {
     "diag.pluginFail": string;
     "diag.health": string;
     "diag.recent": string;
+    "diag.export": string;
+    "diag.exported": string;
+    "diag.lastRun": string;
 
     // 通用词汇
     "common.setting": string; // 设置
