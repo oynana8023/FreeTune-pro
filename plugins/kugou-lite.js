@@ -496,9 +496,36 @@ const QUALITY_MAP = {
     super: 1000,
 };
 
+/** 无酷狗 hash 的歌（QQ/网易云榜单里来的）：按歌名 + 歌手在酷狗严格找同一首，再取链 */
+async function kgPlaybackBySearch(item, quality) {
+    try {
+        const title = String((item && item.title) || "").trim();
+        if (!title) return null;
+        const artist = String((item && item.artist) || "").split(/[、,，/&]/)[0].trim();
+        const res = await searchSong(`${title} ${artist}`.trim(), 1, 10);
+        const rows = (res && res.data) || [];
+        const hit = rows.find(row => {
+            if (neNorm(row.title) !== neNorm(title)) return false;
+            if (!artist) return true;
+            const ra = neNorm(String(row.artist || "").split(/[、,，/&]/)[0]);
+            return ra === neNorm(artist) || ra.includes(neNorm(artist)) || neNorm(artist).includes(ra);
+        });
+        if (!hit || !hit.rawId) return null;
+        return await getMediaSource({ ...hit, rawId: hit.rawId }, quality);
+    } catch (e) {
+        return null;
+    }
+}
+
 async function getMediaSource(musicItem, quality) {
+    if (musicItem && musicItem.neId) {
+        const ne = await neUrlById(String(musicItem.neId), quality);
+        if (ne) return ne;
+    }
     const rawHash = musicItem.rawId || musicItem.khash || "";
     if (!rawHash) {
+        const kg = await kgPlaybackBySearch(musicItem, quality);
+        if (kg) return kg;
         return await neFallbackSource(musicItem, quality);
     }
     if (!userCookie().token) {
@@ -856,10 +883,8 @@ async function neSearchSongId(item) {
 }
 
 /** 播放兜底：只在网易云有同一首歌时才给链，没有就返回 null（上层判断无原声） */
-async function neFallbackSource(item, quality) {
+async function neUrlById(id, quality) {
     try {
-        const id = await neSearchSongId(item);
-        if (!id) return null;
         const outer = `${NE_BASE}/song/media/outer/url?id=${encodeURIComponent(id)}.mp3`;
         let finalUrl = outer;
         try {
@@ -889,6 +914,16 @@ async function neFallbackSource(item, quality) {
             originSource: "netease",
             swapped: true,
         };
+    } catch (e) {
+        return null;
+    }
+}
+
+async function neFallbackSource(item, quality) {
+    try {
+        const id = await neSearchSongId(item);
+        if (!id) return null;
+        return await neUrlById(id, quality);
     } catch (e) {
         return null;
     }
@@ -1104,9 +1139,258 @@ async function getMusicInfo(musicItem) {
     return musicItem;
 }
 
+
+/* ================= 多平台发现：排行榜 / 新碟 / 推荐歌单（只听不放） =================
+ * 口径：这三个板块的数据可以从酷狗 / 网易云 / QQ 三家取，按平台分组给用户切换；
+ *       播放仍然只走酷狗概念版 → 网易云兜底。
+ */
+
+const QQ_UA =
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
+
+async function qqJson(url, params) {
+    const res = await axios({
+        url,
+        method: "GET",
+        params,
+        timeout: 15000,
+        headers: {
+            "User-Agent": QQ_UA,
+            Referer: "https://y.qq.com/",
+            Origin: "https://y.qq.com",
+        },
+        validateStatus: () => true,
+    });
+    return res.data;
+}
+
+function qqCover(albumMid) {
+    if (!albumMid) return "";
+    return `https://y.qq.com/music/photo_new/T002R300x300M00${albumMid}.jpg`;
+}
+
+async function qqRankList() {
+    const payload = {
+        comm: { ct: 24, cv: 0 },
+        req_1: {
+            module: "musicToplist.ToplistInfoServer",
+            method: "GetAll",
+            param: { offset: 0, num: 30, period: "" },
+        },
+    };
+    const data = await qqJson("https://u.y.qq.com/cgi-bin/musicu.fcg", {
+        data: JSON.stringify(payload),
+        format: "json",
+    });
+    const groups = (data && data.req_1 && data.req_1.data && data.req_1.data.group) || [];
+    const rows = [];
+    groups.forEach(group => {
+        (group.toplist || []).forEach(top => {
+            rows.push({
+                id: `qq_rank:${top.topId}`,
+                platform: "qq",
+                source: "qq",
+                rawId: String(top.topId),
+                title: top.title || "QQ 榜单",
+                artist: group.groupName || "QQ音乐",
+                artwork: String(top.frontPicUrl || top.headPicUrl || "").replace(/^http:/, "https:"),
+                worksNum: Number(top.totalNum || 0),
+                description: top.updateType === 1 ? "每日更新" : "",
+            });
+        });
+    });
+    return rows;
+}
+
+async function qqRankDetail(item, page) {
+    const topId = String((item && (item.rawId || item.id)) || "").replace("qq_rank:", "");
+    const currentPage = Math.max(1, Number(page) || 1);
+    const songNum = 30;
+    const data = await qqJson(
+        "https://c.y.qq.com/v8/fcg-bin/fcg_v8_toplist_cp.fcg",
+        {
+            topid: topId,
+            format: "json",
+            page: currentPage,
+            type: "top",
+            song_begin: (currentPage - 1) * songNum,
+            song_num: songNum,
+        },
+    );
+    const rows = (data && data.songlist) || [];
+    const list = rows
+        .map(row => {
+            const d = row.data || {};
+            const artist = (d.singer || []).map(a => a.name).join("、");
+            if (!d.songmid) return null;
+            return {
+                id: `qq_song:${d.songmid}`,
+                platform: "qq",
+                source: "qq",
+                rawId: String(d.songmid),
+                title: d.songname || "",
+                artist,
+                artwork: qqCover(d.albummid),
+                album: d.albumname || "",
+                duration: Number(d.interval || 0) * 1000,
+            };
+        })
+        .filter(Boolean);
+    return { isEnd: list.length < songNum, data: list };
+}
+
+async function neRankList() {
+    const data = await neHttp("/api/toplist");
+    const rows = ((data && data.list) || []).slice(0, 30).map(row => ({
+        id: `ne_rank:${row.id}`,
+        platform: "netease",
+        source: "netease",
+        rawId: String(row.id),
+        title: row.name || "网易云榜单",
+        artist: "网易云音乐",
+        artwork: String(row.coverImgUrl || "").replace(/^http:/, "https:"),
+        worksNum: Number(row.trackCount || 0),
+        description: row.updateFrequency || "",
+    }));
+    return rows;
+}
+
+async function neRankDetail(item, page) {
+    const id = String((item && (item.rawId || item.id)) || "").replace("ne_rank:", "");
+    const currentPage = Math.max(1, Number(page) || 1);
+    const limit = 50;
+    const data = await neHttp(`/api/playlist/detail?id=${id}`);
+    const tracks = (((data || {}).result || {}).tracks) || [];
+    const start = (currentPage - 1) * limit;
+    const slice = tracks.slice(start, start + limit);
+    const list = slice.map(row => {
+        const artist = (row.ar || row.artists || []).map(a => a.name).join("、");
+        const album = row.al || row.album || {};
+        return {
+            id: `ne_song:${row.id}`,
+            platform: "netease",
+            source: "netease",
+            rawId: "",
+            neId: String(row.id),
+            title: row.name || "",
+            artist,
+            album: album.name || "",
+            artwork: String(album.picUrl || album.picUrl || "").replace(/^http:/, "https:"),
+            duration: Number(row.dt || row.duration || 0),
+        };
+    });
+    const total = Number(tracks.length || 0);
+    return { isEnd: start + slice.length >= total, data: list };
+}
+
+async function qqNewAlbums(page) {
+    const currentPage = Math.max(1, Number(page) || 1);
+    const payload = {
+        comm: { ct: 24, cv: 0 },
+        req_1: {
+            module: "newalbum.NewAlbumServer",
+            method: "get_new_album_info",
+            param: { area: 1, num: 30 },
+        },
+    };
+    const data = await qqJson("https://u.y.qq.com/cgi-bin/musicu.fcg", {
+        data: JSON.stringify(payload),
+        format: "json",
+    });
+    const albums = (data && data.req_1 && data.req_1.data && data.req_1.data.albums) || [];
+    const list = albums.map(album => ({
+        id: `qq_album:${album.id}`,
+        platform: "qq",
+        source: "qq",
+        rawId: String(album.id),
+        title: album.name || "",
+        artist: (album.singers || []).map(a => a.name).join("、") || "QQ音乐",
+        artwork: qqCover(album.mid),
+        description: "QQ音乐新碟",
+        worksNum: 0,
+    }));
+    return { isEnd: list.length < 30, data: page ? list : list };
+}
+
+const QQ_SHEET_TAG_ID = "qq:recommend";
+
+async function qqRecommendSheets(tag, page) {
+    const currentPage = Math.max(1, Number(page) || 1);
+    const data = await qqJson(
+        "https://c.y.qq.com/splcloud/fcgi-bin/fcg_get_diss_by_tag.fcg",
+        {
+            categoryId: 10000000,
+            sortId: 5,
+            sum: 30,
+            page: currentPage,
+            sin: (currentPage - 1) * 30,
+            ein: currentPage * 30 - 1,
+            picmid: 1,
+            rnd: Math.random(),
+            g_tk: 5381,
+            inCharset: "utf8",
+            outCharset: "utf-8",
+            loginUin: 0,
+            hostUin: 0,
+            platform: "yqq",
+            needNewCode: 0,
+            format: "json",
+        },
+    );
+    const rows = (data && data.data && data.data.list) || [];
+    return {
+        isEnd: rows.length < 30,
+        data: rows.map(row => ({
+            id: `qq_sheet:${row.dissid}`,
+            platform: "qq",
+            source: "qq",
+            rawId: String(row.dissid),
+            title: row.dissname || "QQ 歌单",
+            artist: (row.creator && row.creator.name) || "QQ音乐",
+            artwork: String(row.imgurl || "").replace(/^http:/, "https:"),
+            worksNum: Number(row.song_cnt || 0),
+            description: `${Number(row.listen_num || 0)} 次播放`,
+        })),
+    };
+}
+
+const NE_SHEET_TAGS = [
+    ["华语", "华语流行"],
+    ["流行", "流行"],
+    ["摇滚", "摇滚"],
+    ["民谣", "民谣"],
+    ["电子", "电子"],
+    ["说唱", "说唱"],
+    ["古风", "古风"],
+    ["轻音乐", "轻音乐"],
+];
+
+async function neRecommendSheets(tag, page) {
+    const cat = String((tag && tag.title) || "华语");
+    const currentPage = Math.max(1, Number(page) || 1);
+    const data = await neHttp("/api/playlist/list", {
+        params: { cat, limit: 30, offset: (currentPage - 1) * 30 },
+    });
+    const rows = (data && data.playlists) || [];
+    return {
+        isEnd: rows.length < 30,
+        data: rows.map(row => ({
+            id: `ne_sheet:${row.id}`,
+            platform: "netease",
+            source: "netease",
+            rawId: String(row.id),
+            title: row.name || "网易云歌单",
+            artist: (row.creator && row.creator.nickname) || "网易云音乐",
+            artwork: String(row.coverImgUrl || row.picUrl || "").replace(/^http:/, "https:"),
+            worksNum: Number(row.trackCount || 0),
+            description: `${Number(row.playCount || 0)} 次播放`,
+        })),
+    };
+}
+
 /* ------------------------------ 排行榜 ------------------------------ */
 
-async function getTopLists() {
+async function kugouTopLists() {
     const data = await request("/ocean/v6/rank/list", {
         params: { plat: 2, withsong: 1, parentid: 0 },
     });
@@ -1134,29 +1418,68 @@ async function getTopLists() {
     if (!groups.length) {
         push("榜单", (data.data && data.data.info) || []);
     }
+    return groups;
+}
+
+
+/** 排行榜：三平台分组（酷狗 / 网易云 / QQ），页面按分组名出切换标签 */
+async function getTopLists() {
+    const groups = [];
+    try {
+        const kg = await kugouTopLists();
+        const flat = [];
+        (kg || []).forEach(group => {
+            (group.data || []).forEach(row => {
+                flat.push({ ...row, platform: "kugou", source: "kugou", artist: group.title || "酷狗概念版" });
+            });
+        });
+        if (flat.length) groups.push({ title: "酷狗概念版", data: flat });
+    } catch (e) {
+        console.warn("[kugou-lite] kugou tops failed", e);
+    }
+    try {
+        const ne = await neRankList();
+        if (ne.length) groups.push({ title: "网易云音乐", data: ne });
+    } catch (e) {
+        console.warn("[kugou-lite] netease tops failed", e);
+    }
+    try {
+        const qq = await qqRankList();
+        if (qq.length) groups.push({ title: "QQ音乐", data: qq });
+    } catch (e) {
+        console.warn("[kugou-lite] qq tops failed", e);
+    }
     groups.push({
         title: "新碟速递",
         data: [
-            {
-                id: NE_NEW_ALBUM_ID,
-                source: "netease",
-                title: "新碟速递",
-                artist: "网易云新碟",
-                artwork: "",
-                rawId: NE_NEW_ALBUM_ID,
-            },
+            { id: NE_NEW_ALBUM_ID, platform: "netease", source: "netease", title: "网易云新碟速递", artist: "网易云音乐", artwork: "", rawId: NE_NEW_ALBUM_ID },
+            { id: "qq:newalbum", platform: "qq", source: "qq", title: "QQ音乐新碟", artist: "QQ音乐", artwork: "", rawId: "qq:newalbum" },
         ],
     });
     return groups;
 }
 
+/** 榜单详情：按卡片所属平台路由；新碟也按平台走 */
 async function getTopListDetail(topListItem, page) {
-    const rid = String(
-        (topListItem && (topListItem.rawId || topListItem.id)) || "",
-    );
+    const item = topListItem || {};
+    const rid = String(item.rawId || item.id || "");
+    const platform = String(item.platform || item.source || "");
     if (rid.includes("newalbum")) {
+        if (platform === "qq" || rid.startsWith("qq:")) {
+            return await qqNewAlbums(page);
+        }
         return await neNewAlbums(page);
     }
+    if (platform === "qq" || rid.startsWith("qq_rank:")) {
+        return await qqRankDetail(item, page);
+    }
+    if (platform === "netease" || rid.startsWith("ne_rank:")) {
+        return await neRankDetail(item, page);
+    }
+    return await kugouTopListDetail(item, page);
+}
+
+async function kugouTopListDetail(topListItem, page) {
     const data = await request("/openapi/kmr/v2/rank/audio", {
         method: "POST",
         params: { "kg-tid": "369" },
@@ -1253,35 +1576,62 @@ async function getAlbumInfo(albumItem, page) {
 
 /* ------------------------------ 曲风 / 推荐歌单 ------------------------------ */
 
-async function getRecommendPlaylistTags() {
-    // 这个接口不要带 x-router：gateway 默认路由才对，带了会 404
+async function kugouRecommendTags() {
     const data = await request("/pubsongs/v1/get_tags_by_type", {
         method: "POST",
         data: { tag_type: "collection", tag_id: 0, source: 3 },
     });
-    // 返回是 data 直接数组，每个大类带 son 子标签
     const roots = Array.isArray(data.data)
         ? data.data
         : (data.data && (data.data.list || data.data.info)) || [];
     const tags = roots.flatMap(root =>
         Array.isArray(root.son) && root.son.length ? root.son : [root],
     );
+    return tags.map(tag => ({
+        id: `kugou-lite-tag:${tag.tag_id || tag.id}`,
+        title: tag.tag_name || tag.name || "歌单",
+        rawId: String(tag.tag_id || tag.id || ""),
+    }));
+}
+
+/** 推荐歌单分类：三家各一组标签，切平台就是在切数据源 */
+async function getRecommendPlaylistTags() {
+    let kugouTags = [];
+    try {
+        kugouTags = await kugouRecommendTags();
+    } catch (e) {
+        kugouTags = [];
+    }
     return {
         pinned: [],
         data: [
+            kugouTags.length
+                ? { title: "酷狗概念版", data: kugouTags }
+                : null,
             {
-                title: "曲风",
-                data: tags.map(tag => ({
-                    id: `kugou-lite-tag:${tag.tag_id || tag.id}`,
-                    title: tag.tag_name || tag.name || "歌单",
-                    rawId: String(tag.tag_id || tag.id || ""),
+                title: "网易云音乐",
+                data: NE_SHEET_TAGS.map(([cat, title]) => ({
+                    id: `ne_sheet_tag:${cat}`,
+                    title,
+                    rawId: cat,
                 })),
             },
-        ],
+            {
+                title: "QQ音乐",
+                data: [{ id: QQ_SHEET_TAG_ID, title: "QQ音乐推荐", rawId: QQ_SHEET_TAG_ID }],
+            },
+        ].filter(Boolean),
     };
 }
 
 async function getRecommendPlaylistsByTag(tag, page) {
+    const tid = String((tag && (tag.id || tag.rawId)) || "");
+    if (tid.startsWith("ne_sheet_tag:")) {
+        return await neRecommendSheets(tag, page);
+    }
+    if (tid.startsWith("qq:")) {
+        return await qqRecommendSheets(tag, page);
+    }
     const cookie = userCookie();
     const clienttime = String(Math.floor(Date.now() / 1000));
     // /v2/special_recommend 是概念版「推荐歌单」的正主，匿名也能出内容；
@@ -1407,9 +1757,9 @@ async function getMusicComments(musicItem, page) {
 
 module.exports = {
     platform: "kugou-lite",
-    version: "2.0.0",
+    version: "2.1.0",
     author: "FreeTune",
-    description: "夏风Pro：酷狗概念版首选（登录后免费听）+ 网易云严格同名兜底；评论/MV/榜单/新碟/写真全在这个包里",
+    description: "夏风Pro：酷狗概念版首选 + 网易云严格同名兜底；榜单/新碟/推荐歌单可三平台（酷狗·网易云·QQ）切换，播放只走酷狗→网易云",
     defaultSearchType: "music",
     supportedSearchType: ["music", "album", "artist", "sheet", "mv"],
     userVariables: [
