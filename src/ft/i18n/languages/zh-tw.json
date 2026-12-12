@@ -1182,5 +1182,11 @@
   "plugin.capability.sheet": "歌單",
   "about.feedback": "回報問題",
   "about.changelog": "更新日誌與發佈說明",
-  "plugin.disclaimer": "本應用不內建任何音源。匯入的第三方源由作者獨立提供，其內容、可用性與合法性由該源及使用者自負，本應用不做審查與背書。"
+  "plugin.disclaimer": "本應用不內建任何音源。匯入的第三方源由作者獨立提供，其內容、可用性與合法性由該源及使用者自負，本應用不做審查與背書。",
+  "feedback.playback.sourceUnavailable": "這首暫時放不了，停在這裡",
+  "feedback.playback.sourceSkipped": "這首放不了，已自動跳過",
+  "feedback.playback.hint.network": "網路不穩，稍後重試",
+  "feedback.playback.hint.source": "音源站暫時無法使用",
+  "feedback.playback.hint.plugin": "外掛異常，可在診斷頁查看",
+  "feedback.playback.hint.app": "播放器出錯，可重試一次"
 }

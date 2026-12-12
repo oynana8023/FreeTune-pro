@@ -2,6 +2,7 @@ import { exists } from '@dr.pogodin/react-native-fs';
 import CryptoJS from 'crypto-js';
 import { URL as WhatwgURL } from 'react-native-url-polyfill';
 
+import { diagnostics } from '@/core/diagnostics';
 import { vendorOfItem } from '@/core/player/vendor';
 import { getNetworkClass, onNetworkClassChange } from '@/infra/network';
 import { delay, TimeoutError, withTimeout } from '@/infra/timer';
@@ -21,7 +22,6 @@ import {
     type ResolvedSource,
 } from './sourceCache';
 
-import { diagnostics } from '@/core/diagnostics';
 import type { IConfig } from '@/core/config';
 import type { IMediaMeta } from '@/core/mediaMeta';
 import type { IPluginManager, Plugin } from '@/core/plugin';
@@ -421,11 +421,43 @@ export class SourceResolver {
         opts: ResolveOptions,
         deadline: number,
     ): Promise<Candidate | null> {
+
+        /*
+         * 解析链现在有 5 级，但以前只有「成/不成」一个结果，
+         * 出问题时无法回答「走到第几级、哪级失败」。
+         * 这里给每级记一条诊断 span（stage=resolve.<level>），
+         * 诊断页能直接看到链路，不用再靠猜。
+         */
+        const noteLevel = (
+            level:
+                | 'qqSwap'
+                | 'direct'
+                | 'soloPackage'
+                | 'sameVendorSwap'
+                | 'preferredCross'
+                | 'embedded'
+                | 'similar',
+            ok: boolean,
+            startedAt: number,
+            vendorId?: string,
+        ) => {
+            diagnostics.record({
+                layer: 'L3',
+                owner: ok ? 'app' : 'source',
+                stage: `resolve.${level}`,
+                status: ok ? 'ok' : 'fail',
+                durationMs: Date.now() - startedAt,
+                attempts: 1,
+                vendor: vendorId,
+                detail: ok ? undefined : '该级未取到可用源，已进入下一级',
+            });
+        };
         // 0. QQ 上游优先换源：实测 qq 取链分支整片失效（每首都要把四档音质轮流试完、白等 10s），
         //    直接先在同一插件里搜网易云的同一首，命中就省掉这 10 秒；搜不到再走原链路
         const parser = this.#plugins.pickSourcePlugin(item);
         const upstream = upstreamSourceOf(item);
         if (parser && upstream === 'qq' && Date.now() < deadline) {
+            const levelAt = Date.now();
             const swappedFirst = await this.#resolveSamePluginOtherSource(
                 parser,
                 item,
@@ -433,18 +465,21 @@ export class SourceResolver {
                 quality,
                 deadline,
             );
+            noteLevel('qqSwap', !!swappedFirst, levelAt, upstream);
             if (swappedFirst) {
                 return { ...swappedFirst, similar: true };
             }
         }
         // 1. 有效解析插件：配了替代源（且它能解析）就换成它喂同一 item，否则本插件（parser-swap，对齐 legacy）
         if (parser) {
+            const levelAt = Date.now();
             const r = await this.#tryPluginSource(
                 parser,
                 item,
                 quality,
                 deadline,
             );
+            noteLevel('direct', !!r, levelAt, upstream);
             if (r) {
                 return r;
             }
@@ -461,12 +496,14 @@ export class SourceResolver {
                         p.supportedMethods.has('getMediaSource'),
                 );
             if (solo) {
+                const levelAt = Date.now();
                 const r = await this.#tryPluginSource(
                     solo,
                     item,
                     quality,
                     deadline,
                 );
+                noteLevel('soloPackage', !!r, levelAt, vendorOfItem(item as any));
                 if (r) {
                     return { ...r, similar: true };
                 }
@@ -476,6 +513,7 @@ export class SourceResolver {
         //     而此时插件自身的网易云链路是好的 —— 用「歌名 + 歌手」在同一插件里搜一首网易云的同一首歌顶上。
         //     这一步只换音源、不换歌，队列里仍然是用户点的那首（标题一致的门槛由 pickSimilarMusic 把住）
         if (parser && upstream && upstream !== 'netease' && upstream !== 'qq' && Date.now() < deadline) {
+            const levelAt = Date.now();
             const swapped = await this.#resolveSamePluginOtherSource(
                 parser,
                 item,
@@ -483,6 +521,7 @@ export class SourceResolver {
                 quality,
                 deadline,
             );
+            noteLevel('sameVendorSwap', !!swapped, levelAt, upstream);
             if (swapped) {
                 return { ...swapped, similar: true };
             }
@@ -491,17 +530,21 @@ export class SourceResolver {
         //     产品口径：播放只认这两家（酷狗优先）；原曲不在两家时按「歌名 + 歌手」严格匹配同一首，
         //     命中就换源播放（不放错歌），两家都没有才判无原声、交给上层置灰
         if (Date.now() < deadline) {
+            const levelAt = Date.now();
             const strict = await this.#tryStrictPlaybackSources(
                 item,
                 quality,
                 deadline,
             );
+            noteLevel('preferredCross', !!strict, levelAt, upstream);
             if (strict) {
                 return { ...strict, similar: true };
             }
         }
         // 2. MusicItem 自带内嵌音源 / 直链兜底
+        const embeddedAt = Date.now();
         const embedded = this.#tryEmbedded(item, quality);
+        noteLevel('embedded', !!embedded, embeddedAt);
         if (embedded) {
             return embedded;
         }
@@ -511,7 +554,9 @@ export class SourceResolver {
             (this.#config.get('basic.tryChangeSourceWhenPlayFail') ?? false) &&
             Date.now() < deadline
         ) {
+            const levelAt = Date.now();
             const r = await this.#trySimilar(item, quality, deadline);
+            noteLevel('similar', !!r, levelAt);
             if (r) {
                 return { ...r, similar: true };
             }

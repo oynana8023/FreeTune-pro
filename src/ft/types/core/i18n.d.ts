@@ -1020,6 +1020,12 @@ export interface ILanguageData {
     "error.unknown": string;
     "error.componentStack": string;
     "error.feedback": string;
+    "feedback.playback.sourceUnavailable": string;
+    "feedback.playback.sourceSkipped": string;
+    "feedback.playback.hint.network": string;
+    "feedback.playback.hint.source": string;
+    "feedback.playback.hint.plugin": string;
+    "feedback.playback.hint.app": string;
     "error.issuesLabel": string;
     "error.issuesLocal": string; // 反馈日志说明
     "error.issuesHint": string;

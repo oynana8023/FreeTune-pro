@@ -7,13 +7,12 @@ import { AppState } from 'react-native';
 import { appWidget } from '@/core/appWidget';
 import { audioEffect } from '@/core/audioEffect';
 import { config } from '@/core/config';
+import { diagnostics } from '@/core/diagnostics';
 import { download } from '@/core/download';
 import { floatingLyric } from '@/core/floatingLyric';
 import { history } from '@/core/history';
 import { lyric } from '@/core/lyric';
 import { mediaLibrary } from '@/core/mediaLibrary';
-import { readCookie } from '@/ft/extensions/kugouLite/api';
-import { pushCookieToPlugin } from '@/ft/extensions/kugouLite';
 import { player } from '@/core/player';
 import { playlist } from '@/core/playlist';
 import { pluginManager } from '@/core/plugin';
@@ -21,6 +20,8 @@ import { sessionLog } from '@/core/sessionLog';
 import { sessionLyric } from '@/core/sessionLyric';
 import { sleepTimer } from '@/core/sleepTimer';
 import { openGate } from '@/ft/core/gates';
+import { pushCookieToPlugin } from '@/ft/extensions/kugouLite';
+import { readCookie } from '@/ft/extensions/kugouLite/api';
 import Toast from '@/ft/utils/toast';
 import { t } from '@/i18n';
 
@@ -93,7 +94,9 @@ export async function bootstrap(): Promise<void> {
                 bgResolveFailStreak += 1;
                 sessionLog.record(
                     'player',
-                    `后台取源失败累计=${String(bgResolveFailStreak)} · ${error.item.title}`,
+                    `后台取源失败累计=${String(bgResolveFailStreak)} · ${
+                        error.item.title
+                    }`,
                 );
                 if (bgResolveFailStreak >= 2) {
                     batteryGatePending = true;
@@ -114,8 +117,17 @@ export async function bootstrap(): Promise<void> {
                 }
                 lastSkipToastAt = now;
             }
+            // 失败归属（网络 / 源站 / 插件 / 应用）来自最近一条诊断 span：
+            // 用户不需要看懂错误码，但需要知道「该怪谁、要不要重试」
+            const lastFailure = diagnostics.summary().recent[0];
+            const hintOwner = lastFailure?.owner;
+            const hint = hintOwner
+                ? t(`feedback.playback.hint.${hintOwner}` as never)
+                : '';
+            const base = t(key);
+            const message = hint ? `${base}（${hint}）` : base;
             Toast.warn(
-                autoSkipped ? t(key, { title: error.item.title }) : t(key),
+                autoSkipped ? message : message,
                 // 停在本曲时必须给一条出路：否则用户只知道「失败了」，还得自己再点一次
                 autoSkipped
                     ? undefined
