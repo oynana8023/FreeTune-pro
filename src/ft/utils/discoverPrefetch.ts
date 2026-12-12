@@ -17,7 +17,8 @@ export type DiscoverCacheType =
     | "surpriseSongs"
     | "recommendSheets"
     | "topList"
-    | "genreBlindBox";
+    | "genreBlindBox"
+    | "newReleases";
 
 /** 统一计算发现页缓存 key（插件指纹隔离，插件变动自动失效） */
 export function getDiscoverCacheKey(type: DiscoverCacheType): string {

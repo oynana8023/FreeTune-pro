@@ -1,46 +1,47 @@
-import Text from "@ft/base/appText";
-import InstallPluginCta from "@ft/base/installPluginCta";
-import { useBreakpoint } from "@ft/hooks/useOrientation";
-import { useI18N } from "@ft/i18n";
-import { homeRefreshAtom } from "@ft/pages/home/refreshAtom";
-import { ROUTE_PATH, useNavigate } from "@ft/router";
-import { useConceptPalette } from "@ft/tokens/conceptTokens";
-import { MAX_CONTENT_WIDTH } from "@ft/tokens/uiTokens";
+import Text from '@ft/base/appText';
+import InstallPluginCta from '@ft/base/installPluginCta';
+import { useBreakpoint } from '@ft/hooks/useOrientation';
+import { useI18N } from '@ft/i18n';
+import { homeRefreshAtom } from '@ft/pages/home/refreshAtom';
+import { ROUTE_PATH, useNavigate } from '@ft/router';
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
+import { MAX_CONTENT_WIDTH } from '@ft/tokens/uiTokens';
 import {
     mapWithConcurrency,
     withTimeout,
     withTimeoutKeepFetching,
-} from "@ft/utils/asyncUtils";
+} from '@ft/utils/asyncUtils';
 import {
     getDiscoverCacheKey,
     getMemoryCache,
     writeDiscoverCache,
     writeDiscoverCacheSilent,
     useDiscoverDataVersion,
-} from "@ft/utils/discoverPrefetch";
-import { errorLog, trace } from "@ft/utils/log";
-import { CACHE_TTL, isFresh, readEnvelope } from "@ft/utils/queryCache";
-import rpx, { responsiveStyles } from "@ft/utils/rpx";
-import { normalizeSheetTags } from "@ft/utils/sheetTags";
-import { resolveTopListCover } from "@ft/utils/topListCover";
-import { useAtomValue } from "jotai";
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { RefreshControl, StyleSheet, TouchableOpacity, View } from "react-native";
-import { ScrollView } from "react-native-gesture-handler";
+} from '@ft/utils/discoverPrefetch';
+import { errorLog, trace } from '@ft/utils/log';
+import { CACHE_TTL, isFresh, readEnvelope } from '@ft/utils/queryCache';
+import rpx, { responsiveStyles } from '@ft/utils/rpx';
+import { normalizeSheetTags } from '@ft/utils/sheetTags';
+import { resolveTopListCover } from '@ft/utils/topListCover';
+import { useAtomValue } from 'jotai';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+    RefreshControl,
+    StyleSheet,
+    TouchableOpacity,
+    View,
+} from 'react-native';
+import { ScrollView } from 'react-native-gesture-handler';
 
+import PluginManager, { useSortedPlugins } from '@/compat/pluginManager';
 
-import PluginManager, { useSortedPlugins } from "@/compat/pluginManager";
-
-
-
-import AlbumSection from "./albumSection";
-import { CardRail, SheetCard } from "./cardRail";
-import FeaturedRanks, { isFeaturedRankTitle } from "./featuredRanks";
-import GenreBlindBoxCard from "./genreBlindBox";
-import MvSection from "./mvSection";
-import SectionHeader from "./sectionHeader";
-
-
+import AlbumSection from './albumSection';
+import { CardRail, SheetCard } from './cardRail';
+import FeaturedRanks, { isFeaturedRankTitle } from './featuredRanks';
+import GenreBlindBoxCard from './genreBlindBox';
+import MvSection from './mvSection';
+import SectionHeader from './sectionHeader';
+import SectionSkeleton from './sectionSkeleton';
 
 /** 单个插件请求的超时上限，防止 hang 住导致刷新永不结束 */
 const REQ_TIMEOUT = 6000;
@@ -75,17 +76,19 @@ export default function HomeBody() {
         PluginManager.isEnabled(plugin),
     ) as unknown as { methods?: Record<string, unknown> }[];
     const hasSource = activePlugins.some(
-        plugin => typeof plugin.methods?.getMediaSource === "function",
+        plugin => typeof plugin.methods?.getMediaSource === 'function',
     );
     const can = (method: string) =>
-        activePlugins.some(plugin => typeof plugin.methods?.[method] === "function");
-    const showTop = can("getTopLists") && can("getTopListDetail");
+        activePlugins.some(
+            plugin => typeof plugin.methods?.[method] === 'function',
+        );
+    const showTop = can('getTopLists') && can('getTopListDetail');
     const showSheets =
-        can("getRecommendSheetTags") || can("getRecommendPlaylistTags");
-    const showMv = can("getTopLists");
-    const showAlbum = can("getAlbumInfo");
+        can('getRecommendSheetTags') || can('getRecommendPlaylistTags');
+    const showMv = can('getTopLists');
+    const showAlbum = can('getAlbumInfo');
     const breakpoint = useBreakpoint();
-    const isWide = breakpoint !== "compact";
+    const isWide = breakpoint !== 'compact';
     const palette = useConceptPalette();
     const navigate = useNavigate();
 
@@ -145,19 +148,40 @@ export default function HomeBody() {
     if (!hasSource) {
         return (
             <View style={[styles.flex1, styles.emptyWrap]}>
-                <View style={[styles.emptyCard, { backgroundColor: palette.surfaceGlass }]}>
+                <View
+                    style={[
+                        styles.emptyCard,
+                        { backgroundColor: palette.surfaceGlass },
+                    ]}
+                >
                     <Text style={[styles.emptyTitle, { color: palette.text }]}>
-                        {t("home.noSourceTitle")}
+                        {t('home.noSourceTitle')}
                     </Text>
-                    <Text style={[styles.emptyDesc, { color: palette.textSecondary }]}>
-                        {t("home.noSourceDesc")}
+                    <Text
+                        style={[
+                            styles.emptyDesc,
+                            { color: palette.textSecondary },
+                        ]}
+                    >
+                        {t('home.noSourceDesc')}
                     </Text>
                     <TouchableOpacity
                         activeOpacity={0.85}
-                        style={[styles.emptyButton, { backgroundColor: palette.accent }]}
-                        onPress={() => navigate(ROUTE_PATH.SETTING, { type: "plugin" })}>
-                        <Text style={[styles.emptyButtonText, { color: palette.onAccent }]}>
-                            {t("home.installSource")}
+                        style={[
+                            styles.emptyButton,
+                            { backgroundColor: palette.accent },
+                        ]}
+                        onPress={() =>
+                            navigate(ROUTE_PATH.SETTING, { type: 'plugin' })
+                        }
+                    >
+                        <Text
+                            style={[
+                                styles.emptyButtonText,
+                                { color: palette.onAccent },
+                            ]}
+                        >
+                            {t('home.installSource')}
                         </Text>
                     </TouchableOpacity>
                 </View>
@@ -175,12 +199,13 @@ export default function HomeBody() {
                     onRefresh={onRefresh}
                     colors={[palette.accent]}
                     tintColor={palette.accent}
-                    title={t("home.refreshing")}
+                    title={t('home.refreshing')}
                     titleColor={palette.textSecondary}
                     progressViewOffset={rpx(24)}
                 />
             }
-            contentContainerStyle={styles.scrollContent}>
+            contentContainerStyle={styles.scrollContent}
+        >
             <View style={[styles.inner, isWide ? styles.innerWide : null]}>
                 {showTop ? (
                     <GenreBlindBoxCard
@@ -229,7 +254,7 @@ function SheetsSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
     const navigate = useNavigate();
     const onRefreshDoneRef = useRef(onRefreshDone);
     onRefreshDoneRef.current = onRefreshDone;
-    const cacheKey = getDiscoverCacheKey("recommendSheets");
+    const cacheKey = getDiscoverCacheKey('recommendSheets');
     // 首帧直接读内存快照（启动预热过），无快照再读磁盘——避免初始空白
     const [sheets, setSheets] = useState<IMusic.IMusicSheetItemBase[]>(
         () =>
@@ -246,6 +271,8 @@ function SheetsSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
     // 避免失败/空结果时永远停在「正在加载…」
     const [attempted, setAttempted] = useState(false);
     const [noPlugin, setNoPlugin] = useState(false);
+    // 骨架屏只在「真的在等第一份数据」时出现；命中缓存的板块首帧就有内容，不会闪
+    const [loading, setLoading] = useState(sheets.length === 0);
     const dataVersion = useDiscoverDataVersion();
 
     // 后台刷新落地后自动重读缓存刷新 UI（无论前台请求是否已结束）
@@ -265,13 +292,14 @@ function SheetsSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
         let alive = true;
         const notify = refreshToken > 0;
         const finish = () => {
+            if (alive) setLoading(false);
             if (alive && notify) onRefreshDoneRef.current?.();
         };
 
         const plugins = PluginManager.getSortedPluginsWithAbility(
-            "getRecommendSheetsByTag",
+            'getRecommendSheetsByTag',
         );
-        trace("[home] recommendSheet plugins=" + plugins.length);
+        trace('[home] recommendSheet plugins=' + plugins.length);
         if (!plugins.length) {
             if (alive) {
                 setNoPlugin(true);
@@ -313,7 +341,7 @@ function SheetsSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
              */
             const tags = await PluginManager.callPluginMethod<any>(
                 plugins[0]!,
-                ["getRecommendSheetTags", "getRecommendPlaylistTags"],
+                ['getRecommendSheetTags', 'getRecommendPlaylistTags'],
                 [],
                 null,
             ).catch(() => null);
@@ -327,13 +355,13 @@ function SheetsSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
             const candidates = [
                 ...normalized.pinned,
                 ...normalized.flat,
-                { title: "", id: "" },
+                { title: '', id: '' },
             ].filter((tag, index, arr) => {
-                const key = String(tag?.id ?? tag?.title ?? "");
+                const key = String(tag?.id ?? tag?.title ?? '');
                 return (
                     arr.findIndex(
                         other =>
-                            String(other?.id ?? other?.title ?? "") === key,
+                            String(other?.id ?? other?.title ?? '') === key,
                     ) === index
                 );
             });
@@ -347,8 +375,8 @@ function SheetsSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
                             PluginManager.callPluginMethod<any>(
                                 plugins[0]!,
                                 [
-                                    "getRecommendSheetsByTag",
-                                    "getRecommendPlaylistsByTag",
+                                    'getRecommendSheetsByTag',
+                                    'getRecommendPlaylistsByTag',
                                 ],
                                 [tag, 1],
                                 null,
@@ -388,17 +416,19 @@ function SheetsSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
         <View style={styles.section}>
             <View style={styles.sectionHeaderWrapper}>
                 <SectionHeader
-                    title={t("home.treasureTitle")}
-                    actionText={t("home.allWithArrow")}
+                    title={t('home.treasureTitle')}
+                    actionText={t('home.allWithArrow')}
                     onAction={() => navigate(ROUTE_PATH.RECOMMEND_SHEETS)}
                 />
             </View>
-            {sheets.length ? (
+            {!sheets.length && loading ? (
+                <SectionSkeleton count={4} />
+            ) : sheets.length ? (
                 <CardRail>
                     {sheets.map(sheet => (
                         <SheetCard
                             key={`${sheet.platform}-${sheet.id}`}
-                            title={sheet.title ?? t("mine.untitledSheet")}
+                            title={sheet.title ?? t('mine.untitledSheet')}
                             cover={sheet.coverImg ?? sheet.artwork}
                             onPress={() =>
                                 navigate(ROUTE_PATH.PLUGIN_SHEET_DETAIL, {
@@ -412,12 +442,16 @@ function SheetsSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
             ) : (
                 <View style={styles.emptyBlock}>
                     <Text
-                        style={[styles.emptyTip, { color: palette.textTertiary }]}>
+                        style={[
+                            styles.emptyTip,
+                            { color: palette.textTertiary },
+                        ]}
+                    >
                         {noPlugin
-                            ? t("home.recommendNoPlugin")
+                            ? t('home.recommendNoPlugin')
                             : !attempted
-                                ? t("home.recommendLoading")
-                                : t("home.recommendEmpty")}
+                            ? t('home.recommendLoading')
+                            : t('home.recommendEmpty')}
                     </Text>
                     {noPlugin ? <InstallPluginCta /> : null}
                 </View>
@@ -452,7 +486,7 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
     const navigate = useNavigate();
     const onRefreshDoneRef = useRef(onRefreshDone);
     onRefreshDoneRef.current = onRefreshDone;
-    const cacheKey = getDiscoverCacheKey("topList");
+    const cacheKey = getDiscoverCacheKey('topList');
     // 首帧读内存快照/磁盘缓存，避免启动空白
     const [items, setItems] = useState<TopListEntry[]>(() =>
         withoutFeatured(
@@ -468,6 +502,8 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
     const dataVersion = useDiscoverDataVersion();
     // 完整榜单列表（不限前 6），供「一路狂飙/今日尝鲜/大家都在听」匹配
     const [allRanks, setAllRanks] = useState<TopListEntry[]>([]);
+    // 骨架屏只在「真的在等第一份数据」时出现；命中缓存的板块首帧就有内容，不会闪
+    const [loading, setLoading] = useState(items.length === 0);
 
     // 后台刷新落地后自动重读缓存刷新 UI
     useEffect(() => {
@@ -486,14 +522,15 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
         let alive = true;
         const notify = refreshToken > 0;
         const finish = () => {
+            if (alive) setLoading(false);
             if (alive && notify) onRefreshDoneRef.current?.();
         };
 
         const plugins =
-            PluginManager.getSortedPluginsWithAbility("getTopLists");
-        trace("[home] topList plugins=" + plugins.length);
+            PluginManager.getSortedPluginsWithAbility('getTopLists');
+        trace('[home] topList plugins=' + plugins.length);
         if (!plugins.length) {
-            trace("[home] noPlugin -> 显示无插件态");
+            trace('[home] noPlugin -> 显示无插件态');
             if (alive) {
                 setNoPlugin(true);
                 setAttempted(true);
@@ -550,11 +587,11 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
                     );
                     const flat = (groups ?? []).flatMap(g => g?.data ?? []);
                     trace(
-                        "[home] plugin " +
+                        '[home] plugin ' +
                             plugin.hash +
-                            " groups=" +
+                            ' groups=' +
                             (groups?.length ?? 0) +
-                            " flat=" +
+                            ' flat=' +
                             flat.length,
                     );
                     if (alive && flat.length) {
@@ -564,13 +601,16 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
                     }
                 } catch (e) {
                     // 该插件榜单拉取失败，换下一个；记录插件便于定位音源问题
-                    errorLog("插件 getTopLists 失败", `${plugin.hash} ${String(e)}`);
+                    errorLog(
+                        '插件 getTopLists 失败',
+                        `${plugin.hash} ${String(e)}`,
+                    );
                 }
             }
             // 成功分支已提前 finish；这里只兜底所有插件都失败的情况。
             // attempted 已在 effect 开头置 true，故失败时不会停在「正在加载」。
             if (!done) {
-                trace("[home] 所有插件榜单均失败/为空，转为空态");
+                trace('[home] 所有插件榜单均失败/为空，转为空态');
                 finish();
             }
 
@@ -598,31 +638,32 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
                 // 旧实现对全部几十个榜单逐个请求详情（3 并发 × 最长 3s），
                 // 长时间占住 JS 线程，是下拉刷新后整体卡顿的主因之一。
                 const display = withoutFeatured(all);
-                mapWithConcurrency(
-                    display,
-                    3,
-                    async entry => ({
-                        ...entry,
-                        cover: await withTimeout(
-                            resolveTopListCover(plugin, entry.item),
-                            Math.min(REQ_TIMEOUT, 3000),
-                            entry.cover,
-                        ),
-                    }),
-                )
+                mapWithConcurrency(display, 3, async entry => ({
+                    ...entry,
+                    cover: await withTimeout(
+                        resolveTopListCover(plugin, entry.item),
+                        Math.min(REQ_TIMEOUT, 3000),
+                        entry.cover,
+                    ),
+                }))
                     .then(resolved => {
                         if (!alive) return;
                         // 把解析好的封面合并回完整列表，保持 allRanks 完整，
                         // 但只更新卡片区展示的条目；静默写缓存，不 bump 版本，
                         // 避免触发所有订阅板块重渲染。
                         const coverById = new Map(
-                            resolved.map(r => [`${r.hash}-${r.item.id}`, r.cover]),
+                            resolved.map(r => [
+                                `${r.hash}-${r.item.id}`,
+                                r.cover,
+                            ]),
                         );
                         const merged = all.map(entry => {
                             const c = coverById.get(
                                 `${entry.hash}-${entry.item.id}`,
                             );
-                            return c !== undefined ? { ...entry, cover: c } : entry;
+                            return c !== undefined
+                                ? { ...entry, cover: c }
+                                : entry;
                         });
                         setItems(withoutFeatured(merged));
                         setAllRanks(merged);
@@ -630,7 +671,7 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
                     })
                     .catch(e =>
                         errorLog(
-                            "排行榜封面后台解析失败",
+                            '排行榜封面后台解析失败',
                             `${plugin.hash} ${String(e)}`,
                         ),
                     );
@@ -645,17 +686,19 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
         <View style={styles.section}>
             <View style={styles.sectionHeaderWrapper}>
                 <SectionHeader
-                    title={t("home.rankTitle")}
-                    actionText={t("home.allWithArrow")}
+                    title={t('home.rankTitle')}
+                    actionText={t('home.allWithArrow')}
                     onAction={() => navigate(ROUTE_PATH.TOP_LIST)}
                 />
             </View>
-            {items.length ? (
+            {!items.length && loading ? (
+                <SectionSkeleton count={4} />
+            ) : items.length ? (
                 <CardRail>
                     {items.map(({ item, hash, cover }) => (
                         <SheetCard
                             key={`${hash}-${item.id}`}
-                            title={item.title ?? t("home.rankItemFallback")}
+                            title={item.title ?? t('home.rankItemFallback')}
                             cover={cover}
                             onPress={() =>
                                 navigate(ROUTE_PATH.TOP_LIST_DETAIL, {
@@ -669,12 +712,16 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
             ) : (
                 <View style={styles.emptyBlock}>
                     <Text
-                        style={[styles.emptyTip, { color: palette.textTertiary }]}>
+                        style={[
+                            styles.emptyTip,
+                            { color: palette.textTertiary },
+                        ]}
+                    >
                         {noPlugin
-                            ? t("home.rankNoPlugin")
+                            ? t('home.rankNoPlugin')
                             : !attempted
-                                ? t("home.rankLoading")
-                                : t("home.rankEmpty")}
+                            ? t('home.rankLoading')
+                            : t('home.rankEmpty')}
                     </Text>
                     {noPlugin ? <InstallPluginCta /> : null}
                 </View>
@@ -687,75 +734,75 @@ function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
 
 const styles = responsiveStyles(() =>
     StyleSheet.create({
-    flex1: {
-        flex: 1,
-    },
-    scrollContent: {
-        // 底部留白交给 TabBar 之外的 MusicBar，这里只保留基础呼吸感
-        paddingBottom: rpx(32),
-        // 宽屏下让内容列可靠居中（alignSelf 在 ScrollView 内不一定生效，
-        // 用 alignItems 从父级约束，双保险）
-        alignItems: "center",
-    },
-    inner: {
-        width: "100%",
-    },
-    innerWide: {
-        // 折叠展开 / 平板横屏上限制内容宽度并真正居中：
-        // maxWidth 用固定 dp（rpx 以短边为基准会在横屏失真），
-        // marginHorizontal:auto 比 alignSelf 在 ScrollView 里更可靠。
-        maxWidth: MAX_CONTENT_WIDTH,
-        width: "100%",
-        alignSelf: "center",
-        marginHorizontal: "auto",
-    },
-    section: {
-        marginTop: rpx(36),
-    },
-    sectionHeaderWrapper: {
-        paddingHorizontal: rpx(32),
-    },
-    emptyBlock: {
-        alignItems: "center",
-    },
-    emptyTip: {
-        fontSize: rpx(24),
-        lineHeight: rpx(36),
-        paddingHorizontal: rpx(32),
-        textAlign: "center",
-    },
-    emptyWrap: {
-        alignItems: "center",
-        justifyContent: "center",
-        paddingHorizontal: rpx(32),
-    },
-    emptyCard: {
-        width: "100%",
-        maxWidth: rpx(520),
-        borderRadius: rpx(20),
-        paddingVertical: rpx(40),
-        paddingHorizontal: rpx(28),
-        alignItems: "center",
-    },
-    emptyTitle: {
-        fontSize: rpx(18),
-        fontWeight: "600",
-    },
-    emptyDesc: {
-        marginTop: rpx(12),
-        fontSize: rpx(13),
-        lineHeight: rpx(20),
-        textAlign: "center",
-    },
-    emptyButton: {
-        marginTop: rpx(24),
-        borderRadius: rpx(999),
-        paddingHorizontal: rpx(28),
-        paddingVertical: rpx(12),
-    },
-    emptyButtonText: {
-        fontSize: rpx(15),
-        fontWeight: "600",
-    },
+        flex1: {
+            flex: 1,
+        },
+        scrollContent: {
+            // 底部留白交给 TabBar 之外的 MusicBar，这里只保留基础呼吸感
+            paddingBottom: rpx(32),
+            // 宽屏下让内容列可靠居中（alignSelf 在 ScrollView 内不一定生效，
+            // 用 alignItems 从父级约束，双保险）
+            alignItems: 'center',
+        },
+        inner: {
+            width: '100%',
+        },
+        innerWide: {
+            // 折叠展开 / 平板横屏上限制内容宽度并真正居中：
+            // maxWidth 用固定 dp（rpx 以短边为基准会在横屏失真），
+            // marginHorizontal:auto 比 alignSelf 在 ScrollView 里更可靠。
+            maxWidth: MAX_CONTENT_WIDTH,
+            width: '100%',
+            alignSelf: 'center',
+            marginHorizontal: 'auto',
+        },
+        section: {
+            marginTop: rpx(36),
+        },
+        sectionHeaderWrapper: {
+            paddingHorizontal: rpx(32),
+        },
+        emptyBlock: {
+            alignItems: 'center',
+        },
+        emptyTip: {
+            fontSize: rpx(24),
+            lineHeight: rpx(36),
+            paddingHorizontal: rpx(32),
+            textAlign: 'center',
+        },
+        emptyWrap: {
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingHorizontal: rpx(32),
+        },
+        emptyCard: {
+            width: '100%',
+            maxWidth: rpx(520),
+            borderRadius: rpx(20),
+            paddingVertical: rpx(40),
+            paddingHorizontal: rpx(28),
+            alignItems: 'center',
+        },
+        emptyTitle: {
+            fontSize: rpx(18),
+            fontWeight: '600',
+        },
+        emptyDesc: {
+            marginTop: rpx(12),
+            fontSize: rpx(13),
+            lineHeight: rpx(20),
+            textAlign: 'center',
+        },
+        emptyButton: {
+            marginTop: rpx(24),
+            borderRadius: rpx(999),
+            paddingHorizontal: rpx(28),
+            paddingVertical: rpx(12),
+        },
+        emptyButtonText: {
+            fontSize: rpx(15),
+            fontWeight: '600',
+        },
     }),
 );
