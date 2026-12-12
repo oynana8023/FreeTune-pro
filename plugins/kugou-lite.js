@@ -104,6 +104,40 @@ const signature = (params, data) => {
  * 统一请求：GET 走 query（含签名），POST 走 JSON body（签名里要拼同一串请求体）
  */
 /** 读接口短缓存：同一批列表反复滚动/返回时不再重复打网络（取流与 MV 直链不缓存） */
+/** 网络时序：所有请求都带硬超时，慢源直接失败，不拖整页 */
+const T = {
+    fast: 5000, // 小接口：搜索、评论
+    normal: 8000, // 常规列表
+    slow: 12000, // 大列表、MV 细节
+};
+const TTL = {
+    rank: 5 * 60_000,
+    album: 10 * 60_000,
+    playlist: 5 * 60_000,
+    comment: 60_000,
+    url: 10 * 60_000,
+};
+
+function memo(key, ttl, loader) {
+    const hit = cacheGet(key, ttl);
+    if (hit !== undefined) {
+        return Promise.resolve(hit);
+    }
+    return Promise.resolve(loader()).then(value => {
+        cacheSet(key, value, ttl);
+        return value;
+    });
+}
+
+function settle(label, loader) {
+    return Promise.resolve()
+        .then(loader)
+        .catch(error => {
+            console.warn(`[xiafeng] ${label} failed`, error && error.message);
+            return null;
+        });
+}
+
 const READ_CACHE = new Map();
 const READ_CACHE_MAX = 200;
 function cacheKeyOf(path, params, body) {
@@ -208,7 +242,7 @@ async function request(path, options) {
         params: params,
         data: body ? opt.data : undefined,
         headers,
-        timeout: opt.timeout || 10_000,
+        timeout: opt.timeout || T.normal,
         validateStatus: () => true,
     });
     if (typeof response.data === "string" && response.data.trim().startsWith("<")) {
@@ -518,6 +552,21 @@ async function kgPlaybackBySearch(item, quality) {
 }
 
 async function getMediaSource(musicItem, quality) {
+    const cacheId =
+        (musicItem && (musicItem.neId || musicItem.rawId || musicItem.khash)) || "";
+    const cacheKey = `src:${String(cacheId)}:${quality || "standard"}`;
+    const cachedSrc = cacheGet(cacheKey, TTL.url);
+    if (cachedSrc) {
+        return cachedSrc;
+    }
+    const result = await resolveMediaSource(musicItem, quality);
+    if (result && result.url) {
+        cacheSet(cacheKey, result, TTL.url);
+    }
+    return result;
+}
+
+async function resolveMediaSource(musicItem, quality) {
     if (musicItem && musicItem.neId) {
         const ne = await neUrlById(String(musicItem.neId), quality);
         if (ne) return ne;
@@ -830,7 +879,7 @@ async function neHttp(path, { method = "GET", params, data } = {}) {
         method,
         params,
         data,
-        timeout: 15000,
+        timeout: T.normal,
         headers: {
             "User-Agent": NE_UA,
             Referer: `${NE_BASE}/`,
@@ -895,21 +944,20 @@ async function neSearchSongId(item) {
     if (!title) return null;
     const artist = String(item.artist || "").split(/[、,，/]/)[0].trim();
     const keyword = `${title} ${artist}`.trim();
-    let songs = [];
-    try {
-        const body = `s=${encodeURIComponent(keyword)}&type=1&offset=0&limit=10&total=true`;
-        const data = await neHttp("/api/search/get/web", {
-            method: "POST",
-            params: { s: keyword, type: 1, offset: 0, limit: 10, total: true },
-            data: body,
-        });
-        songs = (data && data.result && data.result.songs) || [];
-    } catch (e) {
-        songs = [];
-    }
-    if (!songs.length) {
-        songs = await neSearchViaVkeys(keyword);
-    }
+    // 官方搜索与公开检索并行，谁先回可用结果就用谁，避免串行等待
+    const [official, mirror] = await Promise.all([
+        settle("ne search", async () => {
+            const body = `s=${encodeURIComponent(keyword)}&type=1&offset=0&limit=10&total=true`;
+            const data = await neHttp("/api/search/get/web", {
+                method: "POST",
+                params: { s: keyword, type: 1, offset: 0, limit: 10, total: true },
+                data: body,
+            });
+            return (data && data.result && data.result.songs) || [];
+        }),
+        settle("ne mirror", () => neSearchViaVkeys(keyword)),
+    ]);
+    const songs = (official && official.length ? official : mirror) || [];
     const hit = songs.find(row => neSameSong(item, row));
     return hit ? hit.id : null;
 }
@@ -940,6 +988,8 @@ async function neMetingUrl(id) {
 
 async function neUrlById(id, quality) {
     try {
+        const hit = cacheGet(`neurl:${id}`, TTL.url);
+        if (hit) return hit;
         const outer = `${NE_BASE}/song/media/outer/url?id=${encodeURIComponent(id)}.mp3`;
         try {
             const res = await axios.request({
@@ -1138,6 +1188,10 @@ const NE_NEW_ALBUM_ID = "ne:newalbum";
 
 async function neNewAlbums(page) {
     const currentPage = Math.max(1, Number(page) || 1);
+    return memo(`albumnew:ne:${currentPage}`, TTL.album, () => loadNeNewAlbums(currentPage));
+}
+
+async function loadNeNewAlbums(currentPage) {
     const data = await neHttp("/api/album/new", {
         params: { area: "ALL", offset: (currentPage - 1) * 30, limit: 30 },
     });
@@ -1233,7 +1287,7 @@ async function qqJson(url, params) {
         url,
         method: "GET",
         params,
-        timeout: 15000,
+        timeout: T.normal,
         headers: {
             "User-Agent": QQ_UA,
             Referer: "https://y.qq.com/",
@@ -1285,6 +1339,10 @@ async function qqRankList() {
 async function qqRankDetail(item, page) {
     const topId = String((item && (item.rawId || item.id)) || "").replace("qq_rank:", "");
     const currentPage = Math.max(1, Number(page) || 1);
+    return memo(`qqrank:${topId}:${currentPage}`, TTL.playlist, () => loadQqRankDetail(item, topId, currentPage));
+}
+
+async function loadQqRankDetail(item, topId, currentPage) {
     const songNum = 30;
     const data = await qqJson(
         "https://c.y.qq.com/v8/fcg-bin/fcg_v8_toplist_cp.fcg",
@@ -1346,6 +1404,10 @@ async function neRankList() {
 async function neRankDetail(item, page) {
     const id = String((item && (item.rawId || item.id)) || "").replace("ne_rank:", "");
     const currentPage = Math.max(1, Number(page) || 1);
+    return memo(`nerank:${id}:${currentPage}`, TTL.playlist, () => loadNeRankDetail(item, id, currentPage));
+}
+
+async function loadNeRankDetail(item, id, currentPage) {
     const limit = 50;
     const data = await neHttp(`/api/playlist/detail?id=${id}`);
     const tracks = (((data || {}).result || {}).tracks) || [];
@@ -1381,6 +1443,10 @@ async function neRankDetail(item, page) {
 
 async function qqNewAlbums(page) {
     const currentPage = Math.max(1, Number(page) || 1);
+    return memo(`albumnew:qq:${currentPage}`, TTL.album, () => loadQqNewAlbums());
+}
+
+async function loadQqNewAlbums() {
     const payload = {
         comm: { ct: 24, cv: 0 },
         req_1: {
@@ -1533,31 +1599,31 @@ async function kugouTopLists() {
 
 /** 排行榜：三平台分组（酷狗 / 网易云 / QQ），页面按分组名出切换标签 */
 async function getTopLists() {
+    // 三家并行、各自失败互不影响：谁返回快谁先上，慢的不会拖住整页
+    const [kg, ne, qq] = await Promise.all([
+        settle("kugou tops", () => memo("tops:kugou", TTL.rank, kugouTopLists)),
+        settle("netease tops", () => memo("tops:netease", TTL.rank, neRankList)),
+        settle("qq tops", () => memo("tops:qq", TTL.rank, qqRankList)),
+    ]);
+
     const groups = [];
-    try {
-        const kg = await kugouTopLists();
+    if (kg && kg.length) {
         const flat = [];
-        (kg || []).forEach(group => {
+        kg.forEach(group => {
             (group.data || []).forEach(row => {
-                flat.push({ ...row, platform: "kugou", source: "kugou", artist: group.title || "酷狗概念版" });
+                flat.push({
+                    ...row,
+                    platform: "kugou",
+                    source: "kugou",
+                    artist: group.title || "酷狗概念版",
+                });
             });
         });
         if (flat.length) groups.push({ title: "酷狗概念版", data: flat });
-    } catch (e) {
-        console.warn("[kugou-lite] kugou tops failed", e);
     }
-    try {
-        const ne = await neRankList();
-        if (ne.length) groups.push({ title: "网易云音乐", data: ne });
-    } catch (e) {
-        console.warn("[kugou-lite] netease tops failed", e);
-    }
-    try {
-        const qq = await qqRankList();
-        if (qq.length) groups.push({ title: "QQ音乐", data: qq });
-    } catch (e) {
-        console.warn("[kugou-lite] qq tops failed", e);
-    }
+    if (ne && ne.length) groups.push({ title: "网易云音乐", data: ne });
+    if (qq && qq.length) groups.push({ title: "QQ音乐", data: qq });
+
     groups.push({
         title: "新碟速递",
         data: [
@@ -2073,9 +2139,9 @@ async function kugouComments(musicItem, page) {
 
 module.exports = {
     platform: "kugou-lite",
-    version: "2.3.0",
+    version: "3.0.0",
     author: "FreeTune",
-    description: "夏风Pro：酷狗概念版首选 + 网易云严格同名兜底；榜单/新碟/推荐歌单可三平台（酷狗·网易云·QQ）切换，播放只走酷狗→网易云",
+    description: "夏风Pro 3.0（并行取数/快速失败）：酷狗概念版首选 + 网易云严格同名兜底；榜单/新碟/推荐歌单可三平台（酷狗·网易云·QQ）切换，播放只走酷狗→网易云",
     defaultSearchType: "music",
     supportedSearchType: ["music", "album", "artist", "sheet", "mv"],
     userVariables: [
