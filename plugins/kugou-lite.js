@@ -499,9 +499,13 @@ const QUALITY_MAP = {
 async function getMediaSource(musicItem, quality) {
     const rawHash = musicItem.rawId || musicItem.khash || "";
     if (!rawHash) {
-        return null;
+        return await neFallbackSource(musicItem, quality);
     }
     if (!userCookie().token) {
+        const alt = await neFallbackSource(musicItem, quality);
+        if (alt) {
+            return alt;
+        }
         throw new Error(
             "[kugou-lite] 插件还没收到登录态：请到 设置→酷狗概念版 点一次“重新推送登录态”",
         );
@@ -549,7 +553,11 @@ async function getMediaSource(musicItem, quality) {
             lastError = (error && error.message) || String(error);
         }
     }
-    throw new Error(`[kugou-lite] 该曲目没有可用的播放地址(${lastError})`);
+    const alt = await neFallbackSource(musicItem, quality);
+    if (alt) {
+        return alt;
+    }
+    throw new Error(`[夏风Pro] 这首歌在酷狗概念版和网易云都没有原声（${lastError}）`);
 }
 
 /* ------------------------------ MV ------------------------------ */
@@ -614,7 +622,7 @@ async function mvRequest(url, { baseURL, params, data, headers }) {
 }
 
 /** 一首歌对应的 MV（按 album_audio_id 精确查，酷狗自己映射，不会串台） */
-async function getMusicMVs(musicItem, page) {
+async function kugouMusicMVs(musicItem, page) {
     const albumAudioId = Number(musicItem.albumAudioId || 0);
     if (!albumAudioId) {
         // 跨源歌曲没有 album_audio_id：退回关键词搜 MV（需要登录态）
@@ -701,10 +709,27 @@ async function fetchMvByHash(hash) {
     return { url, headers: { "User-Agent": UA, Referer: "https://www.kugou.com/" } };
 }
 
+/** MV 多源：酷狗优先，酷狗拿不到同一首的 MV 时落网易云 */
+async function getMusicMVs(musicItem, page) {
+    try {
+        const r = await kugouMusicMVs(musicItem, page);
+        if (r && r.data && r.data.length) {
+            return r;
+        }
+    } catch (e) {
+        console.warn("[kugou-lite] kugou mv failed", e);
+    }
+    return await neMusicMVs(musicItem, page);
+}
+
 /** 取 MV 播放直链：video_id → 清晰度 hash → 带签名的 mp4 地址（每次现取） */
 async function getVideoUrl(videoItem, quality) {
     const raw = (videoItem && videoItem.raw) || videoItem || {};
     const videoId = raw.video_id || raw.videoId || videoItem.rawId;
+    const sourceTag = String(raw.source || videoItem.source || "");
+    if (sourceTag === "netease_mv" || String(videoId || "").startsWith("ne_mv:")) {
+        return neVideoUrl(videoItem, quality);
+    }
     if (!videoId) {
         throw new Error("[kugou-lite] 缺少 MV video_id");
     }
@@ -763,6 +788,263 @@ async function getVideoUrl(videoItem, quality) {
         url,
         headers: { "User-Agent": UA, Referer: "https://www.kugou.com/" },
     };
+}
+
+
+/* ==================== 网易云兜底（同一扩展包内，不额外挂插件） ==================== */
+
+const NE_BASE = "https://music.163.com";
+const NE_UA =
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
+
+async function neHttp(path, { method = "GET", params, data } = {}) {
+    const res = await axios({
+        url: `${NE_BASE}${path}`,
+        method,
+        params,
+        data,
+        timeout: 15000,
+        headers: {
+            "User-Agent": NE_UA,
+            Referer: `${NE_BASE}/`,
+            Cookie: "os=pc; appver=2.9.7",
+            ...(method === "POST"
+                ? { "Content-Type": "application/x-www-form-urlencoded" }
+                : {}),
+        },
+        validateStatus: () => true,
+    });
+    return res.data;
+}
+
+const neNorm = v =>
+    String(v || "")
+        .replace(/[\s\u3000]/g, "")
+        .replace(/[（(【][^)）】]*[)）】]/g, "")
+        .replace(/[·・\-—_]/g, "")
+        .toLowerCase();
+
+const neArtistKey = v =>
+    neNorm(String(v || "").split(/[、,，/&]/)[0]);
+
+/** 歌名 + 歌手严格同源匹配：只在完全同名、且歌手对得上时才换源，绝不拿翻唱顶替 */
+function neSameSong(item, row) {
+    const t = neNorm(item.title);
+    const rt = neNorm(row.name);
+    if (!t || !rt || t !== rt) return false;
+    const a = neArtistKey(item.artist);
+    const singers = ((row.artists || row.ar || [])[0] || {}).name || row.artist || "";
+    const b = neArtistKey(singers);
+    if (!a || !b) return true;
+    return a === b || a.includes(b) || b.includes(a);
+}
+
+async function neSearchSongId(item) {
+    const title = String(item.title || "").trim();
+    if (!title) return null;
+    const artist = String(item.artist || "").split(/[、,，/]/)[0].trim();
+    const keyword = `${title} ${artist}`.trim();
+    const body = `s=${encodeURIComponent(keyword)}&type=1&offset=0&limit=10&total=true`;
+    const data = await neHttp("/api/search/get/web", {
+        method: "POST",
+        params: { s: keyword, type: 1, offset: 0, limit: 10, total: true },
+        data: body,
+    });
+    const songs = (data && data.result && data.result.songs) || [];
+    const hit = songs.find(row => neSameSong(item, row));
+    return hit ? hit.id : null;
+}
+
+/** 播放兜底：只在网易云有同一首歌时才给链，没有就返回 null（上层判断无原声） */
+async function neFallbackSource(item, quality) {
+    try {
+        const id = await neSearchSongId(item);
+        if (!id) return null;
+        const outer = `${NE_BASE}/song/media/outer/url?id=${encodeURIComponent(id)}.mp3`;
+        let finalUrl = outer;
+        try {
+            const res = await axios.request({
+                url: outer,
+                method: "HEAD",
+                headers: { "User-Agent": NE_UA, Referer: `${NE_BASE}/` },
+                maxRedirects: 5,
+                timeout: 6000,
+                validateStatus: () => true,
+            });
+            const resolved =
+                (res.request && res.request.res && res.request.res.responseUrl) ||
+                (res.config && res.config.url) ||
+                "";
+            if (/\/404$/.test(resolved)) {
+                return null;
+            }
+            if (resolved) finalUrl = resolved;
+        } catch (e) {
+            /* 解析失败也交给播放器跟随跳转 */
+        }
+        return {
+            url: finalUrl,
+            headers: { "User-Agent": NE_UA, Referer: `${NE_BASE}/` },
+            quality: "standard",
+            originSource: "netease",
+            swapped: true,
+        };
+    } catch (e) {
+        return null;
+    }
+}
+
+async function neComments(item, page) {
+    try {
+        const id = await neSearchSongId(item);
+        if (!id) return null;
+        const limit = 20;
+        const offset = ((page || 1) - 1) * limit;
+        const data = await neHttp(
+            `/api/v1/resource/comments/R_SO_4_${id}?limit=${limit}&offset=${offset}`,
+        );
+        const list = (data && (data.comments || data.hotComments)) || [];
+        return {
+            isEnd: list.length < limit,
+            data: list
+                .map(row => ({
+                    id: String(row.commentId || ""),
+                    nickName: (row.user && row.user.nickname) || "网易云用户",
+                    avatar: (row.user && row.user.avatarUrl) || "",
+                    comment: row.content || "",
+                    like: Number(row.likedCount || 0),
+                    createdAt: Number(row.time || 0),
+                }))
+                .filter(row => row.comment),
+        };
+    } catch (e) {
+        return null;
+    }
+}
+
+async function neMusicMVs(item, page) {
+    const title = String((item && item.title) || "").trim();
+    if (!title) return { isEnd: true, data: [] };
+    const artist = String((item && item.artist) || "").split(/[、,，/]/)[0];
+    const keyword = `${title} ${artist}`.trim();
+    const limit = 20;
+    try {
+        const data = await neHttp(
+            `/api/search/get?s=${encodeURIComponent(keyword)}&type=1004&limit=${limit}&offset=${
+                ((page || 1) - 1) * limit
+            }`,
+        );
+        const mvs = ((data && data.result && data.result.mvs) || [])
+            .filter(row => {
+                const t = neNorm(title);
+                const mt = neNorm(row.name);
+                return t && mt && (mt === t || mt.includes(t) || t.includes(mt));
+            })
+            .slice(0, 8)
+            .map(row => ({
+                id: `ne_mv:${row.id}`,
+                source: "netease_mv",
+                rawId: String(row.id),
+                mvid: Number(row.id),
+                title: row.name || title,
+                artist:
+                    row.artistName ||
+                    ((row.artists && row.artists[0] && row.artists[0].name) || artist || ""),
+                artwork: String(row.cover || "").replace(/^http:/, "https:"),
+                duration: Number(row.duration || 0),
+            }));
+        return { isEnd: true, data: mvs };
+    } catch (e) {
+        return { isEnd: true, data: [] };
+    }
+}
+
+async function neVideoUrl(videoItem, quality) {
+    const raw = (videoItem && videoItem.raw) || videoItem || {};
+    const mvid = Number(raw.mvid || (raw.video_id || "").toString().replace("ne_mv:", ""));
+    if (!mvid) throw new Error("[夏风Pro] 缺少网易云 MV id");
+    const data = await neHttp(`/api/mv/detail?id=${mvid}&idType=mv`);
+    const brs = (data && data.data && data.data.brs) || [];
+    const sorted = brs
+        .filter(row => row && row.url)
+        .sort((a, b) => Number(b.br || 0) - Number(a.br || 0));
+    const preferHd = quality !== "low";
+    const pick = preferHd ? sorted[0] : sorted[sorted.length - 1] || sorted[0];
+    if (!pick) throw new Error("[夏风Pro] 该 MV 暂时无法播放（版权受限）");
+    return {
+        url: String(pick.url).replace(/^http:/, "https:"),
+        headers: { "User-Agent": NE_UA, Referer: `${NE_BASE}/` },
+    };
+}
+
+/** 歌手写真：网易云 1v1 大图（1200px）+ 头像 + 专辑封面墙，酷狗侧只有头像，故落网易云 */
+async function neArtistImages(artistItem) {
+    const list = [];
+    const name = String((artistItem && (artistItem.title || artistItem.name)) || "").trim();
+    const rawId = String((artistItem && artistItem.rawId) || "").trim();
+    const push = row => {
+        if (row && row.url) list.push(row);
+    };
+    try {
+        let artistId = /^\d+$/.test(rawId) ? rawId : "";
+        if (!artistId && name) {
+            const data = await neHttp(
+                `/api/search/get?s=${encodeURIComponent(name)}&type=100&limit=5&offset=0`,
+            );
+            const artists = (data && data.result && data.result.artists) || [];
+            const hit = artists.find(row => neNorm(row.name) === neNorm(name)) || artists[0];
+            artistId = hit ? hit.id : "";
+        }
+        if (artistId) {
+            const detail = await neHttp(`/api/artist/${artistId}`);
+            const artist = (detail && detail.artist) || {};
+            const cover = String(artist.cover || artist.picUrl || "").replace(/^http:/, "https:");
+            const img1v1 = String(artist.img1v1Url || "").replace(/^http:/, "https:");
+            if (img1v1) {
+                const big = img1v1.includes("?") ? img1v1 : `${img1v1}?param=1200y1200`;
+                push({ id: `ne_artist_portrait:${artistId}`, url: big, thumbUrl: img1v1, kind: "portrait", title: name });
+            }
+            if (cover) push({ id: `ne_artist_avatar:${artistId}`, url: cover, thumbUrl: cover, kind: "avatar", title: name });
+            const albums = await neHttp(`/api/artist/albums/${artistId}?limit=30&offset=0`);
+            ((albums && albums.hotAlbums) || []).forEach(album => {
+                const pic = String(album.picUrl || "").replace(/^http:/, "https:");
+                if (pic) {
+                    const big = pic.includes("?") ? pic : `${pic}?param=600y600`;
+                    push({ id: `ne_album_${album.id}`, url: big, thumbUrl: pic, kind: "album", title: album.name || "" });
+                }
+            });
+        }
+    } catch (e) {
+        /* 取不到就返回已有内容 */
+    }
+    const fallback =
+        (artistItem && (artistItem.avatar || artistItem.artwork)) || "";
+    if (fallback) push({ id: "local:avatar", url: fallback, thumbUrl: fallback, kind: "avatar", title: name });
+    return { isEnd: true, data: list };
+}
+
+const NE_NEW_ALBUM_ID = "ne:newalbum";
+
+async function neNewAlbums(page) {
+    const currentPage = Math.max(1, Number(page) || 1);
+    const data = await neHttp("/api/album/new", {
+        params: { area: "ALL", offset: (currentPage - 1) * 30, limit: 30 },
+    });
+    const albums = ((data && data.albums) || []).map(album => {
+        const artist = (album.artists || [])[0] || album.artist || {};
+        return {
+            id: "netease_album:" + album.id,
+            platform: "kugou-lite",
+            source: "netease",
+            rawId: String(album.id),
+            title: album.name || "",
+            artist: artist.name || "网易云音乐",
+            artwork: String(album.picUrl || "").replace(/^http:/, "https:"),
+            description: "新碟速递",
+            worksNum: Number(album.size || 0),
+        };
+    });
+    return { isEnd: albums.length < 30, data: albums };
 }
 
 /* ------------------------------ 歌词 / 详情 ------------------------------ */
@@ -852,10 +1134,29 @@ async function getTopLists() {
     if (!groups.length) {
         push("榜单", (data.data && data.data.info) || []);
     }
+    groups.push({
+        title: "新碟速递",
+        data: [
+            {
+                id: NE_NEW_ALBUM_ID,
+                source: "netease",
+                title: "新碟速递",
+                artist: "网易云新碟",
+                artwork: "",
+                rawId: NE_NEW_ALBUM_ID,
+            },
+        ],
+    });
     return groups;
 }
 
 async function getTopListDetail(topListItem, page) {
+    const rid = String(
+        (topListItem && (topListItem.rawId || topListItem.id)) || "",
+    );
+    if (rid.includes("newalbum")) {
+        return await neNewAlbums(page);
+    }
     const data = await request("/openapi/kmr/v2/rank/audio", {
         method: "POST",
         params: { "kg-tid": "369" },
@@ -1095,14 +1396,20 @@ async function getMusicComments(musicItem, page) {
     } else {
         LAST_COMMENT_ERROR = "";
     }
+    if (!comments.length) {
+        const ne = await neComments(musicItem, page);
+        if (ne && ne.data.length) {
+            return ne;
+        }
+    }
     return { isEnd: rows.length < 30, data: comments };
 }
 
 module.exports = {
     platform: "kugou-lite",
-    version: "1.0.13",
+    version: "2.0.0",
     author: "FreeTune",
-    description: "酷狗音乐概念版音源（登录后免费听）",
+    description: "夏风Pro：酷狗概念版首选（登录后免费听）+ 网易云严格同名兜底；评论/MV/榜单/新碟/写真全在这个包里",
     defaultSearchType: "music",
     supportedSearchType: ["music", "album", "artist", "sheet", "mv"],
     userVariables: [
@@ -1162,6 +1469,7 @@ module.exports = {
     getCommentDebug,
     getMusicMVs,
     getVideoUrl,
+    getArtistImages: neArtistImages,
 
     /** 兼容旧名 */
     getMusicSheetInfo: getPlaylistInfo,

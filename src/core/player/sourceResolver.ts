@@ -430,6 +430,29 @@ export class SourceResolver {
                 return r;
             }
         }
+        // 1a. 原曲所属源的插件没装（如 QQ 导入的歌）：直接交给唯一的「夏风Pro」包解析，
+        //     它内部按歌名 + 歌手严格匹配，酷狗优先、网易云兜底；都对不上就返回 null
+        if (!parser && Date.now() < deadline) {
+            const solo = this.#plugins
+                .getAll()
+                .find(
+                    p =>
+                        p.platform === 'kugou-lite' &&
+                        this.#plugins.isEnabled(p.platform) &&
+                        p.supportedMethods.has('getMediaSource'),
+                );
+            if (solo) {
+                const r = await this.#tryPluginSource(
+                    solo,
+                    item,
+                    quality,
+                    deadline,
+                );
+                if (r) {
+                    return { ...r, similar: true };
+                }
+            }
+        }
         // 1b. 同一插件内换源：酷狗/酷我等上游也可能整片失效（用户实测大量 10s 超时），
         //     而此时插件自身的网易云链路是好的 —— 用「歌名 + 歌手」在同一插件里搜一首网易云的同一首歌顶上。
         //     这一步只换音源、不换歌，队列里仍然是用户点的那首（标题一致的门槛由 pickSimilarMusic 把住）
