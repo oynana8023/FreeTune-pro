@@ -1188,5 +1188,7 @@
   "feedback.playback.hint.network": "網路不穩，稍後重試",
   "feedback.playback.hint.source": "音源站暫時無法使用",
   "feedback.playback.hint.plugin": "外掛異常，可在診斷頁查看",
-  "feedback.playback.hint.app": "播放器出錯，可重試一次"
+  "feedback.playback.hint.app": "播放器出錯，可重試一次",
+  "diag.chain": "上次執行鏈路",
+  "diag.chainEmpty": "暫無鏈路記錄"
 }

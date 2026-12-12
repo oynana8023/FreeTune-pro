@@ -17,6 +17,9 @@ import { getObject, getOrCreateMMKV, setObject } from "@/infra/storage";
 
 const HIST_STORE_NAME = "freetune_diag";
 const HIST_KEY = "diag.failures.v1";
+/** 完整链路归档：失败列表只能回答「哪些失败」，这条能回答「当时走到哪一步」 */
+const HIST_SPANS_KEY = "diag.spans.v1";
+const HIST_SPAN_LIMIT = 200;
 
 let persistTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -27,8 +30,11 @@ function schedulePersist() {
     persistTimer = setTimeout(() => {
         persistTimer = undefined;
         try {
+            const store = getOrCreateMMKV(HIST_STORE_NAME);
             const failures = diagnostics.getRecentFailures(60);
-            setObject(getOrCreateMMKV(HIST_STORE_NAME), HIST_KEY, failures);
+            setObject(store, HIST_KEY, failures);
+            // 同时归档最近链路：重启后仍能还原一次播放 / 解析的全过程
+            setObject(store, HIST_SPANS_KEY, diagnostics.getRecentSpans(HIST_SPAN_LIMIT));
         } catch {
             // 磁盘不可写就放弃，不影响运行
         }
@@ -407,6 +413,7 @@ class Diagnostics {
         try {
             const store = getOrCreateMMKV(HIST_STORE_NAME);
             setObject(store, HIST_KEY, undefined);
+            setObject(store, HIST_SPANS_KEY, undefined);
         } catch {
             // 存储不可用时只清内存
         }
@@ -433,6 +440,24 @@ class Diagnostics {
             if (span.status === "ok") succeeded += 1;
         }
         return failed >= fails && succeeded === 0;
+    }
+
+    /** 最近 n 条 span（供归档使用） */
+    getRecentSpans(limit = HIST_SPAN_LIMIT): DiagSpan[] {
+        return this.#spans.slice(-limit);
+    }
+
+    /** 上次运行归档的链路（重启后仍可回看） */
+    getArchivedSpans(): DiagSpan[] {
+        try {
+            const list = getObject<DiagSpan[]>(
+                getOrCreateMMKV(HIST_STORE_NAME),
+                HIST_SPANS_KEY,
+            );
+            return Array.isArray(list) ? list : [];
+        } catch {
+            return [];
+        }
     }
 
     /** 上次运行留下的失败记录（进程重启后仍能看，用于判断"是不是每次开机都坏"） */

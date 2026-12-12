@@ -7,6 +7,8 @@ export interface ILanguageData {
     "diag.pluginFail": string;
     "diag.health": string;
     "diag.recent": string;
+    "diag.chain": string;
+    "diag.chainEmpty": string;
     "diag.export": string;
     "diag.exported": string;
     "diag.lastRun": string;

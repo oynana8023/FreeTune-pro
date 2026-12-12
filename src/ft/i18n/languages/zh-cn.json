@@ -1188,5 +1188,7 @@
   "feedback.playback.hint.network": "网络不稳，稍后重试",
   "feedback.playback.hint.source": "音源站暂时不可用",
   "feedback.playback.hint.plugin": "插件异常，可在诊断页查看",
-  "feedback.playback.hint.app": "播放器出错，可重试一次"
+  "feedback.playback.hint.app": "播放器出错，可重试一次",
+  "diag.chain": "上次运行链路",
+  "diag.chainEmpty": "暂无链路记录"
 }

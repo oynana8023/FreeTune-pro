@@ -1188,5 +1188,7 @@
   "feedback.playback.hint.network": "Network is unstable, try again later",
   "feedback.playback.hint.source": "Source site is temporarily unavailable",
   "feedback.playback.hint.plugin": "Plugin error, see diagnostics",
-  "feedback.playback.hint.app": "Player error, try again"
+  "feedback.playback.hint.app": "Player error, try again",
+  "diag.chain": "Last run chain",
+  "diag.chainEmpty": "No chain records"
 }

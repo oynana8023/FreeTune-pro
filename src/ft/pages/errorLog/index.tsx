@@ -6,46 +6,48 @@
  * 记录只活在本进程内存：进 App 开始记，切后台不清空，进程被杀后才消失，不落盘。
  * 另提供「复制日志」：整份报告直接进剪贴板。
  */
-import { CachesDirectoryPath, writeFile } from "@dr.pogodin/react-native-fs";
-import AppBar from "@ft/base/appBar";
-import ConceptBackground from "@ft/base/conceptBackground";
-import Icon from "@ft/base/icon";
-import StatusBar from "@ft/base/statusBar";
-import ThemeText from "@ft/base/themeText";
-import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
-import { getLastProbe, runPluginProbe } from "@ft/core/pluginProbe";
-import { useI18N } from "@ft/i18n";
-import { useConceptPalette } from "@ft/tokens/conceptTokens";
-import globalStyle from "@ft/tokens/globalStyle";
-import { MAX_CONTENT_WIDTH } from "@ft/tokens/uiTokens";
-import rpx, { responsiveStyles } from "@ft/utils/rpx";
-import Toast from "@ft/utils/toast";
-import { FlashList } from "@shopify/flash-list";
-import * as Clipboard from "expo-clipboard";
-import * as Sharing from "expo-sharing";
-import React, { useEffect, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { CachesDirectoryPath, writeFile } from '@dr.pogodin/react-native-fs';
+import AppBar from '@ft/base/appBar';
+import ConceptBackground from '@ft/base/conceptBackground';
+import Icon from '@ft/base/icon';
+import StatusBar from '@ft/base/statusBar';
+import ThemeText from '@ft/base/themeText';
+import VerticalSafeAreaView from '@ft/base/verticalSafeAreaView';
+import { getLastProbe, runPluginProbe } from '@ft/core/pluginProbe';
+import { useI18N } from '@ft/i18n';
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
+import globalStyle from '@ft/tokens/globalStyle';
+import { MAX_CONTENT_WIDTH } from '@ft/tokens/uiTokens';
+import rpx, { responsiveStyles } from '@ft/utils/rpx';
+import Toast from '@ft/utils/toast';
+import { FlashList } from '@shopify/flash-list';
+import * as Clipboard from 'expo-clipboard';
+import * as Sharing from 'expo-sharing';
+import React, { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { diagnostics, ownerLabel } from "@/core/diagnostics";
-import { sessionLog } from "@/core/sessionLog";
-import { appVersion, os } from "@/infra/device";
+import { diagnostics, ownerLabel } from '@/core/diagnostics';
+import { sessionLog } from '@/core/sessionLog';
+import { appVersion, os } from '@/infra/device';
 
-import type { SessionLogEntry } from "@/core/sessionLog";
+import type { SessionLogEntry } from '@/core/sessionLog';
 
 /** 标签 → i18n key；未知标签原样显示，旧记录不会因此报错 */
 const TAG_KEY: Record<string, string> = {
-    app: "sessionLog.tag.app",
-    player: "sessionLog.tag.player",
-    playlist: "sessionLog.tag.playlist",
-    config: "sessionLog.tag.config",
-    ui: "sessionLog.tag.ui",
-    error: "sessionLog.tag.error",
+    app: 'sessionLog.tag.app',
+    player: 'sessionLog.tag.player',
+    playlist: 'sessionLog.tag.playlist',
+    config: 'sessionLog.tag.config',
+    ui: 'sessionLog.tag.ui',
+    error: 'sessionLog.tag.error',
 };
 
 function formatTime(ts: number) {
     const d = new Date(ts);
-    const pad = (n: number) => `${n}`.padStart(2, "0");
-    return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    const pad = (n: number) => `${n}`.padStart(2, '0');
+    return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(
+        d.getHours(),
+    )}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
 function EntryRow({
@@ -56,7 +58,7 @@ function EntryRow({
     label: (tag: string) => string;
 }) {
     const palette = useConceptPalette();
-    const isError = entry.tag === "error";
+    const isError = entry.tag === 'error';
     return (
         <View style={[styles.row, { borderColor: palette.divider }]}>
             <View style={styles.rowHead}>
@@ -66,7 +68,8 @@ function EntryRow({
                         {
                             color: isError ? palette.warn : palette.accent,
                         },
-                    ]}>
+                    ]}
+                >
                     {`${label(entry.tag)} · ${formatTime(entry.at)}`}
                 </ThemeText>
             </View>
@@ -88,7 +91,7 @@ export default function SessionLogPage() {
             const report = await runPluginProbe();
             setProbe(report);
             Toast.success(
-                t(report?.pass ? "pluginCheck.pass" : "pluginCheck.fail"),
+                t(report?.pass ? 'pluginCheck.pass' : 'pluginCheck.fail'),
             );
         } catch (e: any) {
             Toast.warn(String(e?.message || e));
@@ -99,16 +102,8 @@ export default function SessionLogPage() {
     const palette = useConceptPalette();
     // 日志对象原地追加，靠订阅计数触发重渲染
     const [, setVersion] = useState(0);
-    useEffect(
-        () =>
-            sessionLog.subscribe(() => setVersion(v => v + 1)),
-        [],
-    );
-    useEffect(
-        () =>
-            diagnostics.subscribe(() => setVersion(v => v + 1)),
-        [],
-    );
+    useEffect(() => sessionLog.subscribe(() => setVersion(v => v + 1)), []);
+    useEffect(() => diagnostics.subscribe(() => setVersion(v => v + 1)), []);
     const entries = [...sessionLog.getEntries()].sort((a, b) => b.at - a.at);
     const diag = diagnostics.summary();
     const label = (tag: string) => {
@@ -121,11 +116,9 @@ export default function SessionLogPage() {
             await Clipboard.setStringAsync(
                 sessionLog.formatReport({ version: appVersion, platform: os }),
             );
-            Toast.success(t("sessionLog.copied"));
+            Toast.success(t('sessionLog.copied'));
         } catch (e: any) {
-            Toast.warn(
-                t("sessionLog.copyFailed", { reason: e?.message ?? e }),
-            );
+            Toast.warn(t('sessionLog.copyFailed', { reason: e?.message ?? e }));
         }
     };
 
@@ -133,21 +126,24 @@ export default function SessionLogPage() {
     const onDiagExport = async () => {
         try {
             const report =
-                diagnostics.formatReport({ version: appVersion, platform: os }) +
-                "\n\n--- persisted ---\n" +
+                diagnostics.formatReport({
+                    version: appVersion,
+                    platform: os,
+                }) +
+                '\n\n--- persisted ---\n' +
                 JSON.stringify(diagnostics.getPersistedFailures(), null, 2);
             if (!(await Sharing.isAvailableAsync())) {
                 await Clipboard.setStringAsync(report);
-                Toast.success(t("diag.exported"));
+                Toast.success(t('diag.exported'));
                 return;
             }
             const path = `${CachesDirectoryPath}/freetune-diag-${Date.now()}.txt`;
-            await writeFile(path, report, "utf8");
+            await writeFile(path, report, 'utf8');
             await Sharing.shareAsync(`file://${path}`, {
-                mimeType: "text/plain",
-                dialogTitle: t("diag.export"),
+                mimeType: 'text/plain',
+                dialogTitle: t('diag.export'),
             });
-            Toast.success(t("diag.exported"));
+            Toast.success(t('diag.exported'));
         } catch (e: any) {
             Toast.warn(String(e?.message || e));
         }
@@ -161,19 +157,19 @@ export default function SessionLogPage() {
             });
             if (!(await Sharing.isAvailableAsync())) {
                 await Clipboard.setStringAsync(report);
-                Toast.success(t("sessionLog.copied"));
+                Toast.success(t('sessionLog.copied'));
                 return;
             }
             const path = `${CachesDirectoryPath}/freetune-session-${Date.now()}.txt`;
-            await writeFile(path, report, "utf8");
+            await writeFile(path, report, 'utf8');
             await Sharing.shareAsync(`file://${path}`, {
-                mimeType: "text/plain",
-                dialogTitle: t("sessionLog.export"),
+                mimeType: 'text/plain',
+                dialogTitle: t('sessionLog.export'),
             });
-            Toast.success(t("sessionLog.exported"));
+            Toast.success(t('sessionLog.exported'));
         } catch (e: any) {
             Toast.warn(
-                t("sessionLog.exportFailed", { reason: e?.message ?? e }),
+                t('sessionLog.exportFailed', { reason: e?.message ?? e }),
             );
         }
     };
@@ -185,18 +181,18 @@ export default function SessionLogPage() {
             <AppBar
                 menu={[
                     {
-                        icon: "document-outline",
-                        title: t("sessionLog.copy"),
+                        icon: 'document-outline',
+                        title: t('sessionLog.copy'),
                         onPress: onCopy,
                     },
                     {
-                        icon: "arrow-down-tray",
-                        title: t("sessionLog.export"),
+                        icon: 'arrow-down-tray',
+                        title: t('sessionLog.export'),
                         onPress: onExport,
                     },
                     {
-                        icon: "circle-stack",
-                        title: t("diag.copy"),
+                        icon: 'circle-stack',
+                        title: t('diag.copy'),
                         onPress: async () => {
                             await Clipboard.setStringAsync(
                                 diagnostics.formatReport({
@@ -204,34 +200,96 @@ export default function SessionLogPage() {
                                     platform: os,
                                 }),
                             );
-                            Toast.success(t("diag.copied"));
+                            Toast.success(t('diag.copied'));
                         },
                     },
                     {
-                        icon: "arrow-up-tray",
-                        title: t("diag.export"),
+                        icon: 'arrow-up-tray',
+                        title: t('diag.export'),
                         onPress: onDiagExport,
                     },
                     {
-                        icon: "trash-outline",
-                        title: t("sessionLog.clear"),
+                        icon: 'trash-outline',
+                        title: t('sessionLog.clear'),
                         onPress: () => sessionLog.clear(),
                     },
-                ]}>
-                {t("errorLog.title")}
+                ]}
+            >
+                {t('errorLog.title')}
             </AppBar>
             <View style={styles.wrapper}>
-                <View style={[styles.diagCard, { borderColor: palette.divider }]}>
+                {/* 上次运行的链路：失败列表只说明「哪些失败」，这里能还原「当时走到第几级」 */}
+                {(() => {
+                    const archived = diagnostics.getArchivedSpans();
+                    if (!archived.length) {
+                        return null;
+                    }
+                    // 按 trace 分组，只展示最近的两次动作，避免长列表
+                    const traces = new Map<string, typeof archived>();
+                    archived.forEach(span => {
+                        const list = traces.get(span.traceId) ?? [];
+                        list.push(span);
+                        traces.set(span.traceId, list);
+                    });
+                    const latest = [...traces.entries()].slice(-2).reverse();
+                    return (
+                        <View
+                            style={[
+                                styles.diagCard,
+                                { borderColor: palette.divider },
+                            ]}
+                        >
+                            <View style={styles.diagHead}>
+                                <ThemeText fontWeight="bold">
+                                    {t('diag.chain')}
+                                </ThemeText>
+                            </View>
+                            {latest.map(([traceId, spans]) => (
+                                <View key={traceId} style={styles.diagRecent}>
+                                    {spans.map(span => (
+                                        <ThemeText
+                                            key={span.id}
+                                            fontSize="description"
+                                            style={[
+                                                styles.diagLine,
+                                                {
+                                                    color:
+                                                        span.status === 'fail'
+                                                            ? palette.warn
+                                                            : palette.textSecondary,
+                                                },
+                                            ]}
+                                        >
+                                            {`${formatTime(span.at)} ${
+                                                span.stage
+                                            } ${
+                                                span.status === 'ok' ? '✓' : '✗'
+                                            } ${span.durationMs}ms`}
+                                        </ThemeText>
+                                    ))}
+                                </View>
+                            ))}
+                        </View>
+                    );
+                })()}
+
+                <View
+                    style={[styles.diagCard, { borderColor: palette.divider }]}
+                >
                     <View style={styles.diagHead}>
                         <ThemeText fontWeight="bold">
-                            {t("diag.title")}
+                            {t('diag.title')}
                         </ThemeText>
                         <ThemeText
                             style={[
                                 styles.diagTotal,
                                 { color: palette.textSecondary },
-                            ]}>
-                            {t("diag.total", { n: diag.total, f: diag.failures })}
+                            ]}
+                        >
+                            {t('diag.total', {
+                                n: diag.total,
+                                f: diag.failures,
+                            })}
                         </ThemeText>
                     </View>
                     {(() => {
@@ -241,18 +299,23 @@ export default function SessionLogPage() {
                                 style={[
                                     styles.diagLine,
                                     { color: palette.textSecondary },
-                                ]}>
-                                {`${t("diag.lastRun")}: ${past.length}`}
+                                ]}
+                            >
+                                {`${t('diag.lastRun')}: ${past.length}`}
                             </ThemeText>
                         ) : null;
                     })()}
                     <View style={styles.diagChips}>
                         {(
                             [
-                            ["network", diag.byOwner.network, palette.warn],
-                            ["source", diag.byOwner.source, palette.accent],
-                            ["plugin", diag.byOwner.plugin, palette.text],
-                            ["app", diag.byOwner.app, palette.textSecondary],
+                                ['network', diag.byOwner.network, palette.warn],
+                                ['source', diag.byOwner.source, palette.accent],
+                                ['plugin', diag.byOwner.plugin, palette.text],
+                                [
+                                    'app',
+                                    diag.byOwner.app,
+                                    palette.textSecondary,
+                                ],
                             ] as const
                         ).map(([owner, count, color]) => (
                             <View
@@ -260,8 +323,12 @@ export default function SessionLogPage() {
                                 style={[
                                     styles.diagChip,
                                     { backgroundColor: palette.accentSoft },
-                                ]}>
-                                <ThemeText fontSize="description" style={{ color }}>
+                                ]}
+                            >
+                                <ThemeText
+                                    fontSize="description"
+                                    style={{ color }}
+                                >
                                     {`${ownerLabel(owner)} ${count}`}
                                 </ThemeText>
                             </View>
@@ -270,32 +337,42 @@ export default function SessionLogPage() {
                     {diag.byPlugin.length ? (
                         <ThemeText
                             fontSize="description"
-                            style={[styles.diagLine, { color: palette.textSecondary }]}>
-                            {t("diag.pluginFail", {
+                            style={[
+                                styles.diagLine,
+                                { color: palette.textSecondary },
+                            ]}
+                        >
+                            {t('diag.pluginFail', {
                                 list: diag.byPlugin
                                     .map(p => `${p.plugin}×${p.count}`)
-                                    .join("、"),
+                                    .join('、'),
                             })}
                         </ThemeText>
                     ) : null}
                     {diag.byVendor.length ? (
                         <ThemeText
                             fontSize="description"
-                            style={[styles.diagLine, { color: palette.textSecondary }]}>
-                            {t("diag.health", {
+                            style={[
+                                styles.diagLine,
+                                { color: palette.textSecondary },
+                            ]}
+                        >
+                            {t('diag.health', {
                                 list: diag.byVendor
                                     .map(
                                         v =>
-                                            `${v.vendor} ${v.success}/${v.success + v.fail} · ${v.p95}ms`,
+                                            `${v.vendor} ${v.success}/${
+                                                v.success + v.fail
+                                            } · ${v.p95}ms`,
                                     )
-                                    .join("；"),
+                                    .join('；'),
                             })}
                         </ThemeText>
                     ) : null}
                     {diag.recent.length ? (
                         <View style={styles.diagRecent}>
                             <ThemeText fontSize="description" fontWeight="bold">
-                                {t("diag.recent")}
+                                {t('diag.recent')}
                             </ThemeText>
                             {diag.recent.slice(0, 5).map(span => (
                                 <ThemeText
@@ -304,11 +381,14 @@ export default function SessionLogPage() {
                                     style={[
                                         styles.diagLine,
                                         { color: palette.textSecondary },
-                                    ]}>
-                                    {`[${span.layer}/${ownerLabel(span.owner)}] ${span.stage} ${
-                                        span.errorCode ?? ""
+                                    ]}
+                                >
+                                    {`[${span.layer}/${ownerLabel(
+                                        span.owner,
+                                    )}] ${span.stage} ${
+                                        span.errorCode ?? ''
                                     } · ${span.durationMs}ms${
-                                        span.detail ? ` · ${span.detail}` : ""
+                                        span.detail ? ` · ${span.detail}` : ''
                                     }`}
                                 </ThemeText>
                             ))}
@@ -316,19 +396,32 @@ export default function SessionLogPage() {
                     ) : null}
                 </View>
 
-                <View style={[styles.diagCard, { borderColor: palette.divider }]}>
+                <View
+                    style={[styles.diagCard, { borderColor: palette.divider }]}
+                >
                     <View style={styles.diagHead}>
-                        <ThemeText fontWeight="bold">{t("diag.probe")}</ThemeText>
+                        <ThemeText fontWeight="bold">
+                            {t('diag.probe')}
+                        </ThemeText>
                         <Pressable
                             accessibilityRole="button"
                             disabled={probing}
                             onPress={onProbe}
                             style={({ pressed }) => [
                                 styles.probeButton,
-                                { backgroundColor: palette.accent, opacity: pressed || probing ? 0.6 : 1 },
-                            ]}>
-                            <ThemeText fontSize="description" style={{ color: palette.onAccent }}>
-                                {probing ? t("diag.probeRunning") : t("diag.probeRun")}
+                                {
+                                    backgroundColor: palette.accent,
+                                    opacity: pressed || probing ? 0.6 : 1,
+                                },
+                            ]}
+                        >
+                            <ThemeText
+                                fontSize="description"
+                                style={{ color: palette.onAccent }}
+                            >
+                                {probing
+                                    ? t('diag.probeRunning')
+                                    : t('diag.probeRun')}
                             </ThemeText>
                         </Pressable>
                     </View>
@@ -342,13 +435,16 @@ export default function SessionLogPage() {
                                         styles.diagLine,
                                         {
                                             color:
-                                                item.status === "ok"
+                                                item.status === 'ok'
                                                     ? palette.textSecondary
                                                     : palette.accent,
                                         },
-                                    ]}>
-                                    {`${item.status === "ok" ? "✓" : "✕"} ${item.label} · ${item.ms}ms${
-                                        item.reason ? ` · ${item.reason}` : ""
+                                    ]}
+                                >
+                                    {`${item.status === 'ok' ? '✓' : '✕'} ${
+                                        item.label
+                                    } · ${item.ms}ms${
+                                        item.reason ? ` · ${item.reason}` : ''
                                     }`}
                                 </ThemeText>
                             ))}
@@ -359,33 +455,48 @@ export default function SessionLogPage() {
                                     style={[
                                         styles.diagLine,
                                         {
-                                            color: vendor.steps.every(x => x.status === "ok")
+                                            color: vendor.steps.every(
+                                                x => x.status === 'ok',
+                                            )
                                                 ? palette.textSecondary
                                                 : palette.accent,
                                         },
-                                    ]}>
+                                    ]}
+                                >
                                     {`${vendor.name}: ${vendor.steps
                                         .map(
                                             x =>
-                                                `${x.status === "ok" ? "✓" : "✕"}${x.label} ${x.ms}ms${
-                                                    x.reason ? `(${x.reason})` : ""
+                                                `${
+                                                    x.status === 'ok'
+                                                        ? '✓'
+                                                        : '✕'
+                                                }${x.label} ${x.ms}ms${
+                                                    x.reason
+                                                        ? `(${x.reason})`
+                                                        : ''
                                                 }`,
                                         )
-                                        .join("  ")}`}
+                                        .join('  ')}`}
                                 </ThemeText>
                             ))}
                         </View>
                     ) : (
                         <ThemeText
                             fontSize="description"
-                            style={[styles.diagLine, { color: palette.textSecondary }]}>
-                            {t("diag.probeNone")}
+                            style={[
+                                styles.diagLine,
+                                { color: palette.textSecondary },
+                            ]}
+                        >
+                            {t('diag.probeNone')}
                         </ThemeText>
                     )}
                 </View>
 
-                <ThemeText style={[styles.hint, { color: palette.textSecondary }]}>
-                    {t("sessionLog.hint")}
+                <ThemeText
+                    style={[styles.hint, { color: palette.textSecondary }]}
+                >
+                    {t('sessionLog.hint')}
                 </ThemeText>
                 <FlashList
                     data={entries}
@@ -394,7 +505,7 @@ export default function SessionLogPage() {
                     renderItem={({ item }) => (
                         <EntryRow entry={item} label={label} />
                     )}
-                    ListEmptyComponent={(
+                    ListEmptyComponent={
                         <View style={styles.emptyBox}>
                             <Icon
                                 name="check-circle-outline"
@@ -405,11 +516,12 @@ export default function SessionLogPage() {
                                 style={[
                                     styles.emptyText,
                                     { color: palette.textSecondary },
-                                ]}>
-                                {t("sessionLog.empty")}
+                                ]}
+                            >
+                                {t('sessionLog.empty')}
                             </ThemeText>
                         </View>
-                    )}
+                    }
                 />
             </View>
         </VerticalSafeAreaView>
@@ -420,9 +532,9 @@ const styles = responsiveStyles(() =>
     StyleSheet.create({
         wrapper: {
             flex: 1,
-            width: "100%",
+            width: '100%',
             maxWidth: MAX_CONTENT_WIDTH,
-            alignSelf: "center",
+            alignSelf: 'center',
         },
         diagCard: {
             marginHorizontal: rpx(24),
@@ -432,16 +544,16 @@ const styles = responsiveStyles(() =>
             borderRadius: rpx(16),
         },
         diagHead: {
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
         },
         diagTotal: {
             fontSize: rpx(22),
         },
         diagChips: {
-            flexDirection: "row",
-            flexWrap: "wrap",
+            flexDirection: 'row',
+            flexWrap: 'wrap',
             gap: rpx(8),
             marginTop: rpx(10),
         },
@@ -478,8 +590,8 @@ const styles = responsiveStyles(() =>
             paddingVertical: rpx(14),
         },
         rowHead: {
-            flexDirection: "row",
-            alignItems: "center",
+            flexDirection: 'row',
+            alignItems: 'center',
         },
         tag: {
             fontSize: rpx(20),
@@ -490,7 +602,7 @@ const styles = responsiveStyles(() =>
             marginTop: rpx(4),
         },
         emptyBox: {
-            alignItems: "center",
+            alignItems: 'center',
             paddingTop: rpx(140),
         },
         emptyText: {
