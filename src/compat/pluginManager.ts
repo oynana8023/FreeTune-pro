@@ -4,6 +4,7 @@
  * FreeTune 旧 API 用 `hash` 做插件标识、用 `getSortedPlugins` 拿排好序的启用插件；
  * 上游以 `platform` 为身份键，顺序存在 `getOrder()`。这里做双向翻译，不改存储。
  */
+import { readFile } from '@dr.pogodin/react-native-fs';
 import {
     toLegacyPlugin,
     toRawPlugin,
@@ -173,8 +174,22 @@ const pluginManagerCompat = {
         path: string,
         _config?: { notCheckVersion?: boolean; useExpoFs?: boolean },
     ): Promise<IInstallPluginResult> {
-        const results = await pluginManager.installFromFile(path);
-        return toLegacyInstallResult(results[0], path);
+        try {
+            const text = await readFile(path, 'utf8');
+            const blocked = detectUnsupportedSource(text);
+            if (blocked) {
+                return { success: false, message: blocked, pluginUrl: path };
+            }
+            const result = await pluginManager.installFromSource(text, path);
+            const legacy = toLegacyInstallResult(result, path);
+            if (legacy.success && result?.ok && !result.skipped) {
+                legacy.message = capabilitySummary(result.platform);
+            }
+            return legacy;
+        } catch {
+            const results = await pluginManager.installFromFile(path);
+            return toLegacyInstallResult(results[0], path);
+        }
     },
 
     /** 直接用源码安装（完整性校验后调用） */
@@ -195,8 +210,27 @@ const pluginManagerCompat = {
         url: string,
         _config?: { notCheckVersion?: boolean; useExpoFs?: boolean },
     ): Promise<IInstallPluginResult> {
-        const results = await pluginManager.installFromUrl(url);
-        return toLegacyInstallResult(results[0], url);
+        try {
+            const res = await fetch(url);
+            if (!res.ok) {
+                const results = await pluginManager.installFromUrl(url);
+                return toLegacyInstallResult(results[0], url);
+            }
+            const text = await res.text();
+            const blocked = detectUnsupportedSource(text);
+            if (blocked) {
+                return { success: false, message: blocked, pluginUrl: url };
+            }
+            const result = await pluginManager.installFromSource(text, url);
+            const legacy = toLegacyInstallResult(result, url);
+            if (legacy.success && result?.ok && !result.skipped) {
+                legacy.message = capabilitySummary(result.platform);
+            }
+            return legacy;
+        } catch {
+            const results = await pluginManager.installFromUrl(url);
+            return toLegacyInstallResult(results[0], url);
+        }
     },
 
     /** 旧 API：批量安装若干地址，返回与入参顺序一致的结果数组 */
@@ -305,6 +339,38 @@ export function usePluginEnabled(key: PluginKey | ILegacyPlugin): boolean {
 export { usePluginEnabled as usePluginEnabledCompat };
 
 /** 上游 InstallResult → 旧 IInstallPluginResult */
+/** 不认识的非标准源特征：装进来也只会是一个"空壳"，提前给出明确原因 */
+function detectUnsupportedSource(source: string): string | undefined {
+    const text = source.slice(0, 4000);
+    if (/globalThis\.lx|\blx\.on\(|lx\.EVENT_NAMES|request\s*:\s*function/.test(text) && !/module\.exports\s*=/.test(text)) {
+        return 'LX/落雪事件式源只提供取链，当前版本暂不支持直接导入';
+    }
+    return undefined;
+}
+
+/** 已装插件的能力摘要，导入成功后直接告诉用户"这个源能干什么" */
+function capabilitySummary(platform: string): string {
+    const plugin = pluginManager.getByPlatform(platform);
+    if (!plugin) {
+        return '';
+    }
+    const methods = plugin.methods as unknown as Record<string, unknown>;
+    const pick = (key: string) => (typeof methods?.[key] === 'function');
+    const parts: string[] = [];
+    if (pick('search')) parts.push('搜索');
+    if (pick('getTopLists')) parts.push('榜单');
+    if (pick('getMediaSource')) parts.push('播放');
+    if (pick('getLyric')) parts.push('歌词');
+    if (pick('getMusicComments')) parts.push('评论');
+    if (pick('getMusicMVs') || pick('getVideoUrl')) parts.push('MV');
+    if (pick('getAlbumInfo')) parts.push('专辑');
+    if (pick('getMusicSheetInfo') || pick('getRecommendSheetsByTag')) parts.push('歌单');
+    const missing: string[] = [];
+    if (!pick('search')) missing.push('搜索');
+    if (!pick('getMediaSource')) missing.push('播放');
+    return `能力：${parts.join('/') || '无'}${missing.length ? `（缺 ${missing.join('/')}）` : ''}`;
+}
+
 function toLegacyInstallResult(
     result: InstallResult | undefined,
     pluginUrl?: string,

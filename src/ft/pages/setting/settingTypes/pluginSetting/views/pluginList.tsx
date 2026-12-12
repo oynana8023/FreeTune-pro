@@ -167,7 +167,11 @@ export default function PluginList() {
                 }
 
                 if (!failResults.length) {
-                    Toast.success(t("toast.installPluginSuccess"));
+                    const extra = successResults[0]?.message;
+                    Toast.success(
+                        t("toast.installPluginSuccess") +
+                            (extra ? ` · ${extra}` : ""),
+                    );
                 } else {
                     Toast.warn(successResults.length ? t("toast.partialPluginInstallFailed") : t("toast.allPluginInstallFailed"), {
                         "type": "warn",
@@ -219,7 +223,11 @@ export default function PluginList() {
             }
 
             if (!failResults.length) {
-                Toast.success(t("toast.installPluginSuccess"));
+                const extra = successResults[0]?.message;
+                Toast.success(
+                    t("toast.installPluginSuccess") +
+                        (extra ? ` · ${extra}` : ""),
+                );
             } else {
                 Toast.warn((successResults.length ? t("toast.partialPluginInstallFailed") : t("toast.allPluginInstallFailed")), {
                     "type": "warn",
