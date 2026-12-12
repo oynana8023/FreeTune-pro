@@ -21,6 +21,12 @@ const SALT = "LnT6xpN3khm36zse0QzvmgTZ3waWdRSA";
 const KEY_SALT = "185672dd44712f60bb1736df5a377e82";
 const UA = "Android15-1070-11083-46-0-DiscoveryDRADProtocol-wifi";
 const GATEWAY = "https://gateway.kugou.com";
+/* 二维码登录走 H5 域名，签名盐与网关不同；appid 也换成登录用的 1001 */
+const WEB_SALT = "NVPh5oo715z5DIWAeQlhMDsWXXQV4hwt";
+const QR_BASE = "https://login-user.kugou.com";
+const QR_APPID = 1001;
+const QR_SRCAPPID = 2919;
+const QR_STATUS = { 0: "expired", 1: "waiting", 2: "scanned", 4: "success" };
 
 const md5 = s => CryptoJS.MD5(String(s)).toString(CryptoJS.enc.Hex);
 
@@ -70,7 +76,9 @@ const parseCookie = raw => {
     return out;
 };
 
-const userCookie = () => parseCookie(envUserCookie());
+/** 本进程内扫码登录得到的凭据：优先于 env（App 重启后才会通过 userVariables 回推） */
+let sessionCookie = null;
+const userCookie = () => sessionCookie || parseCookie(envUserCookie());
 
 let cachedCookie = { key: "", value: {} };
 function envUserCookie() {
@@ -85,7 +93,7 @@ function envUserCookie() {
     return raw;
 }
 
-const signature = (params, data) => {
+const signatureWith = (salt, params, data) => {
     const str = Object.keys(params)
         .sort()
         .map(key => {
@@ -97,7 +105,44 @@ const signature = (params, data) => {
             return `${key}=${text}`;
         })
         .join("");
-    return md5(`${SALT}${str}${data || ""}${SALT}`);
+    return md5(`${salt}${str}${data || ""}${salt}`);
+};
+
+const signature = (params, data) => signatureWith(SALT, params, data);
+
+/**
+ * 登录域名专用请求：走 H5 盐（WEB_SALT），端点成功判定看 data.status/error_code，
+ * 不复用网关那套「status!==1 即抛错」，否则二维码接口的 status=1 也会被误判。
+ */
+const qrRequest = async (path, extra) => {
+    const clienttime = Math.floor(Date.now() / 1000);
+    const params = Object.assign(
+        {
+            dfid: DEVICE.dfid,
+            mid: DEVICE.mid,
+            uuid: "-",
+            appid: QR_APPID,
+            clientver: CLIENTVER,
+            clienttime,
+            srcappid: QR_SRCAPPID,
+        },
+        extra || {}
+    );
+    params.signature = signatureWith(WEB_SALT, params, "");
+    const response = await axios({
+        baseURL: QR_BASE,
+        url: path,
+        method: "GET",
+        params,
+        headers: { "User-Agent": UA },
+        timeout: T.normal,
+        validateStatus: () => true,
+    });
+    const data = response.data;
+    if (!data || typeof data !== "object") {
+        throw new Error(`[kugou-lite] ${path} 返回异常(HTTP ${response.status})`);
+    }
+    return data;
 };
 
 /**
@@ -2169,7 +2214,7 @@ async function kugouComments(musicItem, page) {
 
 module.exports = {
     platform: "kugou-lite",
-    version: "3.1.0",
+    version: "3.2.0",
     author: "FreeTune",
     description: "夏风Pro 3.0（并行取数/快速失败）：酷狗概念版首选 + 网易云严格同名兜底；榜单/新碟/推荐歌单可三平台（酷狗·网易云·QQ）切换，播放只走酷狗→网易云",
     defaultSearchType: "music",
@@ -2242,19 +2287,72 @@ module.exports = {
     getRecommendPlaylistTags,
     getRecommendPlaylistsByTag,
     getMusicComments,
-    /** 给 App 做自检：插件到底有没有拿到登录态 */
+    getCommentDebug,
+    getMusicMVs,
+    getVideoUrl,
+    getArtistImages: neArtistImages,
+
+    /* ---------------- 协议 v2 鉴权（扫码登录在插件内完成） ---------------- */
+
     getAuthStatus() {
         const cookie = userCookie();
         return {
+            loggedIn: !!cookie.token,
+            // 兼容旧字段：App 的「同步登录态」按钮靠它们给用户回显
             hasToken: !!cookie.token,
             tokenLength: String(cookie.token || "").length,
             userid: cookie.userid || "",
         };
     },
-    getCommentDebug,
-    getMusicMVs,
-    getVideoUrl,
-    getArtistImages: neArtistImages,
+
+    async loginQrCreate() {
+        const data = await qrRequest("/v2/qrcode", {
+            type: 1,
+            plat: 4,
+            qrcode_txt: `https://h5.kugou.com/apps/loginQRCode/html/index.html?appid=${APPID}&`,
+        });
+        const key = data?.data?.qrcode;
+        if (!key) {
+            throw new Error(
+                `[kugou-lite] 二维码获取失败(${data?.error_code || data?.status || "unknown"})`
+            );
+        }
+        return {
+            key: String(key),
+            qrUrl: `https://h5.kugou.com/apps/loginQRCode/html/index.html?qrcode=${key}`,
+            qrImage: data?.data?.qrcode_img,
+        };
+    },
+
+    async loginQrPoll(key) {
+        const data = await qrRequest("/v2/get_userinfo_qrcode", {
+            plat: 4,
+            qrcode: key,
+        });
+        const d = data?.data || {};
+        const status = Number(d.status) || 0;
+        if (status === 4 && d.token) {
+            const cookie = {
+                token: String(d.token),
+                userid: String(d.userid || 0),
+            };
+            // 立即生效：后续取链/评论直接用这份 cookie，App 落盘后再回推也不冲突
+            sessionCookie = cookie;
+            return {
+                status: "success",
+                credential: JSON.stringify(cookie),
+            };
+        }
+        return {
+            status: QR_STATUS[status] || "failed",
+            message: d.error || d.message,
+        };
+    },
+
+    logout() {
+        sessionCookie = null;
+        return { loggedOut: true };
+    },
 
     /** 兼容旧名 */
     getMusicSheetInfo: getPlaylistInfo,

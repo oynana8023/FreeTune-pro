@@ -85,9 +85,9 @@ export const EXTENSION_PACKAGES: ExtensionPackage[] = [
                 abilities: { search: 1, play: 0, lyric: 1, comment: 0, mv: 0, rank: 1, sheet: 1, album: 1, artist: 0 },
             },
         ],
-        version: '3.1.0',
-        sha256: '9a026db614602bf23de2f60bfab15de32d5e0bbba8926461ac476354d7700a1f',
-        urls: sources('kugou-lite.js', '3.1.0'),
+        version: '3.2.0',
+        sha256: '69fbc7399ceb782ba4817b422e31d1c94543f39a9e066bdaadbeeb31b2b26548',
+        urls: sources('kugou-lite.js', '3.2.0'),
         accountRoute: 'kugou-account',
     },
 ];

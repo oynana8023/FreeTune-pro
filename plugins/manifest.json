@@ -4,9 +4,9 @@
       "platform": "kugou-lite",
       "id": "kugou-lite",
       "name": "夏风Pro",
-      "version": "3.1.0",
+      "version": "3.2.0",
       "file": "kugou-lite.js",
-      "desc": "夏风Pro 3.0：酷狗概念版首选播放 + 网易云兜底；榜单/新碟/歌单三平台并行取数、快速失败；评论/MV 跟随播放源。",
+      "desc": "夏风Pro 3.2：登录下沉——扫码登录/登出/登录态在插件内完成（协议四方法），App 只负责界面与凭据回推；酷狗概念版首选播放 + 网易云兜底，三平台榜单/新碟/歌单并行取数。",
       "abilities": [
         "播放（酷狗→网易云）",
         "评论源",
@@ -69,7 +69,7 @@
           }
         }
       ],
-      "sha256": "9a026db614602bf23de2f60bfab15de32d5e0bbba8926461ac476354d7700a1f"
+      "sha256": "69fbc7399ceb782ba4817b422e31d1c94543f39a9e066bdaadbeeb31b2b26548"
     }
   ],
   "schema": 2

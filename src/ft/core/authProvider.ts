@@ -134,6 +134,9 @@ const builtinKugou: AuthProvider = {
     },
 };
 
+/** 插件鉴权链路在本进程内失败过一次：后续一律回落内置实现，避免反复踩同一个坑 */
+let pluginAuthBroken = false;
+
 /**
  * 取当前平台的登录能力。
  * @param platform 插件 platform；不传则取第一个已装且声明了登录能力的插件
@@ -144,9 +147,25 @@ export function getAuthProvider(platform?: string): AuthProvider {
         : PluginManager.getSortedPlugins()
               .filter(p => p.enabled)
               .map(p => p.platform);
+    if (pluginAuthBroken) {
+        return builtinKugou;
+    }
     for (const candidate of candidates) {
         if (pluginSupportsAuth(candidate)) {
-            return pluginProvider(candidate);
+            const provider = pluginProvider(candidate);
+            return {
+                ...provider,
+                async qrCreate() {
+                    try {
+                        return await provider.qrCreate();
+                    } catch {
+                        // 插件拿不到二维码（签名/版本不对）时退回内置实现，
+                        // 本轮起该进程不再尝试插件，登录不至于整条链路断掉
+                        pluginAuthBroken = true;
+                        return builtinKugou.qrCreate();
+                    }
+                },
+            };
         }
     }
     return builtinKugou;
