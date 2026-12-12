@@ -76,8 +76,6 @@ export const ROUTE_PATH = {
     SETTING_HOME: "setting-home",
     /** 设置页（带 type 的具体设置子页） */
     SETTING: "setting",
-    /** 扩展包 */
-    EXTENSIONS: "extensions",
     /** 酷狗概念版账号 */
     KUGOU_ACCOUNT: "kugou-account",
     /** 隐私与数据 */

@@ -60,13 +60,6 @@ function HomeDrawer(props: any) {
                 navigateToSetting("theme");
             },
         },
-        {
-            icon: "musical-note",
-            title: t("setting.extensions"),
-            onPress: () => {
-                navigate(ROUTE_PATH.EXTENSIONS);
-            },
-        },
     ];
 
     if (kugouInstalled) {

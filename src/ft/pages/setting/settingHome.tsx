@@ -59,12 +59,6 @@ export default function SettingHome() {
             title: t("sidebar.themeSettings"),
             onPress: () => goSetting("theme"),
         },
-        {
-            key: "extensions",
-            icon: "musical-note",
-            title: t("setting.extensions"),
-            onPress: () => navigate(ROUTE_PATH.EXTENSIONS),
-        },
     ];
 
     if (kugouInstalled) {
