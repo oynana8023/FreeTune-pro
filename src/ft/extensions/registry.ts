@@ -94,6 +94,65 @@ export async function fetchRemoteManifest(): Promise<RemotePackage[]> {
     return [];
 }
 
+/** 把「GitHub 仓库地址」解析成 raw 清单地址（支持 https://github.com/o/r、/tree/branch） */
+function gitHubRepoToRaw(path: string): { owner: string; repo: string; branch: string } | null {
+    const cleaned = path.replace(/https?:\/\//, '').replace(/\.git$/, '').replace(/\/tree\//, '/');
+    const parts = cleaned.split('/');
+    if (parts[0] !== 'github.com' && parts[0] !== 'raw.githubusercontent.com') {
+        return null;
+    }
+    if (parts[0] === 'raw.githubusercontent.com') {
+        if (parts.length < 4) return null;
+        return { owner: parts[1] ?? '', repo: parts[2] ?? '', branch: parts[3] ?? 'main' };
+    }
+    if (parts.length < 3) return null;
+    return { owner: parts[1] ?? '', repo: parts[2] ?? '', branch: parts[4] || 'main' };
+}
+
+/** 在线仓库导入：读仓库里的 plugins/manifest.json（找不到再试根目录 manifest.json） */
+export async function resolveRepoManifest(url: string): Promise<RemotePackage[]> {
+    const repo = gitHubRepoToRaw(url.trim());
+    if (!repo) {
+        return [];
+    }
+    const owner = repo.owner ?? '';
+    const branch = repo.branch || 'main';
+    const name = repo.repo ?? '';
+    const candidates = [
+        `https://raw.githubusercontent.com/${owner}/${name}/${branch}/plugins/manifest.json`,
+        `https://raw.githubusercontent.com/${owner}/${name}/${branch}/manifest.json`,
+    ];
+    for (const candidate of candidates) {
+        try {
+            const res = await fetch(candidate);
+            if (!res.ok) continue;
+            const json = JSON.parse(await res.text());
+            const list = Array.isArray(json?.packages) ? json.packages : [];
+            if (!list.length) continue;
+            const dir = candidate.includes('/plugins/') ? 'plugins/' : '';
+            return list
+                .filter((item: any) => item && item.platform && item.version)
+                .map((item: any) => ({
+                    id: String(item.id || item.platform),
+                    platform: String(item.platform),
+                    name: String(item.name || item.platform),
+                    desc: String(item.desc || ''),
+                    abilities: Array.isArray(item.abilities) ? item.abilities : [],
+                    version: String(item.version),
+                    urls: [
+                        `https://raw.githubusercontent.com/${owner}/${name}/${branch}/${dir}${item.file || item.platform + '.js'}`,
+                        `https://cdn.jsdelivr.net/gh/${owner}/${name}@${branch}/${dir}${item.file || item.platform + '.js'}?v=${item.version}`,
+                    ],
+                    accountRoute: item.accountRoute,
+                    file: item.file,
+                }));
+        } catch {
+            // next
+        }
+    }
+    return [];
+}
+
 export function findPackage(id: string): ExtensionPackage | undefined {
     return EXTENSION_PACKAGES.find(item => item.id === id);
 }

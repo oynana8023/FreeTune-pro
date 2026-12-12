@@ -18,6 +18,7 @@ import React, { useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 
 import Config from "@/compat/appConfig";
+import { resolveRepoManifest } from "@/ft/extensions/registry";
 import PluginManager, { useSortedPlugins } from "@/compat/pluginManager";
 
 
@@ -131,7 +132,27 @@ export default function PluginList() {
                 setLoading(true);
                 closePanel();
 
-                const result = await installPluginFromUrl(text.trim());
+                const raw = text.trim();
+                const looksRepo =
+                    /github\.com|raw\.githubusercontent\.com/i.test(raw) &&
+                    !/\.js(\?|$)/i.test(raw);
+                let result: IInstallPluginResult[] = [];
+                if (looksRepo) {
+                    // 在线仓库导入：先读仓库里的 manifest.json，再按清单逐个装
+                    const pkgs = await resolveRepoManifest(raw);
+                    if (pkgs.length) {
+                        for (const pkg of pkgs) {
+                            const one = await installPluginFromUrl(pkg.urls[0] ?? '').catch(() => []);
+                            result.push(...one);
+                        }
+                    } else {
+                        Toast.warn("仓库里没有找到 plugins/manifest.json");
+                        setLoading(false);
+                        return;
+                    }
+                } else {
+                    result = await installPluginFromUrl(raw);
+                }
 
                 // 检查是否全部安装成功
                 const successResults: IInstallPluginResult[] = [];
