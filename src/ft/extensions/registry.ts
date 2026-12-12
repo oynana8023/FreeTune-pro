@@ -40,8 +40,8 @@ export const EXTENSION_PACKAGES: ExtensionPackage[] = [
         name: '夏风Pro',
         desc: '一个包带全部：播放酷狗优先、网易云兜底；榜单/新碟/推荐歌单可在酷狗、网易云、QQ 三平台间切换，评论、MV、歌手写真都在这里。',
         abilities: ['播放（酷狗→网易云）', '评论源', 'MV', '三平台榜单/新碟/歌单', '歌手写真', '歌词', '签到'],
-        version: '2.2.0',
-        urls: sources('kugou-lite.js', '20261212z'),
+        version: '2.3.0',
+        urls: sources('kugou-lite.js', '20261213a'),
         accountRoute: 'kugou-account',
     },
 ];

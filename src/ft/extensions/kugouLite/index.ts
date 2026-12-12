@@ -19,7 +19,7 @@ import {
 export { EXTENSION_PLATFORM };
 
 /** 扩展包自身版本；低于这个版本会静默重装一次，保证老用户拿到修好的插件 */
-export const EXTENSION_VERSION = '2.2.0';
+export const EXTENSION_VERSION = '2.3.0';
 
 export function isExtensionInstalled(plugins: { platform?: string }[]): boolean {
     return plugins.some(plugin => plugin.platform === EXTENSION_PLATFORM);

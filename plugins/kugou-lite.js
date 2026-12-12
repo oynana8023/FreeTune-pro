@@ -841,7 +841,11 @@ async function neHttp(path, { method = "GET", params, data } = {}) {
         },
         validateStatus: () => true,
     });
-    return res.data;
+    const payload = res.data;
+    if (payload && typeof payload === "object" && payload.code === -462) {
+        throw new Error("网易云风控拦截(-462)：当前网络被要求验证，换网络或在 App 内登录网易云后再试");
+    }
+    return payload;
 }
 
 const neNorm = v =>
@@ -1000,6 +1004,7 @@ async function neFallbackSource(item, quality) {
 
 async function neComments(item, page) {
     try {
+        if (!item) return null;
         const id = await neSearchSongId(item);
         if (!id) return null;
         const limit = 20;
@@ -1007,7 +1012,9 @@ async function neComments(item, page) {
         const data = await neHttp(
             `/api/v1/resource/comments/R_SO_4_${id}?limit=${limit}&offset=${offset}`,
         );
-        const list = (data && (data.comments || data.hotComments)) || [];
+        const normal = (data && data.comments) || [];
+        const hot = (data && data.hotComments) || [];
+        const list = normal.length ? normal : hot;
         return {
             isEnd: list.length < limit,
             data: list
@@ -1388,10 +1395,11 @@ async function qqNewAlbums(page) {
     });
     const albums = (data && data.req_1 && data.req_1.data && data.req_1.data.albums) || [];
     const list = albums.map(album => ({
-        id: `qq_album:${album.id}`,
+        id: `qq_album:${album.mid || album.id}`,
         platform: "qq",
         source: "qq",
-        rawId: String(album.id),
+        rawId: String(album.mid || album.id),
+        albumId: String(album.id || ""),
         title: album.name || "",
         artist: (album.singers || []).map(a => a.name).join("、") || "QQ音乐",
         artwork: qqCover(album.mid),
@@ -1613,7 +1621,7 @@ async function kugouTopListDetail(topListItem, page) {
 
 /* ------------------------------ 歌单 ------------------------------ */
 
-async function getPlaylistInfo(playlist, page) {
+async function kugouPlaylistInfo(playlist, page) {
     const gcid = playlist.rawId || playlist.globalCollectionId || playlist.specialId;
     if (!gcid) {
         return null;
@@ -1651,7 +1659,7 @@ async function getPlaylistInfo(playlist, page) {
     };
 }
 
-async function getAlbumInfo(albumItem, page) {
+async function kugouAlbumInfo(albumItem, page) {
     const data = await request("/v1/album_audio/lite", {
         method: "POST",
         data: {
@@ -1673,6 +1681,180 @@ async function getAlbumInfo(albumItem, page) {
             artwork: albumItem.artwork,
         },
     };
+}
+
+
+/* --------- 歌单 / 专辑详情：按卡片所属平台路由（榜单、新碟、三平台歌单都走这里） --------- */
+
+async function nePlaylistInfo(playlist, page) {
+    const id = String((playlist && (playlist.rawId || playlist.id)) || "").replace(/^ne_sheet:/, "");
+    const currentPage = Math.max(1, Number(page) || 1);
+    const limit = 30;
+    const data = await neHttp(`/api/playlist/detail?id=${id}`);
+    const result = ((data || {}).result) || {};
+    const tracks = result.tracks || [];
+    const start = (currentPage - 1) * limit;
+    const slice = tracks.slice(start, start + limit);
+    return {
+        isEnd: start + slice.length >= tracks.length,
+        musicList: slice.map(row => ({
+            id: `ne_song:${row.id}`,
+            platform: "netease",
+            source: "netease",
+            rawId: "",
+            neId: String(row.id),
+            title: row.name || "",
+            artist: (row.ar || row.artists || []).map(a => a.name).join("、"),
+            album: (row.al || row.album || {}).name || "",
+            artwork: String(((row.al || row.album || {}).picUrl) || "").replace(/^http:/, "https:"),
+            duration: Number(row.dt || row.duration || 0),
+        })),
+        playlistItem: {
+            title: (playlist && playlist.title) || result.name || "网易云歌单",
+            artwork: (playlist && playlist.artwork) || String(result.coverImgUrl || "").replace(/^http:/, "https:"),
+            worksNum: Number(result.trackCount || tracks.length || 0),
+        },
+    };
+}
+
+async function qqRankLikeSongs(topId, page) {
+    const r = await qqRankDetail({ rawId: topId, id: topId }, page);
+    return r.musicList || [];
+}
+
+async function qqPlaylistInfo(playlist, page) {
+    const id = String((playlist && (playlist.rawId || playlist.id)) || "").replace(/^qq_sheet:/, "");
+    const currentPage = Math.max(1, Number(page) || 1);
+    const payload = {
+        comm: { ct: 24, cv: 0 },
+        req_1: {
+            module: "musicPlayList.PlayListInfoServer",
+            method: "GetPlayListInfo",
+            param: {
+                disstid: Number(id),
+                num: 30,
+                begin: (currentPage - 1) * 30,
+                song_begin: (currentPage - 1) * 30,
+                song_num: 30,
+            },
+        },
+    };
+    const data = await qqJson("https://u.y.qq.com/cgi-bin/musicu.fcg", {
+        data: JSON.stringify(payload),
+        format: "json",
+    });
+    const body = (data && data.req_1 && data.req_1.data) || {};
+    const songs = body.songlist || body.song || [];
+    return {
+        isEnd: songs.length < 30,
+        musicList: songs
+            .map(row => {
+                const d = row.data || row;
+                if (!d.songmid) return null;
+                return {
+                    id: `qq_song:${d.songmid}`,
+                    platform: "qq",
+                    source: "qq",
+                    rawId: String(d.songmid),
+                    title: d.songname || "",
+                    artist: (d.singer || []).map(a => a.name).join("、"),
+                    artwork: qqCover((d.album || {}).mid || d.albummid),
+                    duration: Number(d.interval || 0) * 1000,
+                };
+            })
+            .filter(Boolean),
+        playlistItem: {
+            title: (playlist && playlist.title) || body.dissname || "QQ 歌单",
+            artwork: (playlist && playlist.artwork) || "",
+            worksNum: Number(body.total_song_num || body.songnum || 0),
+        },
+    };
+}
+
+function routeOf(item) {
+    const rid = String((item && (item.rawId || item.id)) || "");
+    const pf = String((item && (item.platform || item.source)) || "");
+    return { rid, pf };
+}
+
+/** 统一入口：按 id 前缀 / platform 决定去哪家取详情，酷狗默认 */
+async function getPlaylistInfo(playlist, page) {
+    const { rid, pf } = routeOf(playlist);
+    if (rid.includes("newalbum")) {
+        const r = pf === "qq" || rid.startsWith("qq:") ? await qqNewAlbums(page) : await neNewAlbums(page);
+        return { ...r, playlistItem: r.playlistItem || { title: playlist.title, artwork: playlist.artwork } };
+    }
+    if (rid.startsWith("qq_sheet:") || pf === "qq") {
+        return await qqPlaylistInfo(playlist, page);
+    }
+    if (rid.startsWith("ne_sheet:") || rid.startsWith("ne_rank:") || pf === "netease") {
+        return await nePlaylistInfo(playlist, page);
+    }
+    return await kugouPlaylistInfo(playlist, page);
+}
+
+async function neAlbumInfo(albumItem, page) {
+    const id = String((albumItem && (albumItem.rawId || albumItem.id)) || "").replace(/^netease_album:/, "");
+    const data = await neHttp(`/api/v1/album/${id}`);
+    const songs = (data && data.songs) || [];
+    return {
+        isEnd: true,
+        musicList: songs.map(row => ({
+            id: `ne_song:${row.id}`,
+            platform: "netease",
+            source: "netease",
+            rawId: "",
+            neId: String(row.id),
+            title: row.name || "",
+            artist: (row.ar || []).map(a => a.name).join("、"),
+            artwork: String(((row.al || {}).picUrl) || "").replace(/^http:/, "https:"),
+            duration: Number(row.dt || 0),
+        })),
+        albumItem: { title: (albumItem && albumItem.title) || "", artwork: (albumItem && albumItem.artwork) || "" },
+    };
+}
+
+async function qqAlbumInfo(albumItem, page) {
+    const mid = String((albumItem && (albumItem.rawId || albumItem.id)) || "").replace(/^qq_album:/, "");
+    const data = await qqJson("https://c.y.qq.com/v8/fcg-bin/fcg_v8_album_info_cp.fcg", {
+        albummid: mid,
+        format: "json",
+        inCharset: "utf8",
+        outCharset: "utf-8",
+    });
+    const body = (data && data.data) || {};
+    const songs = body.list || [];
+    return {
+        isEnd: true,
+        musicList: songs
+            .map(row => {
+                const d = row.songinfo || row;
+                const smid = d.mid || d.songmid || d.song_mid;
+                if (!smid) return null;
+                return {
+                    id: `qq_song:${smid}`,
+                    platform: "qq",
+                    source: "qq",
+                    rawId: String(smid),
+                    title: d.name || d.songname || "",
+                    artist: (d.singer || []).map(a => a.name).join("、"),
+                    artwork: qqCover(mid),
+                };
+            })
+            .filter(Boolean),
+        albumItem: { title: body.albumName || (albumItem && albumItem.title) || "", artwork: (albumItem && albumItem.artwork) || "" },
+    };
+}
+
+async function getAlbumInfo(albumItem, page) {
+    const { rid, pf } = routeOf(albumItem);
+    if (rid.startsWith("netease_album:") || pf === "netease") {
+        return await neAlbumInfo(albumItem, page);
+    }
+    if (rid.startsWith("qq_album:") || pf === "qq") {
+        return await qqAlbumInfo(albumItem, page);
+    }
+    return await kugouAlbumInfo(albumItem, page);
 }
 
 /* ------------------------------ 曲风 / 推荐歌单 ------------------------------ */
@@ -1776,13 +1958,46 @@ async function getRecommendPlaylistsByTag(tag, page) {
 
 /* ------------------------------ 评论 ------------------------------ */
 
+/** 评论区跟着播放源走：网易云源放歌就看网易云评论，酷狗源放歌看酷狗评论，取不到再互相兜底 */
+async function getMusicComments(musicItem, page) {
+    const { pf } = routeOf(musicItem);
+    const preferNetease = pf === "netease" || !!(musicItem && musicItem.neId);
+    if (preferNetease) {
+        const ne = await neComments(musicItem, page);
+        if (ne) {
+            return ne;
+        }
+    }
+    try {
+        const kg = await kugouComments(musicItem, page);
+        if (kg && kg.data && kg.data.length) {
+            return kg;
+        }
+        const ne = await neComments(musicItem, page);
+        if (ne && ne.data && ne.data.length) {
+            return ne;
+        }
+        return kg;
+    } catch (error) {
+        const ne = await neComments(musicItem, page);
+        if (ne && ne.data && ne.data.length) {
+            return ne;
+        }
+        if (preferNetease && ne) {
+            return ne;
+        }
+        throw error;
+    }
+}
+
+
 let LAST_COMMENT_ERROR = "";
 
 function getCommentDebug() {
     return LAST_COMMENT_ERROR || "评论接口没有返回数据（原因未记录）";
 }
 
-async function getMusicComments(musicItem, page) {
+async function kugouComments(musicItem, page) {
     const mixsongid =
         musicItem.mixsongid || musicItem.albumAudioId || musicItem.rawId || "";
     if (!mixsongid) {
@@ -1858,7 +2073,7 @@ async function getMusicComments(musicItem, page) {
 
 module.exports = {
     platform: "kugou-lite",
-    version: "2.2.0",
+    version: "2.3.0",
     author: "FreeTune",
     description: "夏风Pro：酷狗概念版首选 + 网易云严格同名兜底；榜单/新碟/推荐歌单可三平台（酷狗·网易云·QQ）切换，播放只走酷狗→网易云",
     defaultSearchType: "music",
