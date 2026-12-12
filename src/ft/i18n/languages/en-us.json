@@ -1179,5 +1179,8 @@
   "plugin.capability.comment": "comments",
   "plugin.capability.mv": "MV",
   "plugin.capability.album": "albums",
-  "plugin.capability.sheet": "playlists"
+  "plugin.capability.sheet": "playlists",
+  "about.feedback": "Report an issue",
+  "about.changelog": "Changelog & releases",
+  "plugin.disclaimer": "This app ships with no music sources. Third-party sources are provided independently by their authors; their content, availability and legality are the responsibility of the source and the user. This app does not review or endorse them."
 }

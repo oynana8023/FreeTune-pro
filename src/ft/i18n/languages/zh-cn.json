@@ -1179,5 +1179,8 @@
   "plugin.capability.comment": "评论",
   "plugin.capability.mv": "MV",
   "plugin.capability.album": "专辑",
-  "plugin.capability.sheet": "歌单"
+  "plugin.capability.sheet": "歌单",
+  "about.feedback": "反馈问题",
+  "about.changelog": "更新日志与发布说明",
+  "plugin.disclaimer": "本应用不内置任何音源。导入的第三方源由作者独立提供，其内容、可用性与合法性由该源及使用者自负，本应用不做审查与背书。"
 }

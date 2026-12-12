@@ -7,7 +7,7 @@ import { ROUTE_PATH, useNavigate } from "@ft/router";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import Toast from "@ft/utils/toast";
 import React from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { Linking, ScrollView, StyleSheet, View } from "react-native";
 import DeviceInfo from "react-native-device-info";
 
 /**
@@ -69,6 +69,26 @@ export default function AboutSetting() {
                     style={style.content}
                     onPress={() => navigate(ROUTE_PATH.ERROR_LOG)}>
                     {t("errorLog.title")}
+                </ThemeText>
+
+                <ThemeText
+                    style={style.content}
+                    onPress={() =>
+                        void Linking.openURL(
+                            "https://github.com/oynana8023/FreeTune-pro/issues/new/choose",
+                        )
+                    }>
+                    {t("about.feedback")}
+                </ThemeText>
+
+                <ThemeText
+                    style={style.content}
+                    onPress={() =>
+                        void Linking.openURL(
+                            "https://github.com/oynana8023/FreeTune-pro/releases",
+                        )
+                    }>
+                    {t("about.changelog")}
                 </ThemeText>
 
                 <Divider style={style.content} />

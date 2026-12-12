@@ -4,6 +4,7 @@ import Fab from "@ft/base/fab";
 import HorizontalSafeAreaView from "@ft/base/horizontalSafeAreaView";
 import { IIconName } from "@ft/base/icon";
 import Loading from "@ft/base/loading";
+import ThemeText from "@ft/base/themeText";
 import { showDialog } from "@ft/components/dialogs/useDialog";
 import { showPanel } from "@ft/components/panels/usePanel";
 import { installPluginsFromZip } from "@ft/core/zipImport";
@@ -353,6 +354,12 @@ export default function PluginList() {
                     ) : (
                         <FlatList
                             ListEmptyComponent={Empty}
+                            ListHeaderComponent={
+                                <ThemeText
+                                    style={style.disclaimer}>
+                                    {t("plugin.disclaimer")}
+                                </ThemeText>
+                            }
                             ListFooterComponent={<View style={style.blank} />}
                             data={plugins ?? []}
                             keyExtractor={_ => _.hash}
@@ -413,6 +420,13 @@ const style = responsiveStyles(() =>
     wrapper: {
         width: "100%",
         flex: 1,
+    },
+    disclaimer: {
+        paddingHorizontal: rpx(24),
+        paddingVertical: rpx(20),
+        fontSize: rpx(22),
+        lineHeight: rpx(34),
+        opacity: 0.6,
     },
     blank: {
         height: rpx(200),

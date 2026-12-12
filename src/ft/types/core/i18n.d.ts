@@ -33,6 +33,9 @@ export interface ILanguageData {
     "plugin.capability.mv": string;
     "plugin.capability.album": string;
     "plugin.capability.sheet": string;
+    "about.feedback": string;
+    "about.changelog": string;
+    "plugin.disclaimer": string;
 
     // 通用词汇
     "common.setting": string; // 设置
