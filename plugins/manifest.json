@@ -4,7 +4,7 @@
       "platform": "kugou-lite",
       "id": "kugou-lite",
       "name": "夏风Pro",
-      "version": "3.0.1",
+      "version": "3.0.2",
       "file": "kugou-lite.js",
       "desc": "夏风Pro 3.0：酷狗概念版首选播放 + 网易云兜底；榜单/新碟/歌单三平台并行取数、快速失败；评论/MV 跟随播放源。",
       "abilities": [

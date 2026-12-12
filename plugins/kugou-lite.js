@@ -1639,17 +1639,14 @@ async function getTopLists() {
 async function getTopListDetail(topListItem, page) {
     const item = topListItem || {};
     const rid = String(item.rawId || item.id || "");
-    const platform = String(item.platform || item.source || "");
-    if (rid.includes("newalbum")) {
-        if (platform === "qq" || rid.startsWith("qq:")) {
-            return await qqNewAlbums(page);
-        }
-        return await neNewAlbums(page);
+    const vendor = vendorOf(item);
+    if (rid.includes("newalbum") || String(item.id || "").includes("newalbum")) {
+        return vendor === "qq" ? await qqNewAlbums(page) : await neNewAlbums(page);
     }
-    if (platform === "qq" || rid.startsWith("qq_rank:")) {
+    if (vendor === "qq") {
         return await qqRankDetail(item, page);
     }
-    if (platform === "netease" || rid.startsWith("ne_rank:")) {
+    if (vendor === "netease") {
         return await neRankDetail(item, page);
     }
     return await kugouTopListDetail(item, page);
@@ -1844,17 +1841,35 @@ function routeOf(item) {
     return { rid, pf };
 }
 
+/**
+ * 判断条目真正来自哪一家（kugou / netease / qq）。
+ *
+ * 注意：App 的 normalizer 会把每条的 `platform` 统一盖成插件标识（kugou-lite），
+ * 所以 platform 在这里**不能用来判断来源**，只能认 id 前缀和 source。
+ * 只按 platform 路由会导致 QQ/网易云榜单、歌单全部被当成酷狗请求（结果空列表）。
+ */
+function vendorOf(item) {
+    const sid = String((item && (item.id || "")) || "");
+    const rid = String((item && (item.rawId || "")) || "");
+    const src = String((item && (item.source || "")) || "");
+    const probe = `${sid}|${rid}|${src}`;
+    if (/qq|QQ/.test(probe) || /^qq/.test(rid)) return "qq";
+    if (/ne_|netease|ne:/i.test(probe) || /^ne:/.test(rid)) return "netease";
+    return "kugou";
+}
+
 /** 统一入口：按 id 前缀 / platform 决定去哪家取详情，酷狗默认 */
 async function getPlaylistInfo(playlist, page) {
-    const { rid, pf } = routeOf(playlist);
-    if (rid.includes("newalbum")) {
-        const r = pf === "qq" || rid.startsWith("qq:") ? await qqNewAlbums(page) : await neNewAlbums(page);
+    const { rid } = routeOf(playlist);
+    const vendor = vendorOf(playlist);
+    if (rid.includes("newalbum") || String(playlist.id || "").includes("newalbum")) {
+        const r = vendor === "qq" ? await qqNewAlbums(page) : await neNewAlbums(page);
         return { ...r, playlistItem: r.playlistItem || { title: playlist.title, artwork: playlist.artwork } };
     }
-    if (rid.startsWith("qq_sheet:") || pf === "qq") {
+    if (vendor === "qq") {
         return await qqPlaylistInfo(playlist, page);
     }
-    if (rid.startsWith("ne_sheet:") || rid.startsWith("ne_rank:") || pf === "netease") {
+    if (vendor === "netease") {
         return await nePlaylistInfo(playlist, page);
     }
     return await kugouPlaylistInfo(playlist, page);
@@ -1982,10 +1997,8 @@ async function getRecommendPlaylistTags() {
                     rawId: cat,
                 })),
             },
-            {
-                title: "QQ音乐",
-                data: [{ id: QQ_SHEET_TAG_ID, title: "QQ音乐推荐", rawId: QQ_SHEET_TAG_ID }],
-            },
+            // QQ 推荐歌单详情接口不登录会返回 privacy error（拿不到曲目），
+            // 与其放一个点进去必空的入口，不如不展示；QQ 的榜单和新碟仍然可用。
         ].filter(Boolean),
     };
 }
@@ -2044,7 +2057,7 @@ async function getRecommendPlaylistsByTag(tag, page) {
 /** 评论区跟着播放源走：网易云源放歌就看网易云评论，酷狗源放歌看酷狗评论，取不到再互相兜底 */
 async function getMusicComments(musicItem, page) {
     const { pf } = routeOf(musicItem);
-    const preferNetease = pf === "netease" || !!(musicItem && musicItem.neId);
+    const preferNetease = vendorOf(musicItem) === "netease" || !!(musicItem && musicItem.neId);
     if (preferNetease) {
         const ne = await neComments(musicItem, page);
         if (ne) {
@@ -2156,7 +2169,7 @@ async function kugouComments(musicItem, page) {
 
 module.exports = {
     platform: "kugou-lite",
-    version: "3.0.1",
+    version: "3.0.2",
     author: "FreeTune",
     description: "夏风Pro 3.0（并行取数/快速失败）：酷狗概念版首选 + 网易云严格同名兜底；榜单/新碟/推荐歌单可三平台（酷狗·网易云·QQ）切换，播放只走酷狗→网易云",
     defaultSearchType: "music",
