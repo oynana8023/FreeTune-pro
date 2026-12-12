@@ -4,6 +4,8 @@
  * 规则（用户口径）：主程序是空壳，扩展包由这里从网络下载安装；
  * 卸载时把插件源码、插件变量（Cookie/token/设备指纹）一起清掉，不留任何痕迹。
  */
+import CryptoJS from 'crypto-js';
+
 import pluginManager, { useSortedPlugins } from '@/compat/pluginManager';
 
 import { pushCookieToPlugin } from './kugouLite';
@@ -23,7 +25,25 @@ export async function installPackage(pkg: ExtensionPackage): Promise<{ message: 
     let lastError = '';
     for (const url of pkg.urls) {
         try {
-            const result = await pluginManager.installPluginFromUrl(url);
+            // 先下载再校验，最后用同一份源码安装：避免"校验的和安装的不是同一份"
+            const res = await fetch(url);
+            if (!res.ok) {
+                lastError = `HTTP ${res.status}`;
+                continue;
+            }
+            const source = await res.text();
+            if (!source || source.length < 200) {
+                lastError = '下载内容为空或过短';
+                continue;
+            }
+            if (pkg.sha256) {
+                const hash = CryptoJS.SHA256(source).toString().toLowerCase();
+                if (hash !== pkg.sha256.toLowerCase()) {
+                    lastError = `完整性校验失败（期望 ${pkg.sha256.slice(0, 8)}… 实际 ${hash.slice(0, 8)}…）`;
+                    continue;
+                }
+            }
+            const result = await pluginManager.installPluginFromSource(source, url);
             if (!result.success) {
                 lastError = result.message || '';
                 continue;
@@ -43,6 +63,15 @@ export async function installPackage(pkg: ExtensionPackage): Promise<{ message: 
         }
     }
     throw new Error(lastError || `${pkg.name} 下载失败，请检查网络后重试`);
+}
+
+/** 回退到上一版（watchdog 在插件连续失败时调用） */
+export async function rollbackPackage(platform: string): Promise<boolean> {
+    try {
+        return await pluginManager.rollbackPluginToPrevious(platform);
+    } catch {
+        return false;
+    }
 }
 
 export async function uninstallPackage(pkg: ExtensionPackage): Promise<void> {

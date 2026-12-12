@@ -177,6 +177,20 @@ const pluginManagerCompat = {
         return toLegacyInstallResult(results[0], path);
     },
 
+    /** 直接用源码安装（完整性校验后调用） */
+    async installPluginFromSource(
+        source: string,
+        srcUrl?: string,
+    ): Promise<IInstallPluginResult> {
+        const result = await pluginManager.installFromSource(source, srcUrl);
+        return toLegacyInstallResult(result, srcUrl ?? 'inline');
+    },
+
+    /** 回退到上一版 */
+    async rollbackPluginToPrevious(platform: string): Promise<boolean> {
+        return pluginManager.rollbackToPrevious(platform);
+    },
+
     async installPluginFromUrl(
         url: string,
         _config?: { notCheckVersion?: boolean; useExpoFs?: boolean },

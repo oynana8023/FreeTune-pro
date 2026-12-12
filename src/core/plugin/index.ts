@@ -396,11 +396,45 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
         }
         this.#publish(platform, this.#createPlugin(platform, record));
 
-        // 同一 platform 更新源码后删除旧 hash 文件；await 保证删除完成后才处理后续提交，避免误删被重新引用的文件
+        // 更新前把旧版本源码留一份 prev-<platform>.js，供失败回退；
+        // 删除旧 hash 文件放在留存之后，避免回退时抓不到源码
         if (existing?.file && existing.file !== file) {
+            try {
+                const oldSource = await this.#store.read(existing.file);
+                if (oldSource) {
+                    await this.#store.save(`prev-${platform}.js`, oldSource);
+                }
+            } catch {
+                // 留存失败不影响本次安装
+            }
             await this.#store.remove(existing.file).catch(() => {});
         }
         return { ok: true, platform };
+    }
+
+    /** 直接用已拿到的源码安装（外层做完整性校验时用，避免二次下载） */
+    async installFromSource(
+        source: string,
+        srcUrl?: string,
+    ): Promise<InstallResult> {
+        await this.#ready;
+        return this.#install(source, srcUrl);
+    }
+
+    /** 回退到上一版：读到 prev-<platform>.js 就重装它；返回是否成功 */
+    async rollbackToPrevious(platform: string): Promise<boolean> {
+        await this.#ready;
+        let source: string;
+        try {
+            source = await this.#store.read(`prev-${platform}.js`);
+        } catch {
+            return false;
+        }
+        if (!source) {
+            return false;
+        }
+        const result = await this.#install(source, undefined, platform);
+        return result.ok && !result.skipped;
     }
 
     // —— 卸载 ——

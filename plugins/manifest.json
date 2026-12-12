@@ -4,7 +4,7 @@
       "platform": "kugou-lite",
       "id": "kugou-lite",
       "name": "夏风Pro",
-      "version": "3.0.2",
+      "version": "3.1.0",
       "file": "kugou-lite.js",
       "desc": "夏风Pro 3.0：酷狗概念版首选播放 + 网易云兜底；榜单/新碟/歌单三平台并行取数、快速失败；评论/MV 跟随播放源。",
       "abilities": [
@@ -16,7 +16,61 @@
         "歌词",
         "签到"
       ],
-      "accountRoute": "kugou-account"
+      "accountRoute": "kugou-account",
+      "vendors": [
+        {
+          "id": "kugou",
+          "name": "酷狗概念版",
+          "priority": 1,
+          "abilities": {
+            "search": 1,
+            "play": 1,
+            "lyric": 1,
+            "comment": 1,
+            "mv": 1,
+            "rank": 1,
+            "sheet": 1,
+            "album": 1,
+            "artist": 1,
+            "login": "qr"
+          }
+        },
+        {
+          "id": "netease",
+          "name": "网易云",
+          "priority": 2,
+          "abilities": {
+            "search": 1,
+            "play": 1,
+            "lyric": 1,
+            "comment": 1,
+            "mv": 1,
+            "rank": 1,
+            "sheet": 1,
+            "album": 1,
+            "artist": 1,
+            "login": "cookie"
+          }
+        },
+        {
+          "id": "qq",
+          "name": "QQ音乐",
+          "priority": 3,
+          "abilities": {
+            "search": 1,
+            "play": 0,
+            "lyric": 1,
+            "comment": 0,
+            "mv": 0,
+            "rank": 1,
+            "sheet": 1,
+            "album": 1,
+            "artist": 0
+          }
+        }
+      ],
+      "sha256": "9a026db614602bf23de2f60bfab15de32d5e0bbba8926461ac476354d7700a1f"
     }
-  ]
+  ],
+  "schema": 2
 }

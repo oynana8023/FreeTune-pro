@@ -206,6 +206,10 @@ export interface IPluginManager {
 
     installFromFile(path: string): Promise<InstallResult[]>;
     installFromUrl(url: string): Promise<InstallResult[]>;
+    /** 用已下载源码安装（外层做过完整性校验） */
+    installFromSource(source: string, srcUrl?: string): Promise<InstallResult>;
+    /** 回退到上一版源码（prev-<platform>.js） */
+    rollbackToPrevious(platform: string): Promise<boolean>;
     uninstall(platform: string): Promise<void>;
     uninstallMany(platforms: string[]): Promise<void>;
     update(platform: string): Promise<InstallResult>;

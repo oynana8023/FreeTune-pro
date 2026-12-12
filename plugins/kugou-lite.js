@@ -2169,11 +2169,34 @@ async function kugouComments(musicItem, page) {
 
 module.exports = {
     platform: "kugou-lite",
-    version: "3.0.2",
+    version: "3.1.0",
     author: "FreeTune",
     description: "夏风Pro 3.0（并行取数/快速失败）：酷狗概念版首选 + 网易云严格同名兜底；榜单/新碟/推荐歌单可三平台（酷狗·网易云·QQ）切换，播放只走酷狗→网易云",
     defaultSearchType: "music",
     supportedSearchType: ["music", "album", "artist", "sheet", "mv"],
+    // 协议 v2：声明本包里的"平台"及各平台具备的能力。
+    // App 只按这张表显示板块；某平台没有的能力，对应入口直接不出现。
+    vendors: [
+        {
+            id: "kugou",
+            name: "酷狗概念版",
+            priority: 1,
+            abilities: { search: 1, play: 1, lyric: 1, comment: 1, mv: 1, rank: 1, sheet: 1, album: 1, artist: 1, login: "qr" },
+        },
+        {
+            id: "netease",
+            name: "网易云",
+            priority: 2,
+            abilities: { search: 1, play: 1, lyric: 1, comment: 1, mv: 1, rank: 1, sheet: 1, album: 1, artist: 1, login: "cookie" },
+        },
+        {
+            id: "qq",
+            name: "QQ音乐",
+            priority: 3,
+            abilities: { search: 1, play: 0, lyric: 1, comment: 0, mv: 0, rank: 1, sheet: 1, album: 1, artist: 0 },
+        },
+    ],
+
     userVariables: [
         {
             key: "cookie",

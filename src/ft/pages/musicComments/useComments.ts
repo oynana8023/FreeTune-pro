@@ -3,6 +3,8 @@ import { isSameMediaItem } from "@ft/utils/mediaUtils";
 import { atom, getDefaultStore, useAtomValue } from "jotai";
 import { useCallback, useEffect, useRef } from "react";
 
+import { canUseVendorAbility } from "@ft/core/vendor";
+
 import PluginManager from "@/compat/pluginManager";
 
 
@@ -71,6 +73,18 @@ export default function useComments(mediaItem: ICommon.IMediaBase) {
         }
 
         if (!mediaItem) {
+            return;
+        }
+
+        // 协议 v2：插件声明该平台没有评论能力时直接给明确原因，不再发出注定失败的请求
+        if (!getDefaultStore().get(commentSourceAtom) && !canUseVendorAbility(mediaItem as any, "comment")) {
+            getDefaultStore().set(commentsErrorAtom, "该平台音源不提供评论");
+            getDefaultStore().set(commentsAtom, {
+                mediaItem,
+                comments: [],
+                page: 1,
+                state: RequestStateCode.ERROR,
+            });
             return;
         }
 

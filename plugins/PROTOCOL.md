@@ -109,3 +109,82 @@ module.exports = {
 - 插件在受限 JS 环境运行，只能通过 `env` 拿用户变量、通过 `request` 类能力访问网络
 - 卸载会删除源码、Cookie、插件变量，不留痕迹
 - 插件不得内置任何凭据；需要登录的凭据由 App 登录流程写入 `userVariables`
+
+---
+
+# 协议 v2（App 0.0.3+，向后兼容 v1）
+
+v1 的包不需要改，照样能装、能用。v2 只是在同一个 `module.exports` 上**加字段**，
+让 App 知道"这个包里到底有哪些平台、每个平台能干什么"。
+
+## 5. schema 与 vendors（能力矩阵）
+
+`manifest.json` 增加 `schema: 2`，每个包增加 `vendors` 数组；插件源码里也写一份同样的
+`vendors`（安装后 App 读源码，不依赖清单）。
+
+```json
+{
+  "schema": 2,
+  "packages": [{
+    "platform": "kugou-lite",
+    "version": "3.1.0",
+    "file": "kugou-lite.js",
+    "sha256": "…64 位十六进制…",
+    "vendors": [
+      { "id": "kugou",   "name": "酷狗概念版", "priority": 1,
+        "abilities": { "search":1,"play":1,"lyric":1,"comment":1,"mv":1,"rank":1,"sheet":1,"album":1,"artist":1,"login":"qr" } },
+      { "id": "netease","name": "网易云",     "priority": 2,
+        "abilities": { "search":1,"play":1,"lyric":1,"comment":1,"mv":1,"rank":1,"sheet":1,"album":1,"artist":1,"login":"cookie" } },
+      { "id": "qq",     "name": "QQ音乐",     "priority": 3,
+        "abilities": { "search":1,"play":0,"lyric":1,"comment":0,"mv":0,"rank":1,"sheet":1,"album":1,"artist":0 } }
+    ]
+  }]
+}
+```
+
+字段约定：
+
+| 字段 | 含义 |
+| --- | --- |
+| `id` | 厂商标识，必须和插件内 `routeOf/vendorOf` 返回值一致（`kugou` / `netease` / `qq` …） |
+| `priority` | 越小越优先；仅用于"同一个请求多个厂商都能给"时的默认顺序 |
+| `abilities.*` | `1` 支持 / `0` 不支持；缺省视为"未声明，按支持处理"（兼容旧包） |
+| `abilities.login` | `qr` / `cookie` / `oauth` / `none`；没有就不显示"登录"入口 |
+| `sha256` | 可省略；给了 App 会先校验再安装，不匹配直接判失败并保留旧版本 |
+
+App 行为：能力为 `0` 的入口**不渲染**（评论按钮、MV 入口、登录页等），
+而不是渲染后点了报错。未声明能力的包保持 v1 行为。
+
+## 6. 鉴权（可选能力）
+
+包内平台需要登录时，按下面四个方法暴露；App 只调这四个，不认厂商细节：
+
+```js
+async getAuthStatus()            // → { loggedIn: boolean, nickname?: string, avatar?: string }
+async loginQrCreate()            // → { key: string, qrUrl?: string, qrImage?: string }
+async loginQrPoll(key)           // → { status: "waiting"|"scanned"|"success"|"failed", message?: string }
+async logout()                   // → void
+```
+
+没有实现这四个方法的包，App 不显示账号入口（不会再出现"点了没反应"）。
+
+## 7. 错误码与可诊断性
+
+插件抛错请尽量带 `code` 字段，App 诊断中心按它分层，用户/开发者能一眼区分责任方：
+
+| code | 归属 | 含义 |
+| --- | --- | --- |
+| `PLUGIN_ERROR` | 插件 | 插件内部异常（解析失败、字段缺失） |
+| `EMPTY_DATA` | 源站 | 接口通了但没数据（空列表、空 vkey） |
+| `AUTH_REQUIRED` | 源站 | 需要登录 / 需要 VIP |
+| `RATE_LIMITED` | 源站 | 触发风控（如 `-462`、验证码） |
+| `NETWORK_ERROR` | 网络 | 超时、DNS、连接重置 |
+
+## 8. 回退与完整性
+
+- 安装新版本前，App 会把旧版源码留成 `prev-<platform>.js`；
+- 同一插件 10 分钟内累计 3 次"插件自身"失败，自动回退上一版并提示（一版只回退一次）；
+- 清单带 `sha256` 时，下载后先校验再安装；不带则跳过（不阻断）。
+
+> 维护提醒：每次改 `plugins/kugou-lite.js` 都要同步刷新 `manifest.json` 的 `sha256`
+> 与 `version`，否则在线更新的包会因校验失败被拒装（本地已装版本不受影响）。

@@ -4,6 +4,27 @@
  * 每个包里可以带多种能力：播放源、评论源、歌词源、榜单/歌单源。
  * 引擎按插件声明的方法自动识别能力，所以“一个包全能”和“按能力拆包”都能装。
  */
+/** 协议 v2：包内平台与能力声明 */
+export interface VendorAbilities {
+    search?: 0 | 1;
+    play?: 0 | 1;
+    lyric?: 0 | 1;
+    comment?: 0 | 1;
+    mv?: 0 | 1;
+    rank?: 0 | 1;
+    sheet?: 0 | 1;
+    album?: 0 | 1;
+    artist?: 0 | 1;
+    login?: 'qr' | 'cookie' | 'oauth' | 'none';
+}
+
+export interface VendorDeclaration {
+    id: string;
+    name: string;
+    priority?: number;
+    abilities: VendorAbilities;
+}
+
 export interface ExtensionPackage {
     /** 稳定标识，用于安装记录与去重 */
     id: string;
@@ -18,6 +39,10 @@ export interface ExtensionPackage {
     urls: string[];
     /** 装好后可进的账号/设置页路由名，没有登录需求就不填 */
     accountRoute?: string;
+    /** 协议 v2：包内平台能力矩阵；缺省表示按插件级能力处理（兼容 v1） */
+    vendors?: VendorDeclaration[];
+    /** 源码 sha256（低 64 位十六进制）；清单给了就校验，不给就跳过 */
+    sha256?: string;
 }
 
 const RAW = 'https://raw.githubusercontent.com/oynana8023/FreeTune-pro/main/plugins';
@@ -40,8 +65,29 @@ export const EXTENSION_PACKAGES: ExtensionPackage[] = [
         name: '夏风Pro',
         desc: '一个包带全部：播放酷狗优先、网易云兜底；榜单/新碟/推荐歌单可在酷狗、网易云、QQ 三平台间切换，评论、MV、歌手写真都在这里。',
         abilities: ['播放（酷狗→网易云）', '评论源', 'MV', '三平台榜单/新碟/歌单', '歌手写真', '歌词', '签到'],
-        version: '3.0.2',
-        urls: sources('kugou-lite.js', '20261213d'),
+        vendors: [
+            {
+                id: 'kugou',
+                name: '酷狗概念版',
+                priority: 1,
+                abilities: { search: 1, play: 1, lyric: 1, comment: 1, mv: 1, rank: 1, sheet: 1, album: 1, artist: 1, login: 'qr' },
+            },
+            {
+                id: 'netease',
+                name: '网易云',
+                priority: 2,
+                abilities: { search: 1, play: 1, lyric: 1, comment: 1, mv: 1, rank: 1, sheet: 1, album: 1, artist: 1, login: 'cookie' },
+            },
+            {
+                id: 'qq',
+                name: 'QQ音乐',
+                priority: 3,
+                abilities: { search: 1, play: 0, lyric: 1, comment: 0, mv: 0, rank: 1, sheet: 1, album: 1, artist: 0 },
+            },
+        ],
+        version: '3.1.0',
+        sha256: '9a026db614602bf23de2f60bfab15de32d5e0bbba8926461ac476354d7700a1f',
+        urls: sources('kugou-lite.js', '3.1.0'),
         accountRoute: 'kugou-account',
     },
 ];
@@ -80,8 +126,13 @@ export async function fetchRemoteManifest(): Promise<RemotePackage[]> {
                     desc: String(item.desc || ''),
                     abilities: Array.isArray(item.abilities) ? item.abilities : [],
                     version: String(item.version),
-                    urls: sources(String(item.file || `${item.platform}.js`), String(item.version)),
+                    urls: sources(
+                    String(item.file || `${item.platform}.js`),
+                    String(item.version),
+                ),
                     accountRoute: item.accountRoute,
+                    vendors: Array.isArray(item.vendors) ? item.vendors : undefined,
+                    sha256: typeof item.sha256 === 'string' ? item.sha256 : undefined,
                     file: item.file,
                 }));
             if (mapped.length) {
@@ -144,6 +195,8 @@ export async function resolveRepoManifest(url: string): Promise<RemotePackage[]>
                         `https://cdn.jsdelivr.net/gh/${owner}/${name}@${branch}/${dir}${item.file || item.platform + '.js'}?v=${item.version}`,
                     ],
                     accountRoute: item.accountRoute,
+                    vendors: Array.isArray(item.vendors) ? item.vendors : undefined,
+                    sha256: typeof item.sha256 === 'string' ? item.sha256 : undefined,
                     file: item.file,
                 }));
         } catch {

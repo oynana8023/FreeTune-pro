@@ -12,6 +12,8 @@ import React, { useMemo } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 
 
+import { canUseVendorAbility } from "@ft/core/vendor";
+
 import MusicSheet, { useFavorite } from "@/compat/musicSheet";
 import PluginManager from "@/compat/pluginManager";
 import TrackPlayer, { useMusicState, useRepeatMode , useCurrentMusic } from "@/compat/trackPlayer";
@@ -47,7 +49,8 @@ export default function PlayerBottom({ compact = false }: IProps) {
             !!musicItem &&
             !!PluginManager.getByMedia(musicItem)?.supportedMethods.has(
                 "getMusicComments",
-            ),
+            ) &&
+            canUseVendorAbility(musicItem as any, "comment"),
         [musicItem],
     );
 

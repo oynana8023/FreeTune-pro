@@ -25,6 +25,7 @@ import { AppState, useColorScheme } from "react-native";
 import { useAppConfig } from "@/compat/appConfig";
 
 import { beginSession, endSession, warnIfAbnormal } from "@ft/core/crashGuard";
+import { startPluginWatchdog } from "@ft/core/pluginWatchdog";
 
 import { Providers } from "./providers";
 
@@ -52,6 +53,8 @@ function SystemThemeSync() {
 
 /** 会话标记：启动时判断上次是否异常退出，切后台时标记正常结束 */
 function SessionGuard() {
+    // 插件看门狗：整个 App 生命周期只在根节点起一次
+    useEffect(() => startPluginWatchdog(), []);
     useEffect(() => {
         const state = beginSession();
         warnIfAbnormal(state.abnormal);
