@@ -50,10 +50,11 @@ const CDN = 'https://cdn.jsdelivr.net/gh/oynana8023/FreeTune-pro@main/plugins';
 const MIRROR = 'https://ghproxy.net/https://raw.githubusercontent.com/oynana8023/FreeTune-pro/main/plugins';
 
 function sources(file: string, cacheKey: string): string[] {
-    // 国内网络 raw 常超时：镜像优先，CDN 次之，raw 兜底
+    // 国内网络 raw 常超时；CDN 通常最快，镜像次之，raw 兜底。
+    // 每个源在 installer 里最多等 8s，三个源串下来仍能在半分钟内给出结论。
     return [
-        `${MIRROR}/${file}`,
         `${CDN}/${file}?v=${cacheKey}`,
+        `${MIRROR}/${file}`,
         `${RAW}/${file}`,
     ];
 }
