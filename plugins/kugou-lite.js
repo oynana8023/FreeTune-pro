@@ -1624,13 +1624,14 @@ async function getTopLists() {
     if (ne && ne.length) groups.push({ title: "网易云音乐", data: ne });
     if (qq && qq.length) groups.push({ title: "QQ音乐", data: qq });
 
-    groups.push({
-        title: "新碟速递",
-        data: [
-            { id: NE_NEW_ALBUM_ID, platform: "netease", source: "netease", title: "网易云新碟速递", artist: "网易云音乐", artwork: "", rawId: NE_NEW_ALBUM_ID },
-            { id: "qq:newalbum", platform: "qq", source: "qq", title: "QQ音乐新碟", artist: "QQ音乐", artwork: "", rawId: "qq:newalbum" },
-        ],
-    });
+    // 新碟分组直接给真实专辑卡片（默认网易云），首页可以直接铺封面；
+    // QQ 新碟走「按平台取新碟」的 getPlaylistInfo，不再作为两个大分类卡片外露。
+    const albums = await settle("new albums", () =>
+        memo("albumnew:home", TTL.album, () => neNewAlbums(1)),
+    );
+    if (albums && albums.musicList && albums.musicList.length) {
+        groups.push({ title: "新碟速递", data: albums.musicList });
+    }
     return groups;
 }
 
@@ -1914,10 +1915,26 @@ async function qqAlbumInfo(albumItem, page) {
 
 async function getAlbumInfo(albumItem, page) {
     const { rid, pf } = routeOf(albumItem);
-    if (rid.startsWith("netease_album:") || pf === "netease") {
+    // 专辑卡片的 platform 是插件标识（kugou-lite），真正的来源在 source 上，
+    // 只看 platform 会把所有专辑都当成酷狗专辑（结果就是空列表）。
+    const src = String((albumItem && (albumItem.source || "")) || "");
+    const itemId = String((albumItem && (albumItem.id || "")) || "");
+    // 兜底：老版本卡片仍然是「新碟速递」入口本身（ne:newalbum / qq:newalbum），
+    // 这里直接把整张新碟列表当结果返回，避免进详情就报错。
+    if (/^(ne|qq):newalbum$/.test(rid.replace(/^ne_rank:/, ""))) {
+        const res = rid.startsWith("ne")
+            ? await neNewAlbums(page)
+            : await qqNewAlbums(page);
+        return {
+            isEnd: true,
+            musicList: res.musicList || [],
+            albumItem: { title: "新碟速递", artwork: "" },
+        };
+    }
+    if (rid.startsWith("netease_album:") || itemId.startsWith("netease_album:") || src === "netease" || src === "netease_album" || pf === "netease") {
         return await neAlbumInfo(albumItem, page);
     }
-    if (rid.startsWith("qq_album:") || pf === "qq") {
+    if (rid.startsWith("qq_album:") || itemId.startsWith("qq_album:") || src === "qq" || pf === "qq") {
         return await qqAlbumInfo(albumItem, page);
     }
     return await kugouAlbumInfo(albumItem, page);
@@ -2139,7 +2156,7 @@ async function kugouComments(musicItem, page) {
 
 module.exports = {
     platform: "kugou-lite",
-    version: "3.0.0",
+    version: "3.0.1",
     author: "FreeTune",
     description: "夏风Pro 3.0（并行取数/快速失败）：酷狗概念版首选 + 网易云严格同名兜底；榜单/新碟/推荐歌单可三平台（酷狗·网易云·QQ）切换，播放只走酷狗→网易云",
     defaultSearchType: "music",

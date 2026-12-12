@@ -34,7 +34,9 @@ export default function AlbumSection({ refreshToken, onRefreshDone }: IProps) {
         loadNewReleases()
             .then(({ items, platform }) => {
                 if (!alive) return;
-                setAlbums(items.slice(0, 12));
+                // 每次刷新换一批随机专辑，首页不总是那几张固定封面
+                const shuffled = [...items].sort(() => Math.random() - 0.5);
+                setAlbums(shuffled.slice(0, 8));
                 setAlbumPlatform(platform);
             })
             .finally(() => onDoneRef.current?.());

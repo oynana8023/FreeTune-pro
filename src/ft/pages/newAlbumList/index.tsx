@@ -24,7 +24,12 @@ import { MAX_CONTENT_WIDTH, MUSIC_BAR_RESERVE } from "@ft/tokens/uiTokens";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import { FlashList } from "@shopify/flash-list";
 import React, { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+
+import PluginManager from "@/compat/pluginManager";
+
+/** 新碟页的两个来源：默认网易云，可切 QQ 音乐 */
+type AlbumSource = "netease" | "qq";
 
 export default function NewAlbumList() {
     const { t } = useI18N();
@@ -34,11 +39,44 @@ export default function NewAlbumList() {
     const [albums, setAlbums] = useState<IMusic.IMusicSheetItemBase[]>([]);
     /** 出数据的插件标识：专辑页靠它反查插件 */
     const [albumPlatform, setAlbumPlatform] = useState<string>("");
+    const [source, setSource] = useState<AlbumSource>("netease");
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
         let alive = true;
-        loadNewReleases()
+        setLoading(true);
+        const load = async () => {
+            if (source === "netease") {
+                return loadNewReleases();
+            }
+            const plugins =
+                PluginManager.getSortedPluginsWithAbility("getPlaylistInfo");
+            for (const plugin of plugins) {
+                try {
+                    const res = await plugin.methods?.getPlaylistInfo?.(
+                        {
+                            id: "qq:newalbum",
+                            rawId: "qq:newalbum",
+                            platform: "qq",
+                            source: "qq",
+                            title: "QQ音乐新碟",
+                        } as unknown as IMusic.IMusicSheetItemBase,
+                        1,
+                    );
+                    const items = (res?.musicList ?? []).filter(it => it?.id);
+                    if (items.length) {
+                        return {
+                            items,
+                            platform: String(plugin.platform ?? ""),
+                        };
+                    }
+                } catch {
+                    // 换下一个插件
+                }
+            }
+            return { items: [], platform: "" };
+        };
+        load()
             .then(({ items, platform }) => {
                 if (!alive) return;
                 setAlbums(items);
@@ -50,7 +88,7 @@ export default function NewAlbumList() {
         return () => {
             alive = false;
         };
-    }, []);
+    }, [source]);
 
     const columns =
         breakpoint === "expanded" ? 4 : breakpoint === "medium" ? 3 : 2;
@@ -60,6 +98,41 @@ export default function NewAlbumList() {
             <ConceptBackground />
             <StatusBar />
             <AppBar>{t("home.albumTitle")}</AppBar>
+            <View style={styles.tabs}>
+                {(
+                    [
+                        ["netease", "网易云"],
+                        ["qq", "QQ音乐"],
+                    ] as [AlbumSource, string][]
+                ).map(([key, label]) => {
+                    const active = source === key;
+                    return (
+                        <Pressable
+                            key={key}
+                            onPress={() => setSource(key)}
+                            style={[
+                                styles.tab,
+                                {
+                                    backgroundColor: active
+                                        ? palette.accentSoft
+                                        : "transparent",
+                                },
+                            ]}>
+                            <Text
+                                style={[
+                                    styles.tabText,
+                                    {
+                                        color: active
+                                            ? palette.accent
+                                            : palette.textSecondary,
+                                    },
+                                ]}>
+                                {label}
+                            </Text>
+                        </Pressable>
+                    );
+                })}
+            </View>
             {loading ? (
                 <Loading />
             ) : (
@@ -122,6 +195,20 @@ const styles = responsiveStyles(() =>
         cell: {
             flex: 1,
             padding: rpx(8),
+        },
+        tabs: {
+            flexDirection: "row",
+            paddingHorizontal: rpx(16),
+            paddingTop: rpx(4),
+            gap: rpx(10),
+        },
+        tab: {
+            paddingHorizontal: rpx(18),
+            paddingVertical: rpx(8),
+            borderRadius: rpx(999),
+        },
+        tabText: {
+            fontSize: rpx(22),
         },
         cover: {
             width: "100%",
