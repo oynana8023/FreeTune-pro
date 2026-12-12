@@ -24,7 +24,7 @@ function http(path, { method = "GET", params, data, cookie } = {}) {
         headers: {
             "User-Agent": UA,
             Referer: `${BASE}/`,
-            ...(cookie ? { Cookie: cookie } : {}),
+            Cookie: cookie || "os=pc; appver=2.9.7",
             ...(method === "POST"
                 ? { "Content-Type": "application/x-www-form-urlencoded" }
                 : {}),
@@ -228,7 +228,8 @@ async function getMusicInfo(musicItem) {
         al: song.al,
         dt: song.dt,
     });
-    return { ...musicItem, ...mapped };
+    // 带出 MV id：引擎靠它直接构造 MV 条目，避免走容易被风控的 MV 搜索
+    return { ...musicItem, ...mapped, mvid: Number(song.mv || 0) || undefined };
 }
 
 async function getLyric(musicItem) {
@@ -438,7 +439,7 @@ async function getVideoUrl(videoItem) {
 
 module.exports = {
     platform: PLATFORM,
-    version: "1.0.3",
+    version: "1.0.4",
     author: "FreeTune",
     description: "网易云音乐全能力源：搜索、榜单、歌单、专辑、歌词、评论、播放",
     supportedSearchType: ["music", "album", "artist", "sheet"],

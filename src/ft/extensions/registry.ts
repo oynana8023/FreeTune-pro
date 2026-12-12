@@ -50,8 +50,8 @@ export const EXTENSION_PACKAGES: ExtensionPackage[] = [
         name: '网易云音乐',
         desc: '一个包带全：搜索、排行榜、歌单、专辑、歌词、评论、免费曲目播放；MV 暂未开放。',
         abilities: ['播放源', '评论源', '歌词', '榜单/歌单'],
-        version: '1.0.3',
-        urls: sources('netease.js', '20261211d'),
+        version: '1.0.4',
+        urls: sources('netease.js', '20261212a'),
     },
     {
         id: 'aggregator',

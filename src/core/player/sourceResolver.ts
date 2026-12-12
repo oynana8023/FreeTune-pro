@@ -445,6 +445,19 @@ export class SourceResolver {
                 return { ...swapped, similar: true };
             }
         }
+        // 1c. 主备播放源：酷狗概念版 → 网易云
+        //     产品口径：播放只认这两家（酷狗优先）；原曲不在两家时按「歌名 + 歌手」严格匹配同一首，
+        //     命中就换源播放（不放错歌），两家都没有才判无原声、交给上层置灰
+        if (Date.now() < deadline) {
+            const strict = await this.#tryStrictPlaybackSources(
+                item,
+                quality,
+                deadline,
+            );
+            if (strict) {
+                return { ...strict, similar: true };
+            }
+        }
         // 2. MusicItem 自带内嵌音源 / 直链兜底
         const embedded = this.#tryEmbedded(item, quality);
         if (embedded) {
@@ -747,6 +760,73 @@ export class SourceResolver {
             return null;
         }
         return this.#tryPluginSource(plugin, match, quality, deadline);
+    }
+
+    /**
+     * 主备播放源（酷狗概念版 → 网易云）：严格同名同歌手才换源播放。
+     * 与相似歌兜底的区别：这里**绝不拿不同版本凑数**，宁可判无原声。
+     */
+    async #tryStrictPlaybackSources(
+        item: MusicItem,
+        quality: QualityKey,
+        deadline: number,
+    ): Promise<Candidate | null> {
+        const priority = ['kugou-lite', 'netease'];
+        for (const platform of priority) {
+            if (platform === item.platform || Date.now() >= deadline) {
+                continue;
+            }
+            const plugin = this.#plugins
+                .getAll()
+                .find(p => p.platform === platform);
+            if (
+                !plugin ||
+                !this.#plugins.isEnabled(platform) ||
+                !plugin.supportedMethods.has('search') ||
+                !plugin.supportedMethods.has('getMediaSource')
+            ) {
+                continue;
+            }
+            const query = similarSearchTitle(item);
+            if (!query) {
+                continue;
+            }
+            const remaining = deadline - Date.now();
+            if (remaining <= 0) {
+                return null;
+            }
+            let candidates: MusicItem[] = [];
+            try {
+                const result = await withTimeout(
+                    plugin.methods.search(query, 1, 'music'),
+                    Math.min(SEARCH_TIMEOUT_MS, remaining),
+                );
+                candidates = (result?.data ?? []).slice(0, 10);
+            } catch {
+                continue;
+            }
+            const match = pickSameSongStrict(item, candidates);
+            if (!match) {
+                continue;
+            }
+            const resolved = await this.#tryPluginSource(
+                plugin,
+                { ...match, platform: platform as MusicItem['platform'] },
+                quality,
+                deadline,
+            );
+            if (resolved) {
+                return {
+                    ...resolved,
+                    resolved: {
+                        ...resolved.resolved,
+                        originSource: platform,
+                        swapped: true,
+                    },
+                };
+            }
+        }
+        return null;
     }
 
     /** 相似歌兜底：遍历启用的其它插件，第一个能解析出源的胜出 */
