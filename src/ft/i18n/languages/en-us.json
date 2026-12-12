@@ -1156,5 +1156,9 @@
   "home.installSource": "Install a source",
   "diag.export": "Export diagnostics",
   "diag.exported": "Diagnostics exported",
-  "diag.lastRun": "Last run"
+  "diag.lastRun": "Last run",
+  "diag.probe": "Plugin check-up",
+  "diag.probeRun": "Run check",
+  "diag.probeRunning": "Checking…",
+  "diag.probeNone": "Not checked yet"
 }

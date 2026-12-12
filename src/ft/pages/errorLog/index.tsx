@@ -23,9 +23,10 @@ import { FlashList } from "@shopify/flash-list";
 import * as Clipboard from "expo-clipboard";
 import * as Sharing from "expo-sharing";
 import React, { useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import { diagnostics, ownerLabel } from "@/core/diagnostics";
+import { getLastProbe, runPluginProbe } from "@ft/core/pluginProbe";
 import { sessionLog } from "@/core/sessionLog";
 import { appVersion, os } from "@/infra/device";
 
@@ -77,6 +78,23 @@ function EntryRow({
 }
 
 export default function SessionLogPage() {
+    const [probe, setProbe] = React.useState(() => getLastProbe());
+    const [probing, setProbing] = React.useState(false);
+
+    const onProbe = React.useCallback(async () => {
+        setProbing(true);
+        try {
+            const report = await runPluginProbe();
+            setProbe(report);
+            Toast.success(
+                report?.pass ? "体检通过" : "体检发现失败项，详见下方",
+            );
+        } catch (e: any) {
+            Toast.warn(String(e?.message || e));
+        } finally {
+            setProbing(false);
+        }
+    }, []);
     const { t } = useI18N();
     const palette = useConceptPalette();
     // 日志对象原地追加，靠订阅计数触发重渲染
@@ -297,6 +315,53 @@ export default function SessionLogPage() {
                         </View>
                     ) : null}
                 </View>
+
+                <View style={[styles.diagCard, { borderColor: palette.divider }]}>
+                    <View style={styles.diagHead}>
+                        <ThemeText fontWeight="bold">{t("diag.probe")}</ThemeText>
+                        <Pressable
+                            accessibilityRole="button"
+                            disabled={probing}
+                            onPress={onProbe}
+                            style={({ pressed }) => [
+                                styles.probeButton,
+                                { backgroundColor: palette.accent, opacity: pressed || probing ? 0.6 : 1 },
+                            ]}>
+                            <ThemeText fontSize="description" style={{ color: palette.onAccent }}>
+                                {probing ? t("diag.probeRunning") : t("diag.probeRun")}
+                            </ThemeText>
+                        </Pressable>
+                    </View>
+                    {probe ? (
+                        <View style={styles.diagRecent}>
+                            {probe.steps.map(item => (
+                                <ThemeText
+                                    key={item.key}
+                                    fontSize="description"
+                                    style={[
+                                        styles.diagLine,
+                                        {
+                                            color:
+                                                item.status === "ok"
+                                                    ? palette.textSecondary
+                                                    : palette.accent,
+                                        },
+                                    ]}>
+                                    {`${item.status === "ok" ? "✓" : "✕"} ${item.label} · ${item.ms}ms${
+                                        item.reason ? ` · ${item.reason}` : ""
+                                    }`}
+                                </ThemeText>
+                            ))}
+                        </View>
+                    ) : (
+                        <ThemeText
+                            fontSize="description"
+                            style={[styles.diagLine, { color: palette.textSecondary }]}>
+                            {t("diag.probeNone")}
+                        </ThemeText>
+                    )}
+                </View>
+
                 <ThemeText style={[styles.hint, { color: palette.textSecondary }]}>
                     {t("sessionLog.hint")}
                 </ThemeText>
@@ -361,6 +426,11 @@ const styles = responsiveStyles(() =>
         diagChip: {
             paddingHorizontal: rpx(12),
             paddingVertical: rpx(4),
+            borderRadius: rpx(999),
+        },
+        probeButton: {
+            paddingHorizontal: rpx(16),
+            paddingVertical: rpx(8),
             borderRadius: rpx(999),
         },
         diagLine: {

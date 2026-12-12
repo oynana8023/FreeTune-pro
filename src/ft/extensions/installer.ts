@@ -6,6 +6,8 @@
  */
 import CryptoJS from 'crypto-js';
 
+import { runPluginProbe } from '@ft/core/pluginProbe';
+
 import pluginManager, { useSortedPlugins } from '@/compat/pluginManager';
 
 import { pushCookieToPlugin } from './kugouLite';
@@ -54,6 +56,8 @@ export async function installPackage(pkg: ExtensionPackage): Promise<{ message: 
                 if (pkg.platform === 'kugou-lite' && readCookie()?.token) {
                     pushCookieToPlugin();
                 }
+                // 装完立刻体检一次（不阻塞安装结果，失败只落记录）
+                void runPluginProbe(pkg.platform).catch(() => {});
                 return { message: `${pkg.name} 安装成功` };
             }
             lastError = `拿到的版本是 ${installed?.version || '未知'}，不是 ${pkg.version}`;

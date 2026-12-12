@@ -1156,5 +1156,9 @@
   "home.installSource": "去安装音源",
   "diag.export": "导出诊断包",
   "diag.exported": "诊断包已导出",
-  "diag.lastRun": "上次运行"
+  "diag.lastRun": "上次运行",
+  "diag.probe": "插件体检",
+  "diag.probeRun": "开始体检",
+  "diag.probeRunning": "体检中…",
+  "diag.probeNone": "还没体检过"
 }

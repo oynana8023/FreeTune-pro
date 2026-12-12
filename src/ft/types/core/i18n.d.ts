@@ -10,6 +10,10 @@ export interface ILanguageData {
     "diag.export": string;
     "diag.exported": string;
     "diag.lastRun": string;
+    "diag.probe": string;
+    "diag.probeRun": string;
+    "diag.probeRunning": string;
+    "diag.probeNone": string;
 
     // 通用词汇
     "common.setting": string; // 设置

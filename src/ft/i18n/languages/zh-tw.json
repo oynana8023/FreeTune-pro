@@ -1156,5 +1156,9 @@
   "home.installSource": "去安裝音源",
   "diag.export": "匯出診斷包",
   "diag.exported": "診斷包已匯出",
-  "diag.lastRun": "上次執行"
+  "diag.lastRun": "上次執行",
+  "diag.probe": "外掛體檢",
+  "diag.probeRun": "開始體檢",
+  "diag.probeRunning": "體檢中…",
+  "diag.probeNone": "還沒體檢過"
 }
