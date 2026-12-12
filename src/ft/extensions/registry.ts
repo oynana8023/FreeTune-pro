@@ -46,6 +46,54 @@ export const EXTENSION_PACKAGES: ExtensionPackage[] = [
     },
 ];
 
+/**
+ * 远程清单：驱动「插件在线更新」。
+ * 只要仓库里的 manifest.json 版本号变了，App 下次启动就会自动拉新插件，
+ * 以后改接口/加平台都只动插件 + 清单，不用重新编译安装包。
+ */
+const MANIFEST_URLS = [
+    `${MIRROR}/manifest.json`,
+    `${CDN}/manifest.json?v=${Date.now()}`,
+    `${RAW}/manifest.json`,
+];
+
+export interface RemotePackage extends ExtensionPackage {
+    file?: string;
+}
+
+export async function fetchRemoteManifest(): Promise<RemotePackage[]> {
+    for (const url of MANIFEST_URLS) {
+        try {
+            const res = await fetch(url);
+            if (!res.ok) {
+                continue;
+            }
+            const text = await res.text();
+            const json = JSON.parse(text);
+            const list = Array.isArray(json?.packages) ? json.packages : [];
+            const mapped: RemotePackage[] = list
+                .filter((item: any) => item && item.platform && item.version)
+                .map((item: any) => ({
+                    id: String(item.id || item.platform),
+                    platform: String(item.platform),
+                    name: String(item.name || item.platform),
+                    desc: String(item.desc || ''),
+                    abilities: Array.isArray(item.abilities) ? item.abilities : [],
+                    version: String(item.version),
+                    urls: sources(String(item.file || `${item.platform}.js`), String(item.version)),
+                    accountRoute: item.accountRoute,
+                    file: item.file,
+                }));
+            if (mapped.length) {
+                return mapped;
+            }
+        } catch {
+            // 下一个源
+        }
+    }
+    return [];
+}
+
 export function findPackage(id: string): ExtensionPackage | undefined {
     return EXTENSION_PACKAGES.find(item => item.id === id);
 }

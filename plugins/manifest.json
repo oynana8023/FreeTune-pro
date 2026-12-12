@@ -1,0 +1,14 @@
+{
+  "packages": [
+    {
+      "platform": "kugou-lite",
+      "id": "kugou-lite",
+      "name": "夏风Pro",
+      "version": "2.3.0",
+      "file": "kugou-lite.js",
+      "desc": "一个包带全部：酷狗概念版首选播放（登录后免费听），网易云同源兜底；榜单/新碟/推荐歌单可三平台切换，评论/MV/写真都在这里。",
+      "abilities": ["播放（酷狗→网易云）", "评论源", "MV", "三平台榜单/新碟/歌单", "歌手写真", "歌词", "签到"],
+      "accountRoute": "kugou-account"
+    }
+  ]
+}

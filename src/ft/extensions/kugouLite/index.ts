@@ -7,6 +7,8 @@
 
 import pluginManager, { useSortedPlugins } from '@/compat/pluginManager';
 
+import { fetchRemoteManifest } from '../registry';
+
 import {
     EXTENSION_PLATFORM,
     EXTENSION_SOURCE_URLS,
@@ -31,9 +33,14 @@ export function useExtensionInstalled(): boolean {
     return isExtensionInstalled(plugins);
 }
 
-export async function installExtension(): Promise<{ message: string }> {
+export async function installExtension(
+    expectVersion?: string,
+    urls?: string[],
+): Promise<{ message: string }> {
     let lastError = '';
-    for (const url of EXTENSION_SOURCE_URLS) {
+    const targetVersion = expectVersion || EXTENSION_VERSION;
+    const sourceUrls = urls && urls.length ? urls : EXTENSION_SOURCE_URLS;
+    for (const url of sourceUrls) {
         try {
             const result = await pluginManager.installPluginFromUrl(url);
             if (!result.success) {
@@ -42,10 +49,10 @@ export async function installExtension(): Promise<{ message: string }> {
             }
             // 装完核对版本：CDN 缓存可能吐旧文件，旧版本等于没修，换下一个源重试
             const installed = pluginManager.getByPlatform(EXTENSION_PLATFORM);
-            if (String(installed?.version || '') === EXTENSION_VERSION) {
+            if (String(installed?.version || '') === targetVersion) {
                 return { message: result.message || '扩展包安装成功' };
             }
-            lastError = `拿到的插件版本是 ${installed?.version || '未知'}，不是 ${EXTENSION_VERSION}`;
+            lastError = `拿到的插件版本是 ${installed?.version || '未知'}，不是 ${targetVersion}`;
             await uninstallExtension().catch(() => undefined);
         } catch (error) {
             lastError = (error as Error).message;
@@ -78,10 +85,23 @@ export async function ensureExtensionFresh(): Promise<void> {
     if (!target) {
         return;
     }
-    if (String(target.version || '') === EXTENSION_VERSION) {
-        return;
+    try {
+        const remote = await fetchRemoteManifest();
+        const latest = remote.find(item => item.platform === EXTENSION_PLATFORM);
+        if (!latest) {
+            // 清单取不到就退回内置版本号比对，保证老链路还能自愈
+            if (String(target.version || '') !== EXTENSION_VERSION) {
+                await installExtension().catch(() => undefined);
+            }
+            return;
+        }
+        if (String(target.version || '') === latest.version) {
+            return;
+        }
+        await installExtension(latest.version, latest.urls).catch(() => undefined);
+    } catch {
+        // 网络不通就保持现状
     }
-    await installExtension().catch(() => undefined);
 }
 
 /** 把 Cookie 写进插件变量（插件每次请求都从 env.userVariables.cookie 读） */
