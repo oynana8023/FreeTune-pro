@@ -413,6 +413,28 @@ class Diagnostics {
         this.#emit();
     }
 
+    /**
+     * 短期内某厂商是否整体不可用：窗口内失败 ≥ fails 且 0 成功。
+     * 用于播放选源降级——不因单曲失败就判死，但连续多次失败就先绕开。
+     */
+    isVendorUnhealthy(vendor: string, fails = 3, windowMs = 5 * 60 * 1000): boolean {
+        const now = Date.now();
+        let failed = 0;
+        let succeeded = 0;
+        for (let i = this.#spans.length - 1; i >= 0; i -= 1) {
+            const span = this.#spans[i];
+            if (!span || now - span.at > windowMs) {
+                break;
+            }
+            if (span.vendor !== vendor) {
+                continue;
+            }
+            if (span.status === "fail") failed += 1;
+            if (span.status === "ok") succeeded += 1;
+        }
+        return failed >= fails && succeeded === 0;
+    }
+
     /** 上次运行留下的失败记录（进程重启后仍能看，用于判断"是不是每次开机都坏"） */
     getPersistedFailures(): DiagSpan[] {
         try {

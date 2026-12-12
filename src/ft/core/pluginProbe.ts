@@ -10,6 +10,8 @@
  * - 结果落 MMKV（带时间戳），重启后仍能看到上次体检结论。
  */
 import { getObject, getOrCreateMMKV, setObject } from "@/infra/storage";
+import { vendorOfItem } from "@ft/core/vendor";
+
 import PluginManager from "@/compat/pluginManager";
 
 const STORE = "freetune_diag";
@@ -26,12 +28,21 @@ export interface ProbeStep {
     reason?: string;
 }
 
+export interface VendorProbe {
+    id: string;
+    name: string;
+    steps: ProbeStep[];
+}
+
 export interface ProbeReport {
     platform: string;
     version: string;
     at: number;
+    /** 插件级步骤（搜索这类不分厂商的） */
     steps: ProbeStep[];
-    /** 三条全 ok */
+    /** 按厂商拆开的链路结果：哪个平台挂了能直接看出来 */
+    vendors: VendorProbe[];
+    /** 全部 ok */
     pass: boolean;
 }
 
@@ -74,6 +85,72 @@ export function getLastProbe(): ProbeReport | undefined {
     }
 }
 
+const VENDOR_NAME: Record<string, string> = {
+    kugou: "酷狗",
+    netease: "网易云",
+    qq: "QQ音乐",
+};
+
+type AnyMusic = { id?: string; rawId?: string; source?: string | string[] };
+
+/** 同一个厂商的榜单：按 list 的 id/source 前缀认 */
+function matchVendorList(vendor: string, list: any): boolean {
+    const probe = `${list?.id ?? ""}|${list?.source ?? ""}`.toLowerCase();
+    if (vendor === "netease") return /ne_|ne:|netease/.test(probe);
+    if (vendor === "qq") return /qq/.test(probe);
+    return !/ne_|ne:|netease|qq/.test(probe);
+}
+
+async function probeVendor(
+    vendor: string,
+    methods: any,
+    sample: AnyMusic | undefined,
+    groups: any[],
+): Promise<VendorProbe> {
+    const steps: ProbeStep[] = [];
+
+    // 播放取链：从搜索结果里挑一首该平台的歌
+    steps.push(
+        await step("play", "取链", async () => {
+            if (!sample) {
+                throw new Error("搜索结果里没有该平台的歌");
+            }
+            const res = await methods.getMediaSource(sample, "standard");
+            const url = typeof res === "string" ? res : res?.url;
+            if (!url || !/^https?:/.test(String(url))) {
+                throw new Error("取链为空（可能需要登录或该曲无版权）");
+            }
+            return res;
+        }),
+    );
+
+    // 榜单：找到该平台的第一个榜，再拉详情
+    steps.push(
+        await step("rank", "榜单", async () => {
+            let list: any;
+            for (const group of groups) {
+                const arr = group?.data ?? group?.topList ?? group?.list ?? [];
+                const hit = arr.find((it: any) => matchVendorList(vendor, it));
+                if (hit) {
+                    list = hit;
+                    break;
+                }
+            }
+            if (!list) {
+                throw new Error("该平台没有榜单入口");
+            }
+            const detail = await methods.getTopListDetail(list, 1);
+            const songs = detail?.musicList ?? detail?.data ?? [];
+            if (!songs.length) {
+                throw new Error("榜单详情为空");
+            }
+            return detail;
+        }),
+    );
+
+    return { id: vendor, name: VENDOR_NAME[vendor] ?? vendor, steps };
+}
+
 /** 跑一次体检；没有已装插件时返回 undefined */
 export async function runPluginProbe(platform?: string): Promise<ProbeReport | undefined> {
     const plugin = platform
@@ -84,52 +161,55 @@ export async function runPluginProbe(platform?: string): Promise<ProbeReport | u
     }
     const methods = plugin.methods as any;
     const steps: ProbeStep[] = [];
+    let items: AnyMusic[] = [];
 
     steps.push(
         await step("search", "搜索", async () => {
             const res = await methods.search("周杰伦", "music", 1);
-            return res && (res.data || []).length ? res : undefined;
+            items = res?.data ?? [];
+            return items.length ? res : undefined;
         }),
     );
 
-    // 榜单：先取分组，再拿第一组的第一个榜详情
-    let firstSong: any;
-    steps.push(
-        await step("rank", "榜单", async () => {
-            const groups = await methods.getTopLists();
-            const list = groups?.[0]?.data?.[0] ?? groups?.[0]?.topList?.[0];
-            if (!list) {
-                throw new Error("榜单分组为空");
-            }
-            const detail = await methods.getTopListDetail(list, 1);
-            firstSong = detail?.musicList?.[0] ?? detail?.data?.[0];
-            if (!firstSong) {
-                throw new Error("榜单详情无歌曲");
-            }
-            return detail;
-        }),
-    );
+    let groups: any[] = [];
+    try {
+        groups = (await withTimeout(methods.getTopLists())) ?? [];
+    } catch {
+        groups = [];
+    }
 
-    steps.push(
-        await step("play", "播放取链", async () => {
-            if (!firstSong) {
-                throw new Error("没有可试播的歌曲（榜单步骤先失败）");
-            }
-            const res = await methods.getMediaSource(firstSong, "standard");
-            const url = typeof res === "string" ? res : res?.url;
-            if (!url || !/^https?:/.test(String(url))) {
-                throw new Error("取链为空");
-            }
-            return res;
-        }),
-    );
+    const present = new Set<string>();
+    for (const it of items) {
+        const v = vendorOfItem(it as any);
+        if (v) present.add(v);
+    }
+    // 榜单里出现但搜索没覆盖到的厂商也一起体检
+    for (const group of groups) {
+        const arr = group?.data ?? group?.topList ?? group?.list ?? [];
+        for (const it of arr) {
+            const v = vendorOfItem(it as any);
+            if (v) present.add(v);
+        }
+    }
+    if (!present.size) {
+        ["kugou", "netease", "qq"].forEach(v => present.add(v));
+    }
+
+    const vendors: VendorProbe[] = [];
+    for (const vendor of ["kugou", "netease", "qq"].filter(v => present.has(v))) {
+        const sample = items.find(it => vendorOfItem(it as any) === vendor);
+        vendors.push(await probeVendor(vendor, methods, sample, groups));
+    }
 
     const report: ProbeReport = {
         platform: plugin.platform,
         version: String((plugin as any).version ?? ""),
         at: Date.now(),
         steps,
-        pass: steps.every(s => s.status === "ok"),
+        vendors,
+        pass:
+            steps.every(s => s.status === "ok") &&
+            vendors.every(v => v.steps.every(s => s.status === "ok")),
     };
     try {
         setObject(getOrCreateMMKV(STORE), KEY, report);

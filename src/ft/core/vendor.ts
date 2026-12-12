@@ -5,6 +5,8 @@
  * 没有声明（旧版插件 / 外部导入的 v1 包）时一律返回 undefined，调用方按"支持"处理，
  * 保证兼容：能力不确定 ≠ 不能做。
  */
+import { vendorOfItem as coreVendorOfItem } from "@/core/player/vendor";
+
 import { EXTENSION_PACKAGES, VendorAbilities } from "@ft/extensions/registry";
 
 export type VendorAbilityKey =
@@ -18,27 +20,7 @@ export type VendorAbilityKey =
     | "album"
     | "artist";
 
-/** 与插件内 vendorOf 一致：只看 id / rawId / source，不看 platform */
-export function vendorOfItem(item?: {
-    id?: string;
-    rawId?: string;
-    source?: string | string[];
-} | null): string | undefined {
-    if (!item) {
-        return undefined;
-    }
-    const sid = String(item.id || "");
-    const rid = String(item.rawId || "");
-    const src = Array.isArray(item.source) ? item.source.join("|") : String(item.source || "");
-    const probe = `${sid}|${rid}|${src}`;
-    if (/qq|QQ/.test(probe) || /^qq/.test(rid)) {
-        return "qq";
-    }
-    if (/ne_|netease|ne:/i.test(probe) || /^ne:/.test(rid)) {
-        return "netease";
-    }
-    return "kugou";
-}
+export const vendorOfItem = coreVendorOfItem;
 
 /** 已声明该平台能力的插件（优先已安装的，其次内置清单） */
 function declarations(vendorId: string): VendorAbilities[] {

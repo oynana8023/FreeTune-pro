@@ -352,6 +352,28 @@ export default function SessionLogPage() {
                                     }`}
                                 </ThemeText>
                             ))}
+                            {probe.vendors.map(vendor => (
+                                <ThemeText
+                                    key={vendor.id}
+                                    fontSize="description"
+                                    style={[
+                                        styles.diagLine,
+                                        {
+                                            color: vendor.steps.every(x => x.status === "ok")
+                                                ? palette.textSecondary
+                                                : palette.accent,
+                                        },
+                                    ]}>
+                                    {`${vendor.name}: ${vendor.steps
+                                        .map(
+                                            x =>
+                                                `${x.status === "ok" ? "✓" : "✕"}${x.label} ${x.ms}ms${
+                                                    x.reason ? `(${x.reason})` : ""
+                                                }`,
+                                        )
+                                        .join("  ")}`}
+                                </ThemeText>
+                            ))}
                         </View>
                     ) : (
                         <ThemeText

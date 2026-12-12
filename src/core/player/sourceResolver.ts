@@ -2,6 +2,7 @@ import { exists } from '@dr.pogodin/react-native-fs';
 import CryptoJS from 'crypto-js';
 import { URL as WhatwgURL } from 'react-native-url-polyfill';
 
+import { vendorOfItem } from '@/core/player/vendor';
 import { getNetworkClass, onNetworkClassChange } from '@/infra/network';
 import { delay, TimeoutError, withTimeout } from '@/infra/timer';
 import { StreamType, type AudioSource } from '@/native/audioEngine';
@@ -275,7 +276,7 @@ export class SourceResolver {
         diagnostics.noteResolve({
             ok: outcome.ok,
             reason: outcome.ok ? undefined : outcome.reason,
-            vendor: String(item.platform ?? ""),
+            vendor: vendorOfItem(item as any) ?? String(item.platform ?? ""),
             title: `${item.title ?? ""} · ${item.artist ?? ""}`,
             durationMs: Date.now() - startedAt,
         });
@@ -836,6 +837,7 @@ export class SourceResolver {
             if (remaining <= 0) {
                 return null;
             }
+            const attemptStart = Date.now();
             let candidates: MusicItem[] = [];
             try {
                 const result = await withTimeout(
@@ -846,7 +848,13 @@ export class SourceResolver {
             } catch {
                 continue;
             }
-            const match = pickSameSongStrict(item, candidates);
+            // 熔断：窗口内该厂商连续失败且 0 成功 → 先绕开，别让它把整次解析拖死；
+            // 全部候选都不健康时退回全量，宁可慢也不直接判无源
+            const healthy = candidates.filter(
+                c => !diagnostics.isVendorUnhealthy(vendorOfItem(c as any) ?? ''),
+            );
+            const pool = healthy.length ? healthy : candidates;
+            const match = pickSameSongStrict(item, pool);
             if (!match) {
                 continue;
             }
@@ -857,6 +865,13 @@ export class SourceResolver {
                 deadline,
             );
             if (resolved) {
+                // 该厂商取链成功：记一次健康，解除熔断计数
+                diagnostics.noteResolve({
+                    ok: true,
+                    vendor: vendorOfItem(match as any),
+                    durationMs: Date.now() - attemptStart,
+                    title: `${match.title ?? ''} · ${match.artist ?? ''}`,
+                });
                 return {
                     ...resolved,
                     resolved: {
@@ -866,6 +881,14 @@ export class SourceResolver {
                     },
                 };
             }
+            // 取链失败也按厂商记一次，连续失败才能触发熔断
+            diagnostics.noteResolve({
+                ok: false,
+                reason: 'unavailable',
+                vendor: vendorOfItem(match as any),
+                durationMs: Date.now() - attemptStart,
+                title: `${match.title ?? ''} · ${match.artist ?? ''}`,
+            });
         }
         return null;
     }
