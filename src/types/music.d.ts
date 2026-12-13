@@ -13,6 +13,15 @@ export interface MediaSource {
     size?: number;
     /** URL 复用 TTL（秒）；getMediaSource 结果用，替代插件级 cacheControl，JS mediaCache 据此判过期 */
     maxAge?: number;
+    /**
+     * 这条链真正由哪一家出（`netease` / `kugou` / `qq` …）。
+     * 跨源兜底时插件自己最清楚，App 侧的 upstreamSourceOf 只看条目来源会误标成原平台。
+     */
+    originSource?: string;
+    /** 插件是否为了拿到链而换了源（跨源兜底 / 同名严格匹配命中） */
+    swapped?: boolean;
+    /** 换源后实际出链那首歌的封面（原平台封面 404 时播放页用它顶上） */
+    originArtwork?: string;
 }
 
 /**

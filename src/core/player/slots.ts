@@ -614,6 +614,9 @@ export class SlotController {
         setSourceOrigin({
             origin: resolved.originSource ?? '',
             swapped: resolved.swapped === true,
+            ...(resolved.originArtwork
+                ? { artwork: resolved.originArtwork }
+                : {}),
         });
         const builtType = audioItem.streamType ?? StreamType.Progressive;
         if (!match) {
@@ -1005,13 +1008,18 @@ export class SlotController {
             return;
         }
         const cacheKey = slot.cacheKey;
-        if (code === AudioErrorCode.Unsupported) {
-            // 类型不支持（如 iOS DASH）：忘记类型（否则 get 命中会回种旧类型），重建按 progressive / local
+        if (
+            code === AudioErrorCode.Unsupported ||
+            code === AudioErrorCode.Decode
+        ) {
+            // 类型不支持（如 iOS DASH）/ 原生解不了：忘记类型（否则 get 命中会回种旧类型），重建按 progressive / local
             this.#cache.forgetStreamType(cacheKey);
         }
         const retryable =
             code === AudioErrorCode.Source ||
             code === AudioErrorCode.Unsupported ||
+            // 解不了流：多半是源交回了 HTML/错误页或半截文件，失效缓存后重解析一次（换源往往就好了）
+            code === AudioErrorCode.Decode ||
             (code === AudioErrorCode.Resolve &&
                 (this.#prefetchFailedSlots.delete(slot.slotId) ||
                     // 用户亲手点的曲：解析失败先就地重解析一次

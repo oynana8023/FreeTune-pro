@@ -691,7 +691,16 @@ export class SourceResolver {
                         source,
                         streamType: detectStreamType(source.url),
                         quality: ms.quality ?? q,
-                        originSource: upstreamSourceOf(item) || undefined,
+                        // 插件自报的出链平台优先（跨源兜底时它才是真相），
+                        // 否则退回条目来源平台
+                        originSource:
+                            ms.originSource ||
+                            upstreamSourceOf(item) ||
+                            undefined,
+                        ...(ms.swapped === true ? { swapped: true } : {}),
+                        ...(ms.originArtwork
+                            ? { originArtwork: ms.originArtwork }
+                            : {}),
                     },
                     maxAge:
                         ms.maxAge ??

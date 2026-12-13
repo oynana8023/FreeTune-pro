@@ -67,8 +67,10 @@ export default function PlayerHeader(props: IProps) {
     // 三段被拉到屏幕两端（竖屏硬拉成横条的典型症状）。
     const isWide = useBreakpoint() !== "compact";
 
+    // 换源到网易云时，原平台（QQ）的封面常常 404，插件会把实际出链方的封面带上来顶上
     const artwork =
-        typeof musicItem?.artwork === "string" ? musicItem.artwork : undefined;
+        (origin?.swapped ? origin.artwork : undefined) ||
+        (typeof musicItem?.artwork === "string" ? musicItem.artwork : undefined);
 
     /** 点击音质胶囊：打开音质切换面板（切换成功后胶囊会自动刷新） */
     const handleQualityPress = useCallback(() => {

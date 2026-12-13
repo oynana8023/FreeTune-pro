@@ -85,7 +85,11 @@ function useDuration(): number {
 }
 
 /** 当前出链平台与是否换源；未解析出源时为 null */
-export function useSourceOrigin(): { origin: string; swapped: boolean } | null {
+export function useSourceOrigin(): {
+    origin: string;
+    swapped: boolean;
+    artwork?: string;
+} | null {
     return useAtomValue(sourceOriginAtom);
 }
 

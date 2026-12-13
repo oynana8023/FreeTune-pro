@@ -1765,7 +1765,8 @@ describe('SlotController · 原生停止态与意图校正（Android）', () => 
         const { controller } = makeController();
         await controller.setup();
         await controller.play(A, { userInitiated: false });
-        capturedError()({ code: 'E_DECODE', item: lastSetAudio().item });
+        // 用 E_RESOLVE：E_DECODE 现在会先失效缓存重解析一次，不再直接进待跳队列
+        capturedError()({ code: 'E_RESOLVE', item: lastSetAudio().item });
         await flush();
         mockNative.stopped = true;
         mockNative.state = 'stopped';

@@ -1035,7 +1035,20 @@ async function neSearchSongId(item) {
     ]);
     const songs = (official && official.length ? official : mirror) || [];
     const hit = songs.find(row => neSameSong(item, row));
-    return hit ? hit.id : null;
+    return hit || null;
+}
+
+/** 从搜索命中行取封面：老接口字段是 album.artist.picUrl（artist 名下有 picUrl），新接口是 al.picUrl */
+function neHitArtwork(row) {
+    const r = row || {};
+    const raw =
+        (r.al && r.al.picUrl) ||
+        (r.album && r.album.picUrl) ||
+        (r.album && r.album.artist && r.album.artist.picUrl) ||
+        "";
+    const url = String(raw || "");
+    if (!url) return "";
+    return url.startsWith("http://") ? `https://${url.slice(7)}` : url;
 }
 
 /** 播放兜底：只在网易云有同一首歌时才给链，没有就返回 null（上层判断无原声） */
@@ -1062,7 +1075,7 @@ async function neMetingUrl(id) {
     return "";
 }
 
-async function neUrlById(id, quality) {
+async function neUrlById(id, quality, artwork) {
     try {
         const hit = cacheGet(`neurl:${id}`, TTL.url);
         if (hit) return hit;
@@ -1091,6 +1104,7 @@ async function neUrlById(id, quality) {
                     quality: "standard",
                     originSource: "netease",
                     swapped: true,
+                    ...(artwork ? { originArtwork: artwork } : {}),
                 };
             }
         } catch (e) {
@@ -1104,15 +1118,16 @@ async function neUrlById(id, quality) {
                 quality: "standard",
                 originSource: "netease",
                 swapped: true,
+                ...(artwork ? { originArtwork: artwork } : {}),
             };
         }
-        return {
-            url: outer,
-            headers: { "User-Agent": NE_UA, Referer: `${NE_BASE}/` },
-            quality: "standard",
-            originSource: "netease",
-            swapped: true,
-        };
+        /*
+         * 官方外链对无版权/VIP 曲回 200 + 几百字节错误页。以前这里**照样把 outer 交出去**，
+         * 原生拿到 HTML/JSON 直接 E_DECODE（真机日志里 `PARSING_CONTAINER_UNSUPPORTED` 全是这类），
+         * 用户看到的是「能取到链却播放失败」。
+         * 交不出真音频就不交：返回 null，让上层换源或如实报「该曲网易云要会员/无版权」。
+         */
+        return null;
     } catch (e) {
         return null;
     }
@@ -1120,9 +1135,9 @@ async function neUrlById(id, quality) {
 
 async function neFallbackSource(item, quality) {
     try {
-        const id = await neSearchSongId(item);
-        if (!id) return null;
-        return await neUrlById(id, quality);
+        const hit = await neSearchSongId(item);
+        if (!hit || !hit.id) return null;
+        return await neUrlById(hit.id, quality, neHitArtwork(hit));
     } catch (e) {
         return null;
     }
@@ -1131,7 +1146,7 @@ async function neFallbackSource(item, quality) {
 async function neComments(item, page) {
     try {
         if (!item) return null;
-        const id = await neSearchSongId(item);
+        const id = (await neSearchSongId(item))?.id;
         if (!id) return null;
         const limit = 20;
         const offset = ((page || 1) - 1) * limit;
@@ -1294,10 +1309,40 @@ async function loadNeNewAlbums(currentPage) {
 
 /* ------------------------------ 歌词 / 详情 ------------------------------ */
 
+/* 网易云歌词：QQ/网易云曲目在 App 里没有酷狗 hash，老实现直接 return null，
+ * 于是「网易云兜底能出声、歌词却显示暂无」——真机《1467》就是这样。
+ * 这里统一先认前缀/neId，认不出按歌名+歌手搜一次，再取歌词。 */
+async function neLyricById(id) {
+    try {
+        const data = await neHttp(`/api/song/lyric?id=${encodeURIComponent(id)}&lv=-1&tv=-1`);
+        const main = (data && data.lrc && data.lrc.lyric) || "";
+        if (main.trim()) return { rawLrc: main };
+        const trans = (data && data.tlyric && data.tlyric.lyric) || "";
+        if (trans.trim()) return { rawLrc: trans };
+    } catch (e) {
+        /* 落空 */
+    }
+    return null;
+}
+
+async function neLyricFallback(musicItem) {
+    const raw = String((musicItem && musicItem.id) || "");
+    const prefix = /^(?:netease|ne_song):(\d+)$/.exec(raw);
+    const direct = prefix ? prefix[1] : String((musicItem && musicItem.neId) || "");
+    if (direct) {
+        const hit = await neLyricById(direct);
+        if (hit) return hit;
+    }
+    const hit = await neSearchSongId(musicItem).catch(() => null);
+    if (!hit || !hit.id) return null;
+    return neLyricById(hit.id);
+}
+
 async function getLyric(musicItem) {
     const hash = String(musicItem.rawId || "").toLowerCase();
+    // 没有酷狗 hash（QQ / 网易云的歌）→ 直接走网易云歌词
     if (!hash) {
-        return null;
+        return neLyricFallback(musicItem);
     }
     // 先走签名接口（有登录态时最准）
     try {
@@ -1335,13 +1380,14 @@ async function getLyric(musicItem) {
         });
         const content = detail.data && detail.data.content;
         if (!content) {
-            return null;
+            return neLyricFallback(musicItem);
         }
         // UTF-8 的 base64：走 RN 自带 atob 会乱码，这里用 decodeURIComponent 处理多字节
         const text = CryptoJS.enc.Base64.parse(content).toString(CryptoJS.enc.Utf8);
-        return { rawLrc: text || "" };
+        if (text && text.trim()) return { rawLrc: text };
+        return neLyricFallback(musicItem);
     } catch {
-        return null;
+        return neLyricFallback(musicItem);
     }
 }
 
@@ -1376,7 +1422,9 @@ async function qqJson(url, params) {
 
 function qqCover(albumMid) {
     if (!albumMid) return "";
-    return `https://y.qq.com/music/photo_new/T002R300x300M00${albumMid}.jpg`;
+    // T002R300x300M000 + mid 才是可用地址：少一个 0 会整片 404，
+    // 真机上「QQ音乐新碟」六张卡全是灰占位就是这个原因
+    return `https://y.qq.com/music/photo_new/T002R300x300M000${albumMid}.jpg`;
 }
 
 async function qqRankList() {
@@ -2252,6 +2300,8 @@ async function kugouComments(musicItem, page) {
 
 
 /* ------------------------------------------------------------------ *
+ * v3.3.1：QQ 封面地址修正（M000，之前整片 404）；网易云假链不再交给播放器（E_DECODE）；
+ *          无酷狗 hash 的曲目走网易云歌词；换源结果带上 originSource / originArtwork。
  * 账号能力下沉（v3.3.0）：微信扫码登录 / 我的信息 / 每日签到
  *
  * 【为什么搬进插件】这三块原来在 App 里实现（api.ts 900+ 行），改一行就要发版；
@@ -2660,7 +2710,7 @@ let CHECKIN_CACHE = { date: "", ok: false, message: "", at: 0 };
 
 module.exports = {
     platform: "kugou-lite",
-    version: "3.3.0",
+    version: "3.3.1",
     author: "FreeTune",
     description: "夏风Pro 3.0（并行取数/快速失败）：酷狗概念版首选 + 网易云严格同名兜底；榜单/新碟/推荐歌单可三平台（酷狗·网易云·QQ）切换，播放只走酷狗→网易云",
     defaultSearchType: "music",
