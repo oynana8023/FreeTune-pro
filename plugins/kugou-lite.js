@@ -612,6 +612,16 @@ async function getMediaSource(musicItem, quality) {
 }
 
 async function resolveMediaSource(musicItem, quality) {
+    /*
+     * 先看 id 前缀：网易云来的曲目 id 形如 `netease:3460493895`，
+     * 以前一律先走「酷狗按歌名搜索」再回落网易云，实测这一跳白吃掉 2s（2560ms → 525ms）。
+     * 前缀已经是网易云就直接取链，跳过酷狗搜索。
+     */
+    const idPrefixHit = /^netease:(\d+)$/.exec(String((musicItem && musicItem.id) || ""));
+    if (idPrefixHit) {
+        const ne = await neUrlById(idPrefixHit[1], quality);
+        if (ne) return ne;
+    }
     if (musicItem && musicItem.neId) {
         const ne = await neUrlById(String(musicItem.neId), quality);
         if (ne) return ne;
@@ -2235,7 +2245,7 @@ async function kugouComments(musicItem, page) {
 
 module.exports = {
     platform: "kugou-lite",
-    version: "3.2.1",
+    version: "3.2.2",
     author: "FreeTune",
     description: "夏风Pro 3.0（并行取数/快速失败）：酷狗概念版首选 + 网易云严格同名兜底；榜单/新碟/推荐歌单可三平台（酷狗·网易云·QQ）切换，播放只走酷狗→网易云",
     defaultSearchType: "music",

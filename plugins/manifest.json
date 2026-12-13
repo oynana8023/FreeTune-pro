@@ -4,7 +4,7 @@
       "platform": "kugou-lite",
       "id": "kugou-lite",
       "name": "夏风Pro",
-      "version": "3.2.1",
+      "version": "3.2.2",
       "file": "kugou-lite.js",
       "desc": "夏风Pro 3.2.1：音质取链并发（128/320 同时请求，取到即用，最坏少等一个超时）+ 登录下沉；酷狗概念版首选播放 + 网易云兜底，三平台榜单/新碟/歌单。",
       "abilities": [
@@ -69,9 +69,9 @@
           }
         }
       ],
-      "sha256": "c68562f28a072ad03aa6568c63011cb98e547aefc9aac3f31cd74dc95b073993"
+      "sha256": "628f0285bd811bb46c90f8ac9d2a4718933ef3bdb01c91a3062d6b1f7d0abe54"
     }
   ],
   "schema": 2,
-  "version": "3.2.1"
+  "version": "3.2.2"
 }
