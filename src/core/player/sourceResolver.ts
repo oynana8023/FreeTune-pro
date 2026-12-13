@@ -3,6 +3,7 @@ import CryptoJS from 'crypto-js';
 import { URL as WhatwgURL } from 'react-native-url-polyfill';
 
 import { diagnostics } from '@/core/diagnostics';
+import { sessionLog } from '@/core/sessionLog';
 import { vendorOfItem } from '@/core/player/vendor';
 import { getNetworkClass, onNetworkClassChange } from '@/infra/network';
 import { delay, TimeoutError, withTimeout } from '@/infra/timer';
@@ -463,6 +464,14 @@ export class SourceResolver {
             startedAt: number,
             vendorId?: string,
         ) => {
+            const levelMs = Date.now() - startedAt;
+            // 超过 800ms 的级写进运行日志：用户截图就能看出「卡在哪一级」，不必再导诊断包
+            if (levelMs >= 800) {
+                sessionLog.record(
+                    'player',
+                    `链路 ${level} ${ok ? '成' : '败'} ${String(levelMs)}ms`,
+                );
+            }
             diagnostics.record({
                 layer: 'L3',
                 owner: ok ? 'app' : 'source',

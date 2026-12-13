@@ -652,28 +652,49 @@ async function resolveMediaSource(musicItem, quality) {
     };
     const qualities = quality === "low" ? [128] : [128, 320];
     let lastError = "";
-    for (const q of qualities) {
-        try {
-            const data = await request("/v5/url", {
-                baseURL: "https://trackercdn.kugou.com",
-                params: Object.assign({}, base, { quality: q }),
-                encryptKey: true,
-                headers: { "x-router": "trackercdn.kugou.com" },
-            });
-            const url =
-                (Array.isArray(data.url) ? data.url[0] : data.url) || "";
-            if (url) {
-                return {
-                    url,
-                    headers: { "User-Agent": UA },
-                    quality: q >= 320 ? "high" : "standard",
-                };
-            }
-            lastError = data.error || data.errmsg || `errcode=${data.errcode}`;
-        } catch (error) {
-            lastError = (error && error.message) || String(error);
-        }
+    /*
+     * 两档音质并发拿链：以前是 128 失败再等 320，两档各 8s 超时 → 一首歌最长白等 16s，
+     * 切歌长尾就是这么叠出来的。并发后最坏只等一次超时，且能拿到 320 就用 320（音质不降级）。
+     * 任一档先回 url 即返回：Promise.any 语义，但要在结果里保真「到底哪一档成功了」。
+     */
+    const attempts = qualities.map(q =>
+        request("/v5/url", {
+            baseURL: "https://trackercdn.kugou.com",
+            params: Object.assign({}, base, { quality: q }),
+            encryptKey: true,
+            headers: { "x-router": "trackercdn.kugou.com" },
+        })
+            .then(data => {
+                const url =
+                    (Array.isArray(data.url) ? data.url[0] : data.url) || "";
+                if (!url) {
+                    throw new Error(
+                        data.error || data.errmsg || `errcode=${data.errcode}`,
+                    );
+                }
+                return { q, url };
+            })
+            .catch(error => {
+                throw error;
+            }),
+    );
+    const results = await Promise.allSettled(attempts);
+    // 优先取高码率：320 成功就用 320，只有 128 就用 128
+    const hit = results
+        .filter(r => r.status === "fulfilled" && r.value && r.value.url)
+        .map(r => r.value)
+        .sort((a, b) => b.q - a.q)[0];
+    if (hit) {
+        return {
+            url: hit.url,
+            headers: { "User-Agent": UA },
+            quality: hit.q >= 320 ? "high" : "standard",
+        };
     }
+    lastError =
+        (results.find(r => r.status === "rejected")?.reason?.message) ||
+        lastError ||
+        "errcode=unknown";
     const alt = await neFallbackSource(musicItem, quality);
     if (alt) {
         return alt;
@@ -2214,7 +2235,7 @@ async function kugouComments(musicItem, page) {
 
 module.exports = {
     platform: "kugou-lite",
-    version: "3.2.0",
+    version: "3.2.1",
     author: "FreeTune",
     description: "夏风Pro 3.0（并行取数/快速失败）：酷狗概念版首选 + 网易云严格同名兜底；榜单/新碟/推荐歌单可三平台（酷狗·网易云·QQ）切换，播放只走酷狗→网易云",
     defaultSearchType: "music",
