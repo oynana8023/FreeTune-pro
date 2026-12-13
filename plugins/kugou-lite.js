@@ -1340,6 +1340,14 @@ async function neLyricFallback(musicItem) {
 
 async function getLyric(musicItem) {
     const hash = String(musicItem.rawId || "").toLowerCase();
+    /*
+     * 网易云来的曲目 rawId 就是纯数字 id，拿去当酷狗 hash 查必然查空，
+     * 于是「能播放却没歌词」——前缀能认出来就别绕酷狗。
+     */
+    if (/^(?:netease|ne_song):/i.test(String(musicItem.id || ""))) {
+        const neHit = await neLyricFallback(musicItem);
+        if (neHit) return neHit;
+    }
     // 没有酷狗 hash（QQ / 网易云的歌）→ 直接走网易云歌词
     if (!hash) {
         return neLyricFallback(musicItem);
@@ -1370,7 +1378,7 @@ async function getLyric(musicItem) {
         const list = (search.data && search.data.candidates) || [];
         const pick = list[0];
         if (!pick) {
-            return null;
+            return neLyricFallback(musicItem);
         }
         const detail = await axios({
             url: "https://lyrics.kugou.com/download",
