@@ -49,6 +49,8 @@ export interface ILanguageData {
     "crash.reportOff": string;
     "crash.export": string;
     "crash.exported": string;
+    "newAlbum.sourceEmpty": string;
+    "newAlbum.sourceError": string;
     "pluginSetting.pluginItem.options.networkAndLogin": string;
     "pluginSetting.pluginItem.login.qr": string;
     "pluginSetting.pluginItem.login.cookie": string;

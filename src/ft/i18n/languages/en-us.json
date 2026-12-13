@@ -1214,5 +1214,7 @@
   "pluginSetting.pluginItem.loginItems": "Login fields:",
   "pluginSetting.pluginItem.noLoginItems": "No login fields needed.",
   "pluginSetting.pluginItem.noVendorDecl": "This plugin declares no vendor list (v1 plugin).",
-  "pluginSetting.pluginItem.networkNote": "The plugin connects to these hosts directly on your device; the app neither proxies nor uploads anything."
+  "pluginSetting.pluginItem.networkNote": "The plugin connects to these hosts directly on your device; the app neither proxies nor uploads anything.",
+  "newAlbum.sourceEmpty": "This source returned no albums · tap to retry",
+  "newAlbum.sourceError": "This source is unavailable · tap to retry"
 }

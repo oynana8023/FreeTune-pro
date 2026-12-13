@@ -14,6 +14,11 @@ import StatusBar from "@ft/base/statusBar";
 import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
 import MusicBar from "@ft/components/musicBar";
 import { loadNewReleases, toAlbumDetailItem } from "@ft/core/newReleases";
+import {
+    probeFailure,
+    recordProbe,
+    subscribeProbe,
+} from "@ft/core/sourceAvailability";
 import { useBreakpoint } from "@ft/hooks/useOrientation";
 import { useI18N } from "@ft/i18n";
 import { ROUTE_PATH, useNavigate } from "@ft/router";
@@ -41,6 +46,11 @@ export default function NewAlbumList() {
     const [albumPlatform, setAlbumPlatform] = useState<string>("");
     const [source, setSource] = useState<AlbumSource>("netease");
     const [loading, setLoading] = useState(true);
+    const [failedSource, setFailedSource] = useState<Record<string, boolean>>({});
+    // 探测结论在别的页面被刷新时，这里的「暂不可用」也要跟着变
+    const [, setProbeTick] = useState(0);
+
+    useEffect(() => subscribeProbe(() => setProbeTick(n => n + 1)), []);
 
     useEffect(() => {
         let alive = true;
@@ -79,8 +89,23 @@ export default function NewAlbumList() {
         load()
             .then(({ items, platform }) => {
                 if (!alive) return;
+                // 空列表不是成功：记成「试过但没数据」，入口才不会假装能用
+                recordProbe(source, "album", { ok: items.length > 0, count: items.length });
+                setFailedSource(prev => {
+                    const next = { ...prev };
+                    if (items.length) delete next[source];
+                    else next[source] = true;
+                    return next;
+                });
                 setAlbums(items);
                 setAlbumPlatform(platform);
+            })
+            .catch(() => {
+                if (!alive) return;
+                recordProbe(source, "album", { ok: false });
+                setFailedSource(prev => ({ ...prev, [source]: true }));
+                setAlbums([]);
+                setAlbumPlatform("");
             })
             .finally(() => {
                 if (alive) setLoading(false);
@@ -106,6 +131,13 @@ export default function NewAlbumList() {
                     ] as [AlbumSource, string][]
                 ).map(([key, label]) => {
                     const active = source === key;
+                    // 刚试过没数据 / 报错：入口直接写清楚，不让用户点进去才发现空
+                    const hit = probeFailure(key, "album");
+                    const note = failedSource[key]
+                        ? t("newAlbum.sourceError")
+                        : hit
+                          ? t("newAlbum.sourceEmpty")
+                          : null;
                     return (
                         <Pressable
                             key={key}
@@ -129,6 +161,15 @@ export default function NewAlbumList() {
                                 ]}>
                                 {label}
                             </Text>
+                            {note ? (
+                                <Text
+                                    style={[
+                                        styles.tabNote,
+                                        { color: palette.warn },
+                                    ]}>
+                                    {note}
+                                </Text>
+                            ) : null}
                         </Pressable>
                     );
                 })}
@@ -209,6 +250,10 @@ const styles = responsiveStyles(() =>
         },
         tabText: {
             fontSize: rpx(22),
+        },
+        tabNote: {
+            fontSize: rpx(16),
+            marginTop: rpx(2),
         },
         cover: {
             width: "100%",

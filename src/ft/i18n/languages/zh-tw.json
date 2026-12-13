@@ -1214,5 +1214,7 @@
   "pluginSetting.pluginItem.loginItems": "需要的登入資訊：",
   "pluginSetting.pluginItem.noLoginItems": "不需要填寫任何登入資訊。",
   "pluginSetting.pluginItem.noVendorDecl": "該插件未宣告平台清單（舊版插件）。",
-  "pluginSetting.pluginItem.networkNote": "插件在本機直接連線以上平台，App 不代理、也不上傳你的任何資料。"
+  "pluginSetting.pluginItem.networkNote": "插件在本機直接連線以上平台，App 不代理、也不上傳你的任何資料。",
+  "newAlbum.sourceEmpty": "該來源暫時沒有新碟 · 點按重試",
+  "newAlbum.sourceError": "該來源暫時無法使用 · 點按重試"
 }
