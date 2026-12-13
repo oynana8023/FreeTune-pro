@@ -674,6 +674,20 @@ describe('音质回退链', () => {
         ]);
     });
 
+    it('要登录才给链：首档一次就收手，不再把四档轮流试一遍', async () => {
+        const getMediaSource = jest
+            .fn()
+            .mockRejectedValue(new Error('插件还没收到登录态：请到设置页重新推送'));
+        const { resolver } = createResolver({
+            plugin: pluginWith(getMediaSource),
+        });
+
+        const outcome = await resolver.resolve(item, 'standard');
+
+        expect(outcome.ok).toBe(false);
+        expect(getMediaSource.mock.calls.map(c => c[1])).toEqual(['standard']);
+    });
+
     it('插件整体坏掉：四档一共 5 次调用（首档 2 次、其余各 1 次），不再是 8 次', async () => {
         const getMediaSource = jest.fn().mockRejectedValue(new Error('boom'));
         const { resolver } = createResolver({

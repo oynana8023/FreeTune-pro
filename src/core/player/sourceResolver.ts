@@ -79,6 +79,15 @@ const RESOLVE_BUDGET_MS = 15000;
  * 超了就记一条 timeout 级失败、交给下一级——用户等的是「有没有别的地方能出声音」。
  */
 const LEVEL_TOTAL_CAP_MS = 7000;
+/**
+ * 原平台（direct）这一级自己的预算，比整级上限短一半。
+ *
+ * 真机日志：一首没登录就取不到的酷狗歌（周杰伦《枫》），四档音质各打 1.2~2.6s，
+ * 把 7s 级预算吃满后直接判 unavailable —— **跨源兜底一级都没跑**。
+ * 明明网易云能放，却因为「同一家换个音质再试试」把预算烧光。
+ * 所以 direct 只给 3.5s：拿不到就让位给 sameVendorSwap / preferredCross。
+ */
+const DIRECT_LEVEL_CAP_MS = 3500;
 
 /** 本地文件存在性探测的上限（毫秒）：本地盘应瞬回，超过就当不可用、别拖垮整次解析 */
 const LOCAL_PROBE_TIMEOUT_MS = 1500;
@@ -104,7 +113,8 @@ type Candidate = {
 type GetMediaSourceResult =
     | { kind: 'source'; source: MediaSource }
     | { kind: 'none' }
-    | { kind: 'error' }
+    /** authRequired：这一家要登录才给链（换音质无意义，上层应立刻换源） */
+    | { kind: 'error'; authRequired?: boolean }
     | { kind: 'timeout' };
 
 /**
@@ -644,11 +654,13 @@ export class SourceResolver {
         if (!plugin.supportedMethods.has('getMediaSource')) {
             return null;
         }
+        // 这一级自己的封顶：别把整级预算花完，后面还有换源
+        const levelDeadline = Math.min(deadline, Date.now() + DIRECT_LEVEL_CAP_MS);
         // TODO 错误恢复的“已试候选”上下文（跳过失败过的 url/音质/插件继续回退）在 slots 错误处理处接入
         const direction = this.#config.get('basic.playQualityOrder') ?? 'asc';
         const order = getQualityFallbackOrder(quality, direction);
         for (const [index, q] of order.entries()) {
-            if (Date.now() >= deadline) {
+            if (Date.now() >= levelDeadline) {
                 return null;
             }
             // 抛错只给链上第一档重试一次：后面各档单发。四档各打两遍会把一个坏插件放大成八次请求
@@ -657,14 +669,19 @@ export class SourceResolver {
                 plugin,
                 item,
                 q,
-                deadline,
+                levelDeadline,
                 index === 0,
             );
             if (result.kind === 'timeout') {
                 return null; // 后端卡住：别的档走同一后端，再试只会耗光预算
             }
             if (result.kind === 'none' || result.kind === 'error') {
-                continue; // 这一档没有 / 这一档报错：换下一档
+                // 需要登录 / 被风控：换音质只会换一次失败，直接让位给跨源。
+                // 真机上是酷狗《枫》四档全 AUTH_REQUIRED，每档 1~2s，7s 预算烧完还没轮到网易云。
+                if (result.kind === 'error' && result.authRequired) {
+                    return null;
+                }
+                continue; // 这一档没有 / 这一档其它报错：换下一档
             }
             const ms = result.source;
             const source = buildAudioSource(ms);
@@ -742,15 +759,20 @@ export class SourceResolver {
                     noteCall('fail', 'TIMEOUT');
                     return { kind: 'timeout' };
                 }
-                noteCall('fail', 'METHOD_FAIL');
+                // 插件抛出的错误文案里带登录语义（"请登录"/"登录态"/"token"…）时，
+                // 这一家的每一档都会是同一个错，别把四档都试完
+                const msg = String((e as Error)?.message ?? e);
+                const authRequired = /登录|登陆|token|未授权|请先\s*login/i.test(msg);
+                noteCall('fail', authRequired ? 'AUTH_REQUIRED' : 'METHOD_FAIL');
                 if (
                     retryOnError &&
+                    !authRequired &&
                     attempt === 0 &&
                     deadline - Date.now() > RETRY_DELAY_MS
                 ) {
                     await delay(RETRY_DELAY_MS, { runInBackground: true });
                 } else {
-                    return { kind: 'error' };
+                    return { kind: 'error', authRequired };
                 }
             }
         }

@@ -170,8 +170,16 @@ export class SlotController {
         this.#hooks = deps.hooks;
     }
 
-    /** 初始化引擎 + 编织 resolver + 订阅事件（幂等由 Player 保证只调一次） */
+    /**
+     * 初始化引擎 + 编织 resolver + 订阅事件。
+     * 自己也要幂等：Player 那一层只保证「同一个实例只调一次」，但只要有第二个实例
+     * 或第二次装配，重复订阅会让原生每个事件进来两遍（真机上表现为日志全成双、取源被解析两次）。
+     */
     async setup(options?: Partial<SetupOptions>): Promise<void> {
+        if (this.#unsubs.length) {
+            await audioEngine.setup(options);
+            return;
+        }
         this.#unsubs.push(
             audioEngine.setSourceResolver(this.#resolveSource),
             audioEngine.onAudioEnd(this.#onAudioEnd),

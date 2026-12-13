@@ -30,8 +30,21 @@ import {
     osVersion,
 } from '@/infra/device';
 
-/** 同步装配 core 单例（按拓扑序：被依赖的在前） */
+let assembled = false;
+
+/**
+ * 同步装配 core 单例（按拓扑序：被依赖的在前）
+ *
+ * **幂等**：bootstrap 只因热重载 / 二次调用跑两次时，这里若再 new 一遍，
+ * 就会多出一个 Player 实例——它把同一套引擎事件再订阅一遍，于是
+ * 「同一次取源被解析两次、日志每条都出现两遍、账本一个停在会话恢复的旧号」，
+ * 真机 0.0.49 日志里那一片重复行就是这种形态。
+ */
 export function assembleContainer(): void {
+    if (assembled) {
+        return;
+    }
+    assembled = true;
     // —— 配置：最底层，其他模块的依赖 ——
     const config = new Config();
     provideConfig(config);
