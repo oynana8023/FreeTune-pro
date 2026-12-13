@@ -1196,5 +1196,8 @@
   "perf.title": "性能基线",
   "perf.boot": "启动到首页可用",
   "perf.audio": "切歌出声（{n} 次）：p50 {p50}ms / p95 {p95}ms",
-  "musicBar.retryFailed": "上次没播出来，点击重试"
+  "musicBar.retryFailed": "上次没播出来，点击重试",
+  "plugin.scan.title": "安装前检查",
+  "plugin.scan.body": "{name} 会连接这些站外地址：\n{list}\n\n确认是你信任的来源再继续。",
+  "plugin.scan.cancelled": "已取消安装（域名清单未确认）"
 }

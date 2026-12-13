@@ -38,6 +38,10 @@ export interface ILanguageData {
     "plugin.capability.mv": string;
     "plugin.capability.album": string;
     "plugin.capability.sheet": string;
+
+    "plugin.scan.title": string;
+    "plugin.scan.body": string;
+    "plugin.scan.cancelled": string;
     "about.feedback": string;
     "about.changelog": string;
     "plugin.disclaimer": string;

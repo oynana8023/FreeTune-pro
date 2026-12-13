@@ -21,7 +21,10 @@ import { FlatList, StyleSheet, View } from "react-native";
 
 import Config from "@/compat/appConfig";
 import PluginManager, { useSortedPlugins } from "@/compat/pluginManager";
+import { formatDomainList, scanDomains } from "@/ft/extensions/domainScan";
 import { resolveRepoManifest } from "@/ft/extensions/registry";
+import { showConfirm } from "@/ft/utils/confirm";
+import { readAsStringAsync } from "@/ft/utils/fileSystemShim";
 
 
 import PluginItem from "../components/pluginItem";
@@ -31,6 +34,24 @@ interface IOption {
     icon: IIconName;
     title: string;
     onPress?: () => void;
+}
+
+/**
+ * 装前把插件会连的域名摆给用户看（R8.1 第一层）。
+ * 只读源码文本做正则，不联网、不改插件；用户不确认就不装。
+ * 读不到源码时放行——不能因为扫描失败把正常安装也堵死。
+ */
+async function confirmDomains(code: string, name: string, t: ReturnType<typeof useI18N>["t"]): Promise<boolean> {
+    const hits = scanDomains(code);
+    if (!hits.length) return true;
+    return showConfirm({
+        title: t("plugin.scan.title"),
+        message: t("plugin.scan.body", {
+            name,
+            list: formatDomainList(hits),
+        }),
+        cancelText: t("common.cancel"),
+    });
 }
 
 export default function PluginList() {
@@ -108,6 +129,27 @@ export default function PluginList() {
                             }
                         }
                         try {
+                            if (/\.js$/i.test(it.name ?? it.uri)) {
+                                let code = "";
+                                try {
+                                    code = await readAsStringAsync(it.uri, { encoding: "utf8" });
+                                } catch {
+                                    code = "";
+                                }
+                                const ok = await confirmDomains(
+                                    code,
+                                    it.name ?? t("plugin.itemFallback"),
+                                    t,
+                                );
+                                if (!ok) {
+                                    return [
+                                        {
+                                            success: false,
+                                            message: t("plugin.scan.cancelled"),
+                                        } as IInstallPluginResult,
+                                    ];
+                                }
+                            }
                             const one =
                                 await PluginManager.installPluginFromLocalFile(
                                     it.uri,
