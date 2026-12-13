@@ -9,8 +9,9 @@
  * 为什么不用 try/catch 或 onExit：进程被系统杀死时没有任何 JS 回调，
  * 只能靠这种"标记没来得及清除"的方式判断。
  */
-import { getObject, getOrCreateMMKV, setObject } from "@/infra/storage";
 import Toast from "@ft/utils/toast";
+
+import { getObject, getOrCreateMMKV, setObject } from "@/infra/storage";
 
 const KEY = "diag.sessionMarker.v1";
 const STORE = getOrCreateMMKV("freetune_diag");

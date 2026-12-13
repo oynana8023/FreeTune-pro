@@ -481,6 +481,29 @@ export class SlotController {
         });
     }
 
+    /**
+     * 账本自愈：原生回带的号与账本同曲不同号时，把账本槽的号贴回原生号。
+     *
+     * 真机上出现过连续四首歌都 `对账兜底(slotId=5/6/8/10) · 账本 1/2`：账本停在会话恢复时的
+     * 两个号，原生却在播新号。每首都靠「按曲目自解」兜着，虽然能出声，但后续的进度 / 错误 /
+     * 内嵌封面事件全按 slotId 找槽——号一直对不上，这些事件就一直是丢的。
+     * 因此命中同一首歌时不只要认出来，还要把号贴回去，让账本重新与原生对齐。
+     */
+    #restampSlot(slot: Slot, audioItem: AudioItem): void {
+        if (typeof audioItem.slotId === 'number') {
+            bumpSlotFloor(audioItem.slotId);
+            slot.slotId = audioItem.slotId;
+        }
+        slot.audioItem = audioItem;
+        if (audioItem.cacheKey) {
+            slot.cacheKey = audioItem.cacheKey;
+        }
+        sessionLog.record(
+            'player',
+            `对账自愈：${slot.item.title ?? ''} 账本号贴回原生 slotId=${String(audioItem.slotId)}`,
+        );
+    }
+
     // —— 引擎事件 ——
 
     /** pull 回调：按 slotId 对账本取完整曲目解析音源；类型不符则重发该槽（新 slotId） */
@@ -506,6 +529,7 @@ export class SlotController {
             : (this.#slotByCacheKey(audioItem.cacheKey) ??
               this.#slotBySlotId(audioItem.slotId));
         if (match && match.slot.slotId !== audioItem.slotId) {
+            this.#restampSlot(match.slot, audioItem);
             sessionLog.record(
                 'player',
                 `取源对账按 cacheKey 命中(${match.which}) 回带 slotId=${String(audioItem.slotId)} · 账本 slotId=${String(match.slot.slotId)}`,
@@ -529,7 +553,7 @@ export class SlotController {
             // 记 info 而非 error：真错误由下面的取源失败本身表达，别让自愈把失败率算脏
             sessionLog.record(
                 'player',
-                `取源对账兜底(slotId=${String(audioItem.slotId)}) 原生回带旧号，按其曲目自解：${orphanItem.title} · id=${orphanItem.id} · 账本 current=${String(this.#current?.slotId)} next=${String(this.#next?.slotId)} · 发号=${String(slotSeqNow())}`,
+                `取源对账兜底(slotId=${String(audioItem.slotId)}) 原生回带旧号，按其曲目自解：${orphanItem.title} · id=${orphanItem.id} · 账本 current=${String(this.#current?.slotId)}“${this.#current?.item?.title ?? '-'}” next=${String(this.#next?.slotId)} · 发号=${String(slotSeqNow())}`,
             );
         }
         let outcome: Awaited<ReturnType<SourceResolver['resolve']>>;

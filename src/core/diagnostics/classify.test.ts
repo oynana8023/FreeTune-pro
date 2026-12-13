@@ -1,4 +1,4 @@
-import { classify, ownerLabel } from './index';
+import { classify, ownerLabel } from ".";
 
 describe('diagnostics classify', () => {
     it('网络超时归网络层', () => {

@@ -1,5 +1,6 @@
 import Icon from "@ft/base/icon";
 import { showPanel } from "@ft/components/panels/usePanel";
+import { canUseVendorAbility } from "@ft/core/vendor";
 import { useBreakpoint } from "@ft/hooks/useOrientation";
 import { useI18N } from "@ft/i18n";
 import usePlayerForeground from "@ft/pages/musicDetail/hooks/usePlayerForeground";
@@ -12,7 +13,6 @@ import React, { useMemo } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 
 
-import { canUseVendorAbility } from "@ft/core/vendor";
 
 import MusicSheet, { useFavorite } from "@/compat/musicSheet";
 import PluginManager from "@/compat/pluginManager";

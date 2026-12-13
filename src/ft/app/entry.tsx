@@ -15,6 +15,8 @@ import DesktopShell from "@ft/components/desktopShell";
 import Dialogs from "@ft/components/dialogs";
 import ErrorBoundary from "@ft/components/errorBoundary";
 import Panels from "@ft/components/panels";
+import { beginSession, endSession, warnIfAbnormal } from "@ft/core/crashGuard";
+import { startPluginWatchdog } from "@ft/core/pluginWatchdog";
 import { useIsWideLayout } from "@ft/hooks/useOrientation";
 import { routes } from "@ft/router/routes";
 import Theme from "@ft/theme";
@@ -24,8 +26,6 @@ import { AppState, useColorScheme } from "react-native";
 
 import { useAppConfig } from "@/compat/appConfig";
 
-import { beginSession, endSession, warnIfAbnormal } from "@ft/core/crashGuard";
-import { startPluginWatchdog } from "@ft/core/pluginWatchdog";
 
 import { Providers } from "./providers";
 

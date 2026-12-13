@@ -9,10 +9,10 @@
  * - 每一步独立超时，单步失败不影响其它步骤；
  * - 结果落 MMKV（带时间戳），重启后仍能看到上次体检结论。
  */
-import { getObject, getOrCreateMMKV, setObject } from "@/infra/storage";
 import { vendorOfItem } from "@ft/core/vendor";
 
 import PluginManager from "@/compat/pluginManager";
+import { getObject, getOrCreateMMKV, setObject } from "@/infra/storage";
 
 const STORE = "freetune_diag";
 const KEY = "plugin.probe.v1";
@@ -109,22 +109,15 @@ async function probeVendor(
 ): Promise<VendorProbe> {
     const steps: ProbeStep[] = [];
 
-    // 播放取链：从搜索结果里挑一首该平台的歌
-    steps.push(
-        await step("play", "取链", async () => {
-            if (!sample) {
-                throw new Error("搜索结果里没有该平台的歌");
-            }
-            const res = await methods.getMediaSource(sample, "standard");
-            const url = typeof res === "string" ? res : res?.url;
-            if (!url || !/^https?:/.test(String(url))) {
-                throw new Error("取链为空（可能需要登录或该曲无版权）");
-            }
-            return res;
-        }),
-    );
+    /*
+     * 顺序反了：原来先「取链」再「榜单」，样本只能从搜索结果里挑。
+     * 真机体检因此变成假阳性——酷狗/网易云/QQ 三项全是 `✕取链 0ms（搜索结果里没有该平台的歌）`，
+     * 一项没测就判失败，用户看到「✕」却不知道是搜不到歌还是插件坏了。
+     * 榜单是稳的（匿名也能拉到），所以先拉榜单，拿榜单一首当取链样本；搜索命中则优先用搜索的。
+     */
 
-    // 榜单：找到该平台的第一个榜，再拉详情
+    // 榜单：找到该平台的第一个榜，再拉详情；顺带给出取链样本
+    let rankSong: AnyMusic | undefined;
     steps.push(
         await step("rank", "榜单", async () => {
             let list: any;
@@ -144,7 +137,24 @@ async function probeVendor(
             if (!songs.length) {
                 throw new Error("榜单详情为空");
             }
+            rankSong = songs[0];
             return detail;
+        }),
+    );
+
+    // 播放取链：优先搜索命中，其次榜单第一首（两者都拿不到才算真失败）
+    steps.push(
+        await step("play", "取链", async () => {
+            const candidate = sample ?? rankSong;
+            if (!candidate) {
+                throw new Error("搜索与榜单都没有该平台的歌，取链未测到");
+            }
+            const res = await methods.getMediaSource(candidate, "standard");
+            const url = typeof res === "string" ? res : res?.url;
+            if (!url || !/^https?:/.test(String(url))) {
+                throw new Error("取链为空（可能需要登录或该曲无版权）");
+            }
+            return res;
         }),
     );
 

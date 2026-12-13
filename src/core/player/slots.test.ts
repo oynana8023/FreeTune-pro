@@ -2328,6 +2328,24 @@ describe('SlotController · 取源对账兜底', () => {
         expect(controller).toBeDefined();
     });
 
+    it('脱同步命中后把账本号贴回原生号：后续 started 事件不再丢', async () => {
+        const resolve = jest.fn().mockResolvedValue({ ok: true, source: okSource });
+        const { controller, hooks } = makeController(RepeatMode.Queue, {
+            resolve,
+        } as unknown as Partial<SourceResolver>);
+        await controller.setup();
+        await controller.play(A, { userInitiated: false });
+        const drifted = { ...lastSetAudio().item, slotId: 888_888 };
+
+        await capturedResolveSource()(drifted);
+        await flush();
+        // 贴号前：原生报这个号时账本里查不到槽，started 会被静默丢掉
+        capturedStarted()(drifted);
+        await flush();
+
+        expect(hooks.onPlaybackStarted).toHaveBeenCalled();
+    });
+
     it('slotId 与 cacheKey 都对不上：按原生回带的曲目本身解析（不拿当前槽顶包）', async () => {
         const resolve = jest.fn().mockResolvedValue({ ok: true, source: okSource });
         const { controller } = makeController(RepeatMode.Queue, {

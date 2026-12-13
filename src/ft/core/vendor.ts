@@ -5,9 +5,10 @@
  * 没有声明（旧版插件 / 外部导入的 v1 包）时一律返回 undefined，调用方按"支持"处理，
  * 保证兼容：能力不确定 ≠ 不能做。
  */
+import { EXTENSION_PACKAGES, VendorAbilities } from "@ft/extensions/registry";
+
 import { vendorOfItem as coreVendorOfItem } from "@/core/player/vendor";
 
-import { EXTENSION_PACKAGES, VendorAbilities } from "@ft/extensions/registry";
 
 export type VendorAbilityKey =
     | "search"

@@ -20,9 +20,9 @@ import * as webdav from 'webdav';
 
 import { appVersion, os } from '@/infra/device';
 
+import { compileLxSource, looksLikeLxSource } from './lxAdapter';
 import { deprecatedMethodFallbacks } from './normalizer';
 
-import { compileLxSource, looksLikeLxSource } from './lxAdapter';
 
 import type { PluginMethods } from './types';
 import type { PluginDefinition } from '@/types';
