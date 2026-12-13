@@ -134,7 +134,7 @@ import { audioEngine, StreamType } from '@/native/audioEngine';
 import { LOCAL_MEDIA_PLATFORM } from '@/utils/media';
 
 import { PlayQueue } from './queue';
-import { SlotController } from './slots';
+import { allocSlotId, bumpSlotFloor, SlotController } from './slots';
 import { RepeatMode } from './types';
 
 import type { SlotHooks } from './slots';
@@ -2353,5 +2353,22 @@ describe('SlotController · 取源对账兜底', () => {
             'standard',
             expect.anything(),
         );
+    });
+});
+
+describe('slotId 分配器', () => {
+    it('全进程单调递增，不复用', () => {
+        const a = allocSlotId();
+        const b = allocSlotId();
+        expect(b).toBeGreaterThan(a);
+    });
+    it('采纳旧号后把地板抬高，后续不会撞号', () => {
+        bumpSlotFloor(9999);
+        expect(allocSlotId()).toBeGreaterThan(9999);
+    });
+    it('更小的号不回退地板', () => {
+        const before = allocSlotId();
+        bumpSlotFloor(1);
+        expect(allocSlotId()).toBeGreaterThan(before);
     });
 });

@@ -92,6 +92,29 @@ export interface SlotControllerDeps {
 }
 
 /**
+ * slotId 分配器：**模块级、全进程单调**。
+ *
+ * 原来发号器是实例内的 `#slotSeq`（每个实例从 1 数）。一旦控制器被重建（bootstrap 重跑 /
+ * dispose 后重新挂载），新账本又从 1 发号，而原生手上还挂着旧号——真机日志里出现过
+ * `取源对账失败(slotId=12) · 账本 current=1 next=2`。更要命的是 `#adopt` 会沿用原生回带的
+ * 旧号，那个号可能和新发出的号相同，`#slotBySlotId` 取首个命中就会对到别的歌。
+ * 改成共享分配器：号只增不复用；采纳旧号时把地板抬过它。
+ */
+let SLOT_SEQ = 0;
+
+export function allocSlotId(): number {
+    SLOT_SEQ += 1;
+    return SLOT_SEQ;
+}
+
+/** 采纳了一个原生回带的旧号：把地板抬过它，后续发号不会与该号撞车 */
+export function bumpSlotFloor(slotId: number): void {
+    if (Number.isFinite(slotId) && slotId > SLOT_SEQ) {
+        SLOT_SEQ = slotId;
+    }
+}
+
+/**
  * 两槽编排：把 Player 的「播这首 / 队列变了 / 切歌」翻译成引擎 setAudio/setNext
  * · 显式两槽账本（current/next），每槽带 slotId（load occurrence 号）；事件按 slotId 对账、不受同 cacheKey / 时序影响
  * · 所有命令 + 改槽操作走串行 reconciler（统一序列化、可线性化）
@@ -107,8 +130,7 @@ export class SlotController {
 
     #current: Slot | null = null;
     #next: Slot | null = null;
-    /** 单调递增 slotId 分配器（从 1 起；勿 ≤0，原生缺省 -1 表「无」） */
-    #slotSeq = 0;
+    // slotId 由模块级分配器发号（见 allocSlotId），实例内不再各自从 1 数
     /** 播放意图；含义与写入方见 Intent */
     #intent: Intent = 'stopped';
     /** 本轮最终失败的歌曲身份；成功出声或用户主动播放操作后清空 */
@@ -1212,7 +1234,7 @@ export class SlotController {
         preferredLocalPath?: string,
         userInitiated = false,
     ): Slot {
-        const slotId = ++this.#slotSeq;
+        const slotId = allocSlotId();
         const cacheKey = sourceCacheKey(item, quality);
         return {
             slotId,
@@ -1241,10 +1263,14 @@ export class SlotController {
 
     /** 照 native 回带的瘦 AudioItem 重建槽（脱同步时用）：按 platform+id 从队列取完整 MusicItem，沿用 promoted 的 slotId */
     #adopt(promoted: AudioItem): Slot {
+        if (typeof promoted.slotId === 'number') {
+            // 旧会话的号可能比当前地板大，抬上去，避免后续发号与它重复
+            bumpSlotFloor(promoted.slotId);
+        }
         const quality = this.#hooks.getPreferredQuality();
         const item = this.#queueItemOf(promoted) ?? this.#foreignItem(promoted);
         return {
-            slotId: promoted.slotId ?? ++this.#slotSeq,
+            slotId: promoted.slotId ?? allocSlotId(),
             //  adoptive 槽是原生已在播的那一首：计时从此刻起算，不假装知道它当时何时建槽
             createdAt: Date.now(),
             cacheKey: promoted.cacheKey ?? sourceCacheKey(item, quality),
