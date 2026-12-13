@@ -23,6 +23,8 @@ interface IFastImageProps {
     /** 旧 fast-image 的 resizeMode 语义，默认 cover */
     resizeMode?: 'cover' | 'contain' | 'stretch' | 'center';
     onError?: () => void;
+    /** 首帧解析完成（含命中缓存）；用于打「详情页到首图」的耗时点 */
+    onLoad?: () => void;
 }
 
 function toExpoSource(src: SourceLike): ImageSource | undefined {
@@ -35,7 +37,7 @@ function toExpoSource(src: SourceLike): ImageSource | undefined {
 }
 
 export default function FastImage(props: IFastImageProps) {
-    const { style, placeholderSource, defaultSource, source, resizeMode, onError } = props ?? {};
+    const { style, placeholderSource, defaultSource, source, resizeMode, onError, onLoad } = props ?? {};
     const [isError, setIsError] = useState(false);
 
     const fallback = toExpoSource(placeholderSource ?? defaultSource);
@@ -55,6 +57,7 @@ export default function FastImage(props: IFastImageProps) {
                 resizeMode === 'stretch' ? 'fill' : resizeMode === 'center' ? 'none' : resizeMode ?? 'cover'
             }
             transition={120}
+            onLoad={onLoad}
             onError={() => {
                 setIsError(true);
                 onError?.();

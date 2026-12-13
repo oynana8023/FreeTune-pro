@@ -1217,5 +1217,6 @@
   "pluginSetting.pluginItem.networkNote": "The plugin connects to these hosts directly on your device; the app neither proxies nor uploads anything.",
   "newAlbum.sourceEmpty": "This source returned no albums · tap to retry",
   "newAlbum.sourceError": "This source is unavailable · tap to retry",
-  "diag.chainSwitch": "Daily archive · tap date to switch"
+  "diag.chainSwitch": "Daily archive · tap date to switch",
+  "perf.sheet": "Detail open → first cover"
 }

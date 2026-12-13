@@ -322,6 +322,17 @@ export default function SessionLogPage() {
                                     {`${t('perf.boot')}: ${perf.bootMs}ms`}
                                 </ThemeText>
                             ) : null}
+                            {perf.sheetMs !== null ? (
+                                <ThemeText
+                                    fontSize="description"
+                                    style={[
+                                        styles.diagLine,
+                                        { color: palette.textSecondary },
+                                    ]}
+                                >
+                                    {`${t('perf.sheet')}: ${perf.sheetMs}ms`}
+                                </ThemeText>
+                            ) : null}
                             {perf.audioSamples ? (
                                 <ThemeText
                                     fontSize="description"

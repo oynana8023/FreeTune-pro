@@ -13,6 +13,8 @@ const BOOT_AT = Date.now();
 
 let bootLogged = false;
 let homeLogged = false;
+/** 详情页挂载时刻：「进歌单到首图」的分母 */
+let sheetOpenedAt: number | null = null;
 
 /** bootstrap 第一行调用：把「JS 起来了」这一时刻钉死 */
 export function markBoot(): void {
@@ -29,6 +31,27 @@ export function markHomeReady(): void {
         layer: 'L4',
         owner: 'app',
         stage: 'app.firstFrame',
+        status: 'ok',
+        durationMs: ms,
+        attempts: 1,
+    });
+}
+
+/** 详情页（歌单/专辑/榜单）挂载时调用：只认第一次，避免同一页重复挂载把分母冲掉 */
+export function markSheetOpen(): void {
+    if (sheetOpenedAt !== null) return;
+    sheetOpenedAt = Date.now();
+}
+
+/** 详情页封面首帧出来时调用：记成 span，退出重进也能在诊断里看到 */
+export function markSheetFirstImage(): void {
+    if (sheetOpenedAt === null) return;
+    const ms = Date.now() - sheetOpenedAt;
+    sheetOpenedAt = null;
+    diagnostics.record({
+        layer: 'L4',
+        owner: 'app',
+        stage: 'sheet.firstImage',
         status: 'ok',
         durationMs: ms,
         attempts: 1,
@@ -52,6 +75,8 @@ export interface PerfBaseline {
     audioSamples: number;
     audioP50: number | null;
     audioP95: number | null;
+    /** 最近一次「进详情页到首图」的毫秒数 */
+    sheetMs: number | null;
 }
 
 /** 汇总当前的基线数字：本次会话 span + 上次运行归档，样本少时也能看出趋势 */
@@ -64,10 +89,12 @@ export function perfBaseline(): PerfBaseline {
     const audio = spans
         .filter(s => s.stage === 'player.firstAudio' && s.durationMs >= 0)
         .map(s => s.durationMs);
+    const sheet = spans.filter(s => s.stage === 'sheet.firstImage').at(-1);
     return {
         bootMs: boot ? boot.durationMs : null,
         audioSamples: audio.length,
         audioP50: percentile(audio, 50),
         audioP95: percentile(audio, 95),
+        sheetMs: sheet ? sheet.durationMs : null,
     };
 }

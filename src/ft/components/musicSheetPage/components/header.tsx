@@ -1,11 +1,12 @@
 import Text from "@ft/base/appText";
 import FastImage from "@ft/base/fastImage";
 import PlayAllBar from "@ft/components/playAllBar";
+import { markSheetFirstImage, markSheetOpen } from "@ft/core/perfBaseline";
 import { useI18N } from "@ft/i18n";
 import { ImgAsset } from "@ft/tokens/assetsConst";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 interface IHeaderProps {
@@ -31,6 +32,11 @@ export default function Header(props: IHeaderProps) {
     const palette = useConceptPalette();
     const [expanded, setExpanded] = useState(false);
 
+    // 「进详情页到首图」的起点：头部一挂载就记，终点是封面首帧回调
+    useEffect(() => {
+        markSheetOpen();
+    }, []);
+
     const isColumn = variant === "column";
     const coverSize = isColumn ? rpx(340) : rpx(216);
     const count = musicSheet?.worksNum ?? musicList?.length ?? 0;
@@ -52,6 +58,7 @@ export default function Header(props: IHeaderProps) {
                         style={styles.cover}
                         source={musicSheet?.artwork ?? musicSheet?.coverImg}
                         placeholderSource={ImgAsset.albumDefault}
+                        onLoad={markSheetFirstImage}
                     />
                 </View>
 
