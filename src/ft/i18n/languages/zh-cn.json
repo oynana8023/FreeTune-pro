@@ -1216,5 +1216,6 @@
   "pluginSetting.pluginItem.noVendorDecl": "该插件未声明平台清单（旧版插件）。",
   "pluginSetting.pluginItem.networkNote": "插件在本机直接连接以上平台，App 不代理、也不上传你的任何数据。",
   "newAlbum.sourceEmpty": "该源暂时没有新碟 · 点按重试",
-  "newAlbum.sourceError": "该源暂时不可用 · 点按重试"
+  "newAlbum.sourceError": "该源暂时不可用 · 点按重试",
+  "diag.chainSwitch": "按天归档 · 点日期切换"
 }

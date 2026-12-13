@@ -19,9 +19,22 @@ const HIST_STORE_NAME = "freetune_diag";
 const HIST_KEY = "diag.failures.v1";
 /** 完整链路归档：失败列表只能回答「哪些失败」，这条能回答「当时走到哪一步」 */
 const HIST_SPANS_KEY = "diag.spans.v1";
+/** 按天归档的链路（v2）：单 key 只有 200 条，跨天排查会断，所以一天一个 key */
+const HIST_SPANS_DAY_PREFIX = "diag.spans.v2:";
 const HIST_SPAN_LIMIT = 200;
+/** 保留天数：今天 + 前 1 天 + 前 2 天；再老就删，别把 MMKV 撑大 */
+const HIST_SPAN_KEEP_DAYS = 3;
 
 let persistTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** 本地日期（YYYY-MM-DD）：按用户看到的「今天」分桶，不用 UTC 免得跨时区对不上 */
+function localDayKey(offsetDays = 0): string {
+    const d = new Date();
+    d.setDate(d.getDate() - offsetDays);
+    const m = `${d.getMonth() + 1}`.padStart(2, "0");
+    const day = `${d.getDate()}`.padStart(2, "0");
+    return `${d.getFullYear()}-${m}-${day}`;
+}
 
 function schedulePersist() {
     if (persistTimer) {
@@ -34,11 +47,38 @@ function schedulePersist() {
             const failures = diagnostics.getRecentFailures(60);
             setObject(store, HIST_KEY, failures);
             // 同时归档最近链路：重启后仍能还原一次播放 / 解析的全过程
-            setObject(store, HIST_SPANS_KEY, diagnostics.getRecentSpans(HIST_SPAN_LIMIT));
+            if (!setObject(store, `${HIST_SPANS_DAY_PREFIX}${localDayKey()}`, diagnostics.getRecentSpans(HIST_SPAN_LIMIT))) {
+                // 按天 key 写失败就退回老 key，至少保证这次能被看到
+                setObject(store, HIST_SPANS_KEY, diagnostics.getRecentSpans(HIST_SPAN_LIMIT));
+            }
+            pruneSpanDays(store);
         } catch {
             // 磁盘不可写就放弃，不影响运行
         }
     }, 1500);
+}
+
+/**
+ * 只留最近 3 天的 span 归档。
+ * 用 getAllKeys 前缀匹配而不是记一个索引键：索引键一旦与实际写过的 key 脱同步就会漏删。
+ */
+function pruneSpanDays(store: ReturnType<typeof getOrCreateMMKV>) {
+    try {
+        const keys = store.getAllKeys().filter(k => k.startsWith(HIST_SPANS_DAY_PREFIX));
+        if (keys.length <= HIST_SPAN_KEEP_DAYS) {
+            return;
+        }
+        const keep = new Set(
+            Array.from({ length: HIST_SPAN_KEEP_DAYS }, (_, i) => `${HIST_SPANS_DAY_PREFIX}${localDayKey(i)}`),
+        );
+        for (const key of keys) {
+            if (!keep.has(key)) {
+                store.remove(key);
+            }
+        }
+    } catch {
+        // 清理失败不影响记录
+    }
 }
 
 export type DiagLayer = "L1" | "L2" | "L3" | "L4" | "L5";
@@ -458,17 +498,44 @@ class Diagnostics {
         return this.#spans.slice(-limit);
     }
 
-    /** 上次运行归档的链路（重启后仍可回看） */
-    getArchivedSpans(): DiagSpan[] {
+    /** 归档的可用日期（新→旧），供诊断页按天查看 */
+    getArchivedSpanDays(): string[] {
         try {
-            const list = getObject<DiagSpan[]>(
-                getOrCreateMMKV(HIST_STORE_NAME),
-                HIST_SPANS_KEY,
-            );
-            return Array.isArray(list) ? list : [];
+            const store = getOrCreateMMKV(HIST_STORE_NAME);
+            const days = new Set<string>();
+            for (const key of store.getAllKeys()) {
+                if (key.startsWith(HIST_SPANS_DAY_PREFIX)) {
+                    days.add(key.slice(HIST_SPANS_DAY_PREFIX.length));
+                }
+            }
+            if (!days.size && store.getString(HIST_SPANS_KEY)) {
+                days.add("legacy");
+            }
+            return [...days].sort().reverse();
         } catch {
             return [];
         }
+    }
+
+    /** 某一天的归档链路；不传日期时取最近一天 */
+    getArchivedSpansForDay(day?: string): DiagSpan[] {
+        try {
+            const store = getOrCreateMMKV(HIST_STORE_NAME);
+            const days = this.getArchivedSpanDays();
+            const target = day ?? days[0];
+            if (!target) return [];
+            if (target === "legacy") {
+                return getObject<DiagSpan[]>(store, HIST_SPANS_KEY) ?? [];
+            }
+            return getObject<DiagSpan[]>(store, `${HIST_SPANS_DAY_PREFIX}${target}`) ?? [];
+        } catch {
+            return [];
+        }
+    }
+
+    /** 上次运行归档的链路（重启后仍可回看）：等价于「最近一天的归档」 */
+    getArchivedSpans(): DiagSpan[] {
+        return this.getArchivedSpansForDay();
     }
 
     /** 上次运行留下的失败记录（进程重启后仍能看，用于判断"是不是每次开机都坏"） */

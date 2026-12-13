@@ -13,6 +13,7 @@ import Icon from '@ft/base/icon';
 import StatusBar from '@ft/base/statusBar';
 import ThemeText from '@ft/base/themeText';
 import VerticalSafeAreaView from '@ft/base/verticalSafeAreaView';
+import { showDialog } from '@ft/components/dialogs/useDialog';
 import { perfBaseline } from '@ft/core/perfBaseline';
 import { getLastProbe, runPluginProbe } from '@ft/core/pluginProbe';
 import { useI18N } from '@ft/i18n';
@@ -104,6 +105,8 @@ export default function SessionLogPage() {
     const palette = useConceptPalette();
     // 日志对象原地追加，靠订阅计数触发重渲染
     const [, setVersion] = useState(0);
+    /** 查看哪一天的归档链路；未选则取最近一天 */
+    const [spanDay, setSpanDay] = useState<string | null>(null);
     useEffect(() => sessionLog.subscribe(() => setVersion(v => v + 1)), []);
     useEffect(() => diagnostics.subscribe(() => setVersion(v => v + 1)), []);
     const entries = [...sessionLog.getEntries()].sort((a, b) => b.at - a.at);
@@ -340,7 +343,10 @@ export default function SessionLogPage() {
 
                 {/* 上次运行的链路：失败列表只说明「哪些失败」，这里能还原「当时走到第几级」 */}
                 {(() => {
-                    const archived = diagnostics.getArchivedSpans();
+                    const days = diagnostics.getArchivedSpanDays();
+                    const archived = diagnostics.getArchivedSpansForDay(
+                        spanDay ?? undefined,
+                    );
                     if (!archived.length) {
                         return null;
                     }
@@ -360,9 +366,35 @@ export default function SessionLogPage() {
                             ]}
                         >
                             <View style={styles.diagHead}>
-                                <ThemeText fontWeight="bold">
-                                    {t('diag.chain')}
-                                </ThemeText>
+                                <Pressable
+                                    accessibilityRole="button"
+                                    disabled={days.length < 2}
+                                    onPress={() => {
+                                        showDialog("RadioDialog", {
+                                            title: t("diag.chain"),
+                                            content: days.map(d => ({
+                                                label: d === "legacy" ? "历史（旧格式）" : d,
+                                                value: d,
+                                            })),
+                                            defaultSelected: spanDay ?? days[0],
+                                            onOk(value: unknown) {
+                                                setSpanDay(String(value));
+                                            },
+                                        });
+                                    }}
+                                >
+                                    <ThemeText fontWeight="bold">
+                                        {`${t('diag.chain')} · ${spanDay ?? days[0] ?? ""}`}
+                                    </ThemeText>
+                                </Pressable>
+                                {days.length > 1 ? (
+                                    <ThemeText
+                                        fontSize="description"
+                                        style={{ color: palette.textTertiary }}
+                                    >
+                                        {t("diag.chainSwitch")}
+                                    </ThemeText>
+                                ) : null}
                             </View>
                             {latest.map(([traceId, spans]) => (
                                 <View key={traceId} style={styles.diagRecent}>
