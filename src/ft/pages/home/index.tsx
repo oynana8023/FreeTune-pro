@@ -9,13 +9,13 @@ import Mine from "@ft/pages/mine";
 import { ROUTE_PATH, useNavigate } from "@ft/router";
 import Theme from "@ft/theme";
 import globalStyle from "@ft/tokens/globalStyle";
-import Toast from "@ft/utils/toast";
 import { createDrawerNavigator } from "@react-navigation/drawer";
 import React, { useEffect, useState } from "react";
 import { StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 
+import { showLoginNoticeOnce } from "@/ft/core/loginNotice";
 import { markHomeReady } from "@/ft/core/perfBaseline";
 import { pushCookieToPlugin, useExtensionInstalled } from "@/ft/extensions/kugouLite";
 import { cookieHealth } from "@/ft/extensions/kugouLite/api";
@@ -50,14 +50,24 @@ function Home() {
         // 空壳原则：不再自动检查/下载插件更新，安装与升级都由用户自己导入
         cookieHealth()
             .then(result => {
-                if (!result.valid) {
-                    Toast.warn(t("kugouLite.expiredHint"));
-                } else if (result.daysLeft >= 0 && result.daysLeft <= 7) {
-                    Toast.warn(t("kugouLite.expiringHint", { days: result.daysLeft }));
+                const needLogin = !result.valid;
+                const nearlyExpired = result.daysLeft >= 0 && result.daysLeft <= 7;
+                if (!needLogin && !nearlyExpired) {
+                    return;
                 }
+                // 同一天最多一次，且给「去登录 / 今日不再提醒」两条路；
+                // 没登录也能放歌，所以这里不做拦截，只是把提示收敛成一个入口
+                showLoginNoticeOnce({
+                    title: t("login.notice.title"),
+                    body: t("login.notice.body"),
+                    goText: t("login.notice.go"),
+                    snoozeText: t("login.notice.snooze"),
+                    onGo: () => navigate(ROUTE_PATH.KUGOU_ACCOUNT),
+                });
             })
             .catch(() => undefined);
-    }, [kugouInstalled, t]);
+    // navigate 来自 router，引用稳定；放进依赖会让 eslint 满意且不会多跑
+    }, [kugouInstalled, t, navigate]);
 
     // 收听时长采集已上移到 BootstrapComponent（常驻根组件），
     // 避免离开 Home 后漏记；此处不再重复挂载。

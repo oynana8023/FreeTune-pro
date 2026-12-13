@@ -51,6 +51,10 @@ export interface ILanguageData {
     "crash.exported": string;
     "perf.sheet": string;
     "perf.stage": string;
+    "login.notice.title": string;
+    "login.notice.body": string;
+    "login.notice.go": string;
+    "login.notice.snooze": string;
     "diag.chainSwitch": string;
     "newAlbum.sourceEmpty": string;
     "newAlbum.sourceError": string;

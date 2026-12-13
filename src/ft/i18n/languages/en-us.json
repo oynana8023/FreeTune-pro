@@ -1219,5 +1219,9 @@
   "newAlbum.sourceError": "This source is unavailable · tap to retry",
   "diag.chainSwitch": "Daily archive · tap date to switch",
   "perf.sheet": "Detail open → first cover",
-  "perf.stage": "Boot stages"
+  "perf.stage": "Boot stages",
+  "login.notice.title": "Sign in to play more songs",
+  "login.notice.body": "Most songs play without signing in. Some Kugou tracks only return a source when signed in; after signing in this prompt won't appear again.",
+  "login.notice.go": "Sign in",
+  "login.notice.snooze": "Don't remind me today"
 }

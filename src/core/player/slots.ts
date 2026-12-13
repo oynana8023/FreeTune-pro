@@ -1426,6 +1426,24 @@ export class SlotController {
 
     /** onStarted reconciled op：按 slotId 判「真正开播」 */
     #handleStarted(item: AudioItem): Promise<void> {
+        /*
+         * 播放错位检测（只报不改）：真机上用户报过「听着听着变成别的歌」。
+         * 若原生开始出声的曲目与账本 current 不是同一首（platform+id 不同），
+         * 就把这件事记成明确一条，而不是让它悄悄过去——UI 与声音不一致是最难自查的一类。
+         */
+        const started = this.#slotBySlotId(item.slotId);
+        if (
+            !started &&
+            this.#current &&
+            item.platform &&
+            item.id &&
+            this.#current.item.platform !== item.platform
+        ) {
+            sessionLog.record(
+                'error',
+                `播放错位：账本当前 ${String(this.#current.item.title ?? '')}（${this.#current.item.platform}:${String(this.#current.item.id)}）· 实际出声 ${String(item.title ?? '')}（${item.platform}:${String(item.id)}）`,
+            );
+        }
         // 出过声就说明这次加载拿到了源：不论它还在不在两槽里（可能已被重新下发换了身份），都撤掉它的流量拦截记录
         if (item.slotId !== undefined) {
             this.#cellularBlockedSlots.delete(item.slotId);

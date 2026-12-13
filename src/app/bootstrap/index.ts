@@ -21,9 +21,11 @@ import { sessionLog } from '@/core/sessionLog';
 import { sessionLyric } from '@/core/sessionLyric';
 import { sleepTimer } from '@/core/sleepTimer';
 import { openGate } from '@/ft/core/gates';
+import { showLoginNoticeOnce } from '@/ft/core/loginNotice';
 import { markBoot, markStage } from '@/ft/core/perfBaseline';
 import { pushCookieToPlugin } from '@/ft/extensions/kugouLite';
 import { readCookie } from '@/ft/extensions/kugouLite/api';
+import { navigateTo, ROUTE_PATH } from '@/ft/router';
 import Toast from '@/ft/utils/toast';
 import { t } from '@/i18n';
 
@@ -134,12 +136,28 @@ export async function bootstrap(): Promise<void> {
             });
             // 版权受限与「没登录」都记在 source 名下，但用户能做的事完全不同：
             // 版权只能换源 / 换歌，登录失败还能点一次账号修复，故按错误码再细分一次
+            /*
+             * 需要登录这一类提示不再走 Toast：真机上它和启动校验、每次点歌各弹一次，
+             * 一天里同一句话能出现七八次。改成统一登录弹窗（当天最多一次，带「今日不再提醒」），
+             * 其余失败原因照旧走 Toast。
+             */
+            if (lastFailure?.errorCode === 'AUTH_REQUIRED') {
+                const shown = showLoginNoticeOnce({
+                    title: t('login.notice.title'),
+                    body: t('login.notice.body'),
+                    goText: t('login.notice.go'),
+                    snoozeText: t('login.notice.snooze'),
+                    onGo: () =>
+                        navigateTo(ROUTE_PATH.KUGOU_ACCOUNT as never),
+                });
+                if (shown) {
+                    return;
+                }
+            }
             const codeHint =
                 lastFailure?.errorCode === 'COPYRIGHT'
                     ? 'feedback.playback.hint.copyright'
-                    : lastFailure?.errorCode === 'AUTH_REQUIRED'
-                      ? 'feedback.playback.hint.login'
-                      : null;
+                    : null;
             const hint = codeHint
                 ? t(codeHint as never)
                 : hintOwner

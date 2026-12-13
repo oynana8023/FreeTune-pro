@@ -1219,5 +1219,9 @@
   "newAlbum.sourceError": "该源暂时不可用 · 点按重试",
   "diag.chainSwitch": "按天归档 · 点日期切换",
   "perf.sheet": "进详情页到首图",
-  "perf.stage": "启动分段"
+  "perf.stage": "启动分段",
+  "login.notice.title": "需要登录才能听更多歌",
+  "login.notice.body": "没登录也能放大部分歌。酷狗的部分歌曲要求先有登录态才给音源，登录后这类提示就不会再出现。",
+  "login.notice.go": "去登录",
+  "login.notice.snooze": "今日不再提醒"
 }
