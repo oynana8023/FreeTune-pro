@@ -55,8 +55,33 @@ function upstreamSourceOf(item: MusicItem): string {
     }
     const id = typeof item.id === 'string' ? item.id : '';
     const idx = id.indexOf(':');
-    return idx > 0 ? id.slice(0, idx).toLowerCase() : '';
+    const prefix = idx > 0 ? id.slice(0, idx).toLowerCase() : '';
+    /*
+     * 前缀要归一到厂商名。
+     * 插件造出来的 id 形如 `qq_song:004D…` / `ne_song:3319…` / `netease_album:…`，
+     * 直接拿前缀当厂商名会让 `upstream === 'qq'` 这种判断永远不成立 ——
+     * 真机上 QQ 曲目因此从来没走过 qqSwap 那条快路径，只能靠 sameVendorSwap 兜，
+     * 而播放页的「来自 XX（换源）」也匹配不上文案。
+     */
+    return UPSTREAM_ALIAS[prefix] ?? prefix;
 }
+
+/** id 前缀 → 厂商名（归一化用；未列出的前缀原样返回） */
+const UPSTREAM_ALIAS: Record<string, string> = {
+    qq: 'qq',
+    qq_song: 'qq',
+    qq_album: 'qq',
+    qq_sheet: 'qq',
+    ne: 'netease',
+    ne_song: 'netease',
+    ne_album: 'netease',
+    netease: 'netease',
+    netease_song: 'netease',
+    netease_album: 'netease',
+    kugou: 'kugou',
+    kugou_song: 'kugou',
+};
+
 
 /** 相似歌搜索时每个插件取前几条候选 */
 const SIMILAR_CANDIDATES = 2;
@@ -524,7 +549,10 @@ export class SourceResolver {
         //    直接先在同一插件里搜网易云的同一首，命中就省掉这 10 秒；搜不到再走原链路
         const parser = this.#plugins.pickSourcePlugin(item);
         const upstream = upstreamSourceOf(item);
+        /** QQ 上游走过快路径：direct 那级再拿 QQ 的 id 打个 3.5s 超时是纯重复 */
+        let triedQqSwap = false;
         if (parser && upstream === 'qq' && Date.now() < deadline) {
+            triedQqSwap = true;
             const levelAt = Date.now();
             const swappedFirst = await perLevel(
                 this.#resolveSamePluginOtherSource(
@@ -555,7 +583,8 @@ export class SourceResolver {
                   )
                 : null;
         // 1. 有效解析插件：配了替代源（且它能解析）就换成它喂同一 item，否则本插件（parser-swap，对齐 legacy）
-        if (parser) {
+        //    QQ 曲目已在 0 步走过同一插件的跨源搜索，这里再打一次 QQ id 只是重复同一轮搜索，跳过
+        if (parser && !(triedQqSwap && upstream === 'qq')) {
             const levelAt = Date.now();
             const r = await perLevel(
                 this.#tryPluginSource(parser, item, quality, deadline),
@@ -994,11 +1023,20 @@ export class SourceResolver {
          * 这样用户自己导入的任意插件也能参与兜底，不会因为不在预置名单里就永远不被尝试。
          */
         const preferred = ['kugou-lite', 'netease'];
+        /*
+         * 这里按「厂商」而不是「插件标识」排重。
+         * 真机日志里 `resolve.preferredCross 1ms` 就是这里踩的坑：条目被 normalizer 盖成
+         * platform=kugou-lite，而机器上只装了「夏风Pro」这一个包 —— 旧写法 `p.platform !== item.platform`
+         * 把唯一的包也排掉，ordered 为空，级别瞬间返回空，等于这一级从来没跑过。
+         * 一个包内部可以装多家厂商（酷狗/网易云/QQ），所以应该按条目的真实厂商 originVendor 排重，
+         * 把包留给候选池去过滤。
+         */
+        const originVendor = vendorOfItem(item as any) ?? '';
         const usable = this.#plugins
             .getAll()
             .filter(
                 p =>
-                    p.platform !== item.platform &&
+                    p.platform !== originVendor &&
                     this.#plugins.isEnabled(p.platform) &&
                     p.supportedMethods.has('search') &&
                     p.supportedMethods.has('getMediaSource'),
@@ -1035,10 +1073,14 @@ export class SourceResolver {
             }
             // 熔断：窗口内该厂商连续失败且 0 成功 → 先绕开，别让它把整次解析拖死；
             // 全部候选都不健康时退回全量，宁可慢也不直接判无源
-            const healthy = candidates.filter(
+            // 候选池剔掉「本曲原厂」的歌：那家刚刚整片失败，再拿它的 id 去取链只是复制一次失败
+            const pool0 = candidates.filter(
+                c => (vendorOfItem(c as any) ?? '') !== originVendor,
+            );
+            const healthy = pool0.filter(
                 c => !diagnostics.isVendorUnhealthy(vendorOfItem(c as any) ?? ''),
             );
-            const pool = healthy.length ? healthy : candidates;
+            const pool = healthy.length ? healthy : pool0;
             const match = pickSameSongStrict(item, pool);
             if (!match) {
                 continue;

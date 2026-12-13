@@ -948,4 +948,50 @@ describe('缓存键是否精确', () => {
 
         expect(search).not.toHaveBeenCalled();
     });
+    it('只有一个内置包时跨源严格匹配仍会真跑（不再 1ms 空转）', async () => {
+        /*
+         * 真机 `resolve.preferredCross 1ms` 的回归用例：条目 platform 被盖成插件标识，
+         * 机器上又只装了一个包，旧逻辑按插件标识排重会把唯一的包排掉，这一级直接空转。
+         */
+        const search = jest.fn().mockResolvedValue({
+            data: [
+                {
+                    id: 'netease:7',
+                    platform: 'demo',
+                    source: 'netease',
+                    title: '幸好',
+                    artist: '季彦霖',
+                },
+            ],
+        });
+        const getMediaSource = jest.fn(async (it: MusicItem) =>
+            String(it.id).startsWith('netease:')
+                ? { url: 'https://cdn/ne.mp3', quality: 'standard' }
+                : null,
+        );
+        const plugin = {
+            platform: 'demo',
+            supportedMethods: new Set(['search', 'getMediaSource']),
+            methods: { search, getMediaSource },
+            definition: {},
+        } as unknown as Plugin;
+
+        const { resolver } = createResolver({ plugin, similarPlugins: [plugin] });
+        const outcome = await resolver.resolve(
+            {
+                platform: 'demo',
+                id: 'qq_song:004D25HJ1jtFay',
+                source: 'qq',
+                title: '幸好',
+                artist: '季彦霖',
+            } as unknown as MusicItem,
+            'standard',
+        );
+
+        expect(outcome).toMatchObject({
+            ok: true,
+            source: { source: { url: 'https://cdn/ne.mp3' } },
+        });
+        expect(search).toHaveBeenCalled();
+    });
 });
