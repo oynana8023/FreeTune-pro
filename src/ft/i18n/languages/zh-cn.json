@@ -1195,5 +1195,6 @@
   "feedback.playback.hint.login": "音源站要求登录，去「账号」页登录后再点重试",
   "perf.title": "性能基线",
   "perf.boot": "启动到首页可用",
-  "perf.audio": "切歌出声（{n} 次）：p50 {p50}ms / p95 {p95}ms"
+  "perf.audio": "切歌出声（{n} 次）：p50 {p50}ms / p95 {p95}ms",
+  "musicBar.retryFailed": "上次没播出来，点击重试"
 }

@@ -1195,5 +1195,6 @@
   "feedback.playback.hint.login": "The source requires login. Sign in from the Account page, then retry",
   "perf.title": "Performance baseline",
   "perf.boot": "Boot to home ready",
-  "perf.audio": "Track switch to audio ({n}): p50 {p50}ms / p95 {p95}ms"
+  "perf.audio": "Track switch to audio ({n}): p50 {p50}ms / p95 {p95}ms",
+  "musicBar.retryFailed": "Last attempt failed — tap to retry"
 }

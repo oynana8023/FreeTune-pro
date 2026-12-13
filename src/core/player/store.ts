@@ -28,6 +28,15 @@ export const preferredQualityAtom = atom<QualityKey>('standard');
 export const playbackStateAtom = atom<PlaybackState>(PlaybackState.Idle);
 export const progressAtom = atom<Progress>(INITIAL_PROGRESS);
 export const playbackRateAtom = atom<number>(1);
+/**
+ * 当前曲「没能播出来」的现场：只留给播放条用的一点点信息
+ * （哪一首 + 归因 owner）。播成功、换歌、用户手动重试都会清掉。
+ */
+export const playbackIssueAtom = atom<{
+    title: string;
+    owner?: 'network' | 'source' | 'plugin' | 'app';
+} | null>(null);
+
 /** 当前出链平台与是否换源（播放页标注用；切歌/停止时清空） */
 export const sourceOriginAtom = atom<{ origin: string; swapped: boolean } | null>(
     null,
@@ -73,4 +82,10 @@ export function setSourceOrigin(
 
 export function setPlaybackRate(rate: number): void {
     publishToUi(playbackRateAtom, rate);
+}
+
+export function setPlaybackIssue(
+    value: { title: string; owner?: 'network' | 'source' | 'plugin' | 'app' } | null,
+): void {
+    publishToUi(playbackIssueAtom, value);
 }

@@ -14,6 +14,7 @@ import { history } from '@/core/history';
 import { lyric } from '@/core/lyric';
 import { mediaLibrary } from '@/core/mediaLibrary';
 import { player } from '@/core/player';
+import { setPlaybackIssue } from '@/core/player/store';
 import { playlist } from '@/core/playlist';
 import { pluginManager } from '@/core/plugin';
 import { sessionLog } from '@/core/sessionLog';
@@ -124,6 +125,11 @@ export async function bootstrap(): Promise<void> {
             // 用户不需要看懂错误码，但需要知道「该怪谁、要不要重试」
             const lastFailure = diagnostics.summary().recent[0];
             const hintOwner = lastFailure?.owner;
+            // 播放条也要知道这次没播出来：错误只弹一次 Toast，用户切到别的页就再也看不到
+            setPlaybackIssue({
+                title: error.item.title ?? '',
+                owner: hintOwner,
+            });
             // 版权受限与「没登录」都记在 source 名下，但用户能做的事完全不同：
             // 版权只能换源 / 换歌，登录失败还能点一次账号修复，故按错误码再细分一次
             const codeHint =
@@ -159,7 +165,11 @@ export async function bootstrap(): Promise<void> {
             Toast.warn(t(messageKey));
         }
     });
-    player.subscribePlaybackStarted(item => history.add(item));
+    player.subscribePlaybackStarted(item => {
+        history.add(item);
+        // 真出声了：上一次「没播出来」的提示就失效了，别让它一直挂在播放条上
+        setPlaybackIssue(null);
+    });
 
     try {
         // 歌单启动迁移：读 legacy LocalSheet.* → 写干净 Playlist.*（setup 恒 resolve、独立于插件/播放器）

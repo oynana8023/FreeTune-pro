@@ -15,6 +15,7 @@ import { ActivityIndicator, Keyboard, Pressable, StyleSheet, View } from "react-
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import TrackPlayer, { useCurrentMusic, useMusicState, useProgress } from "@/compat/trackPlayer";
+import { usePlaybackIssue } from "@/core/player/hooks";
 
 
 import MusicInfo from "./musicInfo";
@@ -27,6 +28,7 @@ function CircularPlayBtn() {
     const progress = useProgress();
     const musicState = useMusicState();
     const colors = useColors();
+    const palette = useConceptPalette();
 
     // 乐观态：点击后立即切换图标给出反馈，null 表示跟随底层播放状态
     const [optimisticPaused, setOptimisticPaused] = useState<boolean | null>(
@@ -37,6 +39,7 @@ function CircularPlayBtn() {
         setOptimisticPaused(null);
     }, [musicState]);
 
+    const issue = usePlaybackIssue();
     const isPaused = optimisticPaused ?? musicIsPaused(musicState);
     // 取源/缓冲阶段：显示转圈，避免点歌后图标已变“暂停”却迟迟没声音
     const buffering =
@@ -87,7 +90,13 @@ function CircularPlayBtn() {
             */}
             <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={buffering ? t("musicBar.loading") : t("musicBar.playPause")}
+                accessibilityLabel={
+                    buffering
+                        ? t("musicBar.loading")
+                        : issue && isPaused
+                          ? t("musicBar.retryFailed")
+                          : t("musicBar.playPause")
+                }
                 hitSlop={{ top: 10, left: 10, right: 10, bottom: 10 }}
                 onPress={() => {
                     hapticTap();
@@ -102,6 +111,14 @@ function CircularPlayBtn() {
                         <ActivityIndicator
                             size="small"
                             color={colors.musicBarText}
+                        />
+                    ) : issue && isPaused ? (
+                        // 播放失败的静止态：不再显示「播放」按钮假装无事发生，
+                        // 用警示图标告诉用户这一首没放成，点一下就是重试
+                        <Icon
+                            name="exclamation-circle"
+                            size={rpx(36)}
+                            color={palette.warn}
                         />
                     ) : (
                         <Icon

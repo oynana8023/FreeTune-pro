@@ -1045,6 +1045,7 @@ export interface ILanguageData {
     "nav.greeting.afternoon": string;
     "nav.greeting.evening": string;
     "musicBar.loading": string;
+    "musicBar.retryFailed": string;
     "musicBar.playPause": string;
     "musicBar.playlist": string;
     "musicList.locateCurrent": string; // 定位到正在播放

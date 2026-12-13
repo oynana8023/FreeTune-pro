@@ -7,6 +7,7 @@ import { useMemo } from 'react';
 
 import {
     currentMusicAtom,
+    playbackIssueAtom,
     playbackRateAtom,
     playbackStateAtom,
     preferredQualityAtom,
@@ -86,6 +87,13 @@ function useDuration(): number {
 /** 当前出链平台与是否换源；未解析出源时为 null */
 export function useSourceOrigin(): { origin: string; swapped: boolean } | null {
     return useAtomValue(sourceOriginAtom);
+}
+
+export function usePlaybackIssue(): {
+    title: string;
+    owner?: 'network' | 'source' | 'plugin' | 'app';
+} | null {
+    return useAtomValue(playbackIssueAtom);
 }
 
 export function usePlaybackRate(): number {
