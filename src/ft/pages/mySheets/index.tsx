@@ -53,6 +53,7 @@ export default function MySheets() {
                 {t("mySheets.title")}
             </AppBar>
             <FlashList
+                drawDistance={800}
                 data={mySheets}
                 extraData={mySheets}
                 ListEmptyComponent={

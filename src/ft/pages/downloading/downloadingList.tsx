@@ -349,6 +349,7 @@ export default function DownloadingList() {
                 </View>
             ) : tab === "completed" ? (
                 <FlashList
+                drawDistance={800}
                     style={style.list}
                     contentContainerStyle={
                         currentMusic ? styles.listContent : styles.listContentNoBar

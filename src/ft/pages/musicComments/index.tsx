@@ -82,6 +82,7 @@ export default function MusicCommentsPage() {
                     }}
                 />
                 <FlashList
+                drawDistance={800}
                     data={comments}
                     keyExtractor={(item, index) => `${item.nickName ?? "c"}-${index}`}
                     renderItem={({ item }) => <Comment comment={item} />}

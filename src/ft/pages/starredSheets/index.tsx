@@ -48,6 +48,7 @@ export default function StarredSheets() {
                     },
                 ]}>{t("starredSheets.title")}</AppBar>
             <FlashList
+                drawDistance={800}
                 data={starredSheets}
                 extraData={starredSheets}
                 ListEmptyComponent={<Empty content={t("starredSheets.empty")} />}

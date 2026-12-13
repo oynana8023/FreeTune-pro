@@ -51,6 +51,7 @@ function SheetList(props: ISheetListProps) {
 
     return (
         <FlashList
+                drawDistance={800}
             ListEmptyComponent={<ListEmpty state={status} onRetry={query} />}
             ListFooterComponent={
                 sheets.length ? (

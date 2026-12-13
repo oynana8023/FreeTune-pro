@@ -105,6 +105,7 @@ export default function LocalMusicList({ view = "all" }: { view?: "all" | Collec
     return (
         <View style={styles.wrapper}>
             <FlashList
+                drawDistance={800}
                 data={groups}
                 keyExtractor={group => `${view}-${group.key}`}
                 // 分组视图（专辑/歌手/文件夹）没有列表级空态，扫不到歌时原来是整页空白

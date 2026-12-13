@@ -72,6 +72,7 @@ function ResultWrapper(props: IResultWrapperProps) {
         </View>
     ) : (
         <FlashList
+                drawDistance={800}
             extraData={searchState}
             ListEmptyComponent={<ListEmpty state={searchState} onRetry={() => {
                 search(query, 1, tab, pluginHash);

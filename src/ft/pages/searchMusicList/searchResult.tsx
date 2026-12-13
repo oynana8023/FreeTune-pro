@@ -13,6 +13,7 @@ export default function SearchResult(props: ISearchResultProps) {
     const { result, musicSheet } = props;
     return (
         <FlashList
+                drawDistance={800}
             ListEmptyComponent={<Empty />}
             data={result}
             renderItem={({ item }) => (

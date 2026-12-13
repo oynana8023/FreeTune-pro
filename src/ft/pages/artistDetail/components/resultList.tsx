@@ -39,6 +39,7 @@ export default function ResultList(props: IResultListProps) {
 
     return (
         <FlashList
+                drawDistance={800}
             onScroll={e => {
                 const currentY = e.nativeEvent.contentOffset.y;
                 if (
