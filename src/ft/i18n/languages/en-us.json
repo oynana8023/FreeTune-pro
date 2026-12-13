@@ -1192,5 +1192,8 @@
   "diag.chain": "Last run chain",
   "diag.chainEmpty": "No chain records",
   "feedback.playback.hint.copyright": "This track is copyright-restricted at the source; switching sources also failed. Try another song or platform",
-  "feedback.playback.hint.login": "The source requires login. Sign in from the Account page, then retry"
+  "feedback.playback.hint.login": "The source requires login. Sign in from the Account page, then retry",
+  "perf.title": "Performance baseline",
+  "perf.boot": "Boot to home ready",
+  "perf.audio": "Track switch to audio ({n}): p50 {p50}ms / p95 {p95}ms"
 }

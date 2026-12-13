@@ -1,5 +1,6 @@
 import { AppState } from 'react-native';
 
+import { diagnostics } from '@/core/diagnostics';
 import { sessionLog } from '@/core/sessionLog';
 import { os } from '@/infra/device';
 import { delay } from '@/infra/timer';
@@ -28,6 +29,7 @@ import {
     type PlayerError,
     type PlayOptions,
 } from './types';
+import { vendorOfItem } from './vendor';
 
 import type { PlayQueue } from './queue';
 import type { SourceResolver } from './sourceResolver';
@@ -47,6 +49,8 @@ type Intent = 'playing' | 'paused' | 'stopped';
 /** 槽记账：load occurrence 号 + 瘦 AudioItem + 完整 MusicItem + 音质 */
 interface Slot {
     slotId: number;
+    /** 建槽时刻：切歌到出声的耗时要靠它算，跨重建（换音质/重载）会重置，符合用户感知 */
+    createdAt: number;
     cacheKey: string;
     audioItem: AudioItem;
     item: MusicItem;
@@ -707,8 +711,34 @@ export class SlotController {
         }
     }
 
+    /** 已上报过出声耗时的槽：迟到事件不重复计 */
+    #audioLatencySlot: number | null = null;
+
     #onStateChange = (state: PlaybackState): void => {
         this.#hooks.onStateChange(state);
+        // 切歌到真正出声的耗时：只记「新建槽第一次 Playing」，暂停后续播、seek 后恢复都不算，
+        // 否则基线被短耗时稀释，看不出切歌到底慢在哪
+        if (
+            state === PlaybackState.Playing &&
+            this.#current &&
+            this.#current.slotId !== this.#audioLatencySlot
+        ) {
+            this.#audioLatencySlot = this.#current.slotId;
+            diagnostics.record({
+                layer: 'L4',
+                owner: 'app',
+                stage: 'player.firstAudio',
+                status: 'ok',
+                durationMs: Date.now() - this.#current.createdAt,
+                attempts: 1,
+                // 只传空闲字段：vendor 判定看 id/source，不看 platform
+                vendor: vendorOfItem({
+                    id: this.#current.item.id,
+                    rawId: String(this.#current.item.rawId ?? ''),
+                }),
+                detail: this.#current.quality,
+            });
+        }
         // 不用状态事件回填 intent：状态事件与命令异步乱序，迟到的回声会覆盖新意图
         // （resume→stop 的迟到 Playing、pause→resume 的迟到 Paused）。原生侧的播放 / 暂停经 onRemote 同步
         if (state === PlaybackState.Paused) {
@@ -1186,6 +1216,7 @@ export class SlotController {
         const cacheKey = sourceCacheKey(item, quality);
         return {
             slotId,
+            createdAt: Date.now(),
             cacheKey,
             audioItem: {
                 platform: item.platform,
@@ -1214,6 +1245,8 @@ export class SlotController {
         const item = this.#queueItemOf(promoted) ?? this.#foreignItem(promoted);
         return {
             slotId: promoted.slotId ?? ++this.#slotSeq,
+            //  adoptive 槽是原生已在播的那一首：计时从此刻起算，不假装知道它当时何时建槽
+            createdAt: Date.now(),
             cacheKey: promoted.cacheKey ?? sourceCacheKey(item, quality),
             audioItem: promoted,
             item,

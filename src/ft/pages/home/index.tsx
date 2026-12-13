@@ -16,6 +16,7 @@ import { StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 
+import { markHomeReady } from "@/ft/core/perfBaseline";
 import { pushCookieToPlugin, useExtensionInstalled } from "@/ft/extensions/kugouLite";
 import { cookieHealth } from "@/ft/extensions/kugouLite/api";
 
@@ -32,6 +33,11 @@ function Home() {
     const { t } = useI18N();
     const [tab, setTab] = useState<TConceptTab>("discover");
     const inDesktop = useInDesktopShell();
+
+    // 首屏基线：首页第一次挂载就算「用户能看见内容」，记一次，之后返回首页不重复计
+    useEffect(() => {
+        markHomeReady();
+    }, []);
 
     // 酷狗概念版扩展：启动时校验一次登录态，临期/失效给一次提醒
     useEffect(() => {

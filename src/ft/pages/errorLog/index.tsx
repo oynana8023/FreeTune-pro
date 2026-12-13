@@ -13,6 +13,7 @@ import Icon from '@ft/base/icon';
 import StatusBar from '@ft/base/statusBar';
 import ThemeText from '@ft/base/themeText';
 import VerticalSafeAreaView from '@ft/base/verticalSafeAreaView';
+import { perfBaseline } from '@ft/core/perfBaseline';
 import { getLastProbe, runPluginProbe } from '@ft/core/pluginProbe';
 import { useI18N } from '@ft/i18n';
 import { useConceptPalette } from '@ft/tokens/conceptTokens';
@@ -218,6 +219,54 @@ export default function SessionLogPage() {
                 {t('errorLog.title')}
             </AppBar>
             <View style={styles.wrapper}>
+                {/* 性能基线：先有数字再谈优化，否则改哪儿都是凭感觉 */}
+                {(() => {
+                    const perf = perfBaseline();
+                    if (perf.bootMs === null && perf.audioSamples === 0) {
+                        return null;
+                    }
+                    return (
+                        <View
+                            style={[
+                                styles.diagCard,
+                                { borderColor: palette.divider },
+                            ]}
+                        >
+                            <View style={styles.diagHead}>
+                                <ThemeText fontWeight="bold">
+                                    {t('perf.title')}
+                                </ThemeText>
+                            </View>
+                            {perf.bootMs !== null ? (
+                                <ThemeText
+                                    fontSize="description"
+                                    style={[
+                                        styles.diagLine,
+                                        { color: palette.textSecondary },
+                                    ]}
+                                >
+                                    {`${t('perf.boot')}: ${perf.bootMs}ms`}
+                                </ThemeText>
+                            ) : null}
+                            {perf.audioSamples ? (
+                                <ThemeText
+                                    fontSize="description"
+                                    style={[
+                                        styles.diagLine,
+                                        { color: palette.textSecondary },
+                                    ]}
+                                >
+                                    {`${t('perf.audio', {
+                                        n: perf.audioSamples,
+                                        p50: perf.audioP50 ?? 0,
+                                        p95: perf.audioP95 ?? 0,
+                                    })}`}
+                                </ThemeText>
+                            ) : null}
+                        </View>
+                    );
+                })()}
+
                 {/* 上次运行的链路：失败列表只说明「哪些失败」，这里能还原「当时走到第几级」 */}
                 {(() => {
                     const archived = diagnostics.getArchivedSpans();

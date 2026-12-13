@@ -9,6 +9,10 @@
  */
 const mockNative = { playWhenReady: false, stopped: false, state: 'idle' };
 const mockDevice = { os: 'android' };
+// 诊断：slots 里会给切歌出声记一条基线 span，这里只求「不碰真 MMKV」
+jest.mock('@/core/diagnostics', () => ({
+    diagnostics: { record: jest.fn() },
+}));
 jest.mock('@/infra/device', () => ({
     get os() {
         return mockDevice.os;

@@ -1192,5 +1192,8 @@
   "diag.chain": "上次執行鏈路",
   "diag.chainEmpty": "暫無鏈路記錄",
   "feedback.playback.hint.copyright": "這首歌在源站版權受限，自動換源也拿不到，換一首或換平台試試",
-  "feedback.playback.hint.login": "音源站要求登入，去「帳號」頁登入後再點重試"
+  "feedback.playback.hint.login": "音源站要求登入，去「帳號」頁登入後再點重試",
+  "perf.title": "效能基線",
+  "perf.boot": "啟動到首頁可用",
+  "perf.audio": "切歌出聲（{n} 次）：p50 {p50}ms / p95 {p95}ms"
 }

@@ -20,6 +20,7 @@ import { sessionLog } from '@/core/sessionLog';
 import { sessionLyric } from '@/core/sessionLyric';
 import { sleepTimer } from '@/core/sleepTimer';
 import { openGate } from '@/ft/core/gates';
+import { markBoot } from '@/ft/core/perfBaseline';
 import { pushCookieToPlugin } from '@/ft/extensions/kugouLite';
 import { readCookie } from '@/ft/extensions/kugouLite/api';
 import Toast from '@/ft/utils/toast';
@@ -49,6 +50,8 @@ const PLAYBACK_ERROR_TOAST: Partial<Record<PlayerErrorCode, PlainKey>> = {
 
 /** 启动首步：由 index.js 调；同步装配 + 异步启动，不 await 于渲染 */
 export async function bootstrap(): Promise<void> {
+    // 基线第一件事：钉住「JS 已可运行」的时刻，后面首页挂载才有时差可算
+    markBoot();
     assembleContainer();
     // 紧跟装配：errorLog 此时才存在。更早的模块求值期异常本就不是 JS 处理器能接住的
     installErrorHandlers();

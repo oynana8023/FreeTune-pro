@@ -8,6 +8,9 @@ export interface ILanguageData {
     "diag.health": string;
     "diag.recent": string;
     "diag.chain": string;
+    "perf.title": string;
+    "perf.boot": string;
+    "perf.audio": string;
     "diag.chainEmpty": string;
     "diag.export": string;
     "diag.exported": string;
