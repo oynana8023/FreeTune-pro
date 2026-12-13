@@ -61,13 +61,23 @@ function upstreamSourceOf(item: MusicItem): string {
 const SIMILAR_CANDIDATES = 2;
 
 /** 单次跨插件搜索的超时（毫秒） */
-const SEARCH_TIMEOUT_MS = 8000;
+const SEARCH_TIMEOUT_MS = 5000;
 
 /** 单次 getMediaSource 超时（毫秒） */
-const GETMEDIASOURCE_TIMEOUT_MS = 10000;
+const GETMEDIASOURCE_TIMEOUT_MS = 6000;
 
 /** 一整次解析的总预算（毫秒），须显著小于原生 25s（防插件挂死占住 in-flight） */
 const RESOLVE_BUDGET_MS = 15000;
+
+/**
+ * 各级「换源」环节的硬上限
+ *
+ * 实测基线（0.0.22 真机）：切歌到出声 p50 7.8s、p95 38s。38s 不是解码慢，是
+ * direct（4 档音质）→ sameVendorSwap（搜索+取链）→ preferredCross（再搜索+取链）
+ * 串行叠出来的。一级卡住不该连累后面所有级，所以每级各自封顶，
+ * 超了就记一条 timeout 级失败、交给下一级——用户等的是「有没有别的地方能出声音」。
+ */
+const LEVEL_TOTAL_CAP_MS = 7000;
 
 /** 本地文件存在性探测的上限（毫秒）：本地盘应瞬回，超过就当不可用、别拖垮整次解析 */
 const LOCAL_PROBE_TIMEOUT_MS = 1500;
@@ -421,7 +431,19 @@ export class SourceResolver {
         opts: ResolveOptions,
         deadline: number,
     ): Promise<Candidate | null> {
-
+        // 每一级各自封顶：卡住的那级不该把后面「可能 300ms 就能出声音」的级一起耗死
+        const perLevel = async <T>(task: Promise<T>): Promise<T | null> => {
+            const cap = Math.min(LEVEL_TOTAL_CAP_MS, deadline - Date.now());
+            if (cap <= 0) {
+                return null;
+            }
+            try {
+                return await withTimeout(task, cap);
+            } catch {
+                // 超时：按「这一级没拿到」处理，交给下一级（日志里那条 noteLevel 会记为 fail）
+                return null;
+            }
+        };
         /*
          * 解析链现在有 5 级，但以前只有「成/不成」一个结果，
          * 出问题时无法回答「走到第几级、哪级失败」。
@@ -458,12 +480,14 @@ export class SourceResolver {
         const upstream = upstreamSourceOf(item);
         if (parser && upstream === 'qq' && Date.now() < deadline) {
             const levelAt = Date.now();
-            const swappedFirst = await this.#resolveSamePluginOtherSource(
-                parser,
-                item,
-                upstream,
-                quality,
-                deadline,
+            const swappedFirst = await perLevel(
+                this.#resolveSamePluginOtherSource(
+                    parser,
+                    item,
+                    upstream,
+                    quality,
+                    deadline,
+                ),
             );
             noteLevel('qqSwap', !!swappedFirst, levelAt, upstream);
             if (swappedFirst) {
@@ -473,11 +497,8 @@ export class SourceResolver {
         // 1. 有效解析插件：配了替代源（且它能解析）就换成它喂同一 item，否则本插件（parser-swap，对齐 legacy）
         if (parser) {
             const levelAt = Date.now();
-            const r = await this.#tryPluginSource(
-                parser,
-                item,
-                quality,
-                deadline,
+            const r = await perLevel(
+                this.#tryPluginSource(parser, item, quality, deadline),
             );
             noteLevel('direct', !!r, levelAt, upstream);
             if (r) {
@@ -497,11 +518,8 @@ export class SourceResolver {
                 );
             if (solo) {
                 const levelAt = Date.now();
-                const r = await this.#tryPluginSource(
-                    solo,
-                    item,
-                    quality,
-                    deadline,
+                const r = await perLevel(
+                    this.#tryPluginSource(solo, item, quality, deadline),
                 );
                 noteLevel('soloPackage', !!r, levelAt, vendorOfItem(item as any));
                 if (r) {
@@ -514,12 +532,14 @@ export class SourceResolver {
         //     这一步只换音源、不换歌，队列里仍然是用户点的那首（标题一致的门槛由 pickSimilarMusic 把住）
         if (parser && upstream && upstream !== 'netease' && upstream !== 'qq' && Date.now() < deadline) {
             const levelAt = Date.now();
-            const swapped = await this.#resolveSamePluginOtherSource(
-                parser,
-                item,
-                upstream,
-                quality,
-                deadline,
+            const swapped = await perLevel(
+                this.#resolveSamePluginOtherSource(
+                    parser,
+                    item,
+                    upstream,
+                    quality,
+                    deadline,
+                ),
             );
             noteLevel('sameVendorSwap', !!swapped, levelAt, upstream);
             if (swapped) {
@@ -531,10 +551,8 @@ export class SourceResolver {
         //     命中就换源播放（不放错歌），两家都没有才判无原声、交给上层置灰
         if (Date.now() < deadline) {
             const levelAt = Date.now();
-            const strict = await this.#tryStrictPlaybackSources(
-                item,
-                quality,
-                deadline,
+            const strict = await perLevel(
+                this.#tryStrictPlaybackSources(item, quality, deadline),
             );
             noteLevel('preferredCross', !!strict, levelAt, upstream);
             if (strict) {
@@ -555,7 +573,7 @@ export class SourceResolver {
             Date.now() < deadline
         ) {
             const levelAt = Date.now();
-            const r = await this.#trySimilar(item, quality, deadline);
+            const r = await perLevel(this.#trySimilar(item, quality, deadline));
             noteLevel('similar', !!r, levelAt);
             if (r) {
                 return { ...r, similar: true };
