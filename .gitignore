@@ -88,7 +88,11 @@ cpp/**/.build-*/
 .worktrees/
 
 # 项目内部文档与视觉稿（仅本地保留，不上传远端）
-/docs/
+# docs 下只放行「对外可交付的三份」，其余草稿不进仓库
+/docs/*
+!/docs/AUTHORING.md
+!/docs/AGGREGATION.md
+!/docs/COMPAT.md
 
 
 dist/
