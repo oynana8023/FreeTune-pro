@@ -114,6 +114,13 @@ const LEVEL_TOTAL_CAP_MS = 7000;
  */
 const DIRECT_LEVEL_CAP_MS = 3500;
 
+/**
+ * 「这家要登录」这事记多久（毫秒）。
+ * 太短则并发来不及复用（下一首又要先等一次 AUTH_REQUIRED），
+ * 太长则用户刚登录完还在被绕开。90 秒够覆盖连续切歌，也不至于误伤一整场。
+ */
+const AUTH_BLOCK_MEMORY_MS = 90 * 1000;
+
 /** 本地文件存在性探测的上限（毫秒）：本地盘应瞬回，超过就当不可用、别拖垮整次解析 */
 const LOCAL_PROBE_TIMEOUT_MS = 1500;
 
@@ -320,6 +327,12 @@ export class SourceResolver {
      * key 带上 allowSimilarFallback 与 preferredLocalPath——这两项不同结论可能不同，不能共用。
      */
     #inflight = new Map<string, Promise<SourceOutcome>>();
+    /**
+     * 插件平台 → 最近一次「要登录才给链」的时间戳（毫秒）。
+     * 未登录时酷狗每一首都会在 1.3s 左右回 AUTH_REQUIRED，
+     * 记下来就能让跨源搜索与它并发跑，而不是等它失败完再串行开始。
+     */
+    #authBlockedAt = new Map<string, number>();
 
     async resolve(
         item: MusicItem,
@@ -573,11 +586,20 @@ export class SourceResolver {
          * 与其干等，不如同时开一条跨源严格匹配——两条都通时谁先回谁上，用户少等一个完整超时。
          * 只在厂商被判不健康时启用：正常情况下多打一次搜索是纯浪费流量。
          */
+        /*
+         * 未登录（或凭据过期）时，direct 那一级每首都只是把 1.3s 的 AUTH_REQUIRED 等一遍。
+         * 既然已经知道这家短期内不会给链，就把跨源搜索**同时**发出去：
+         * 两条都通时谁先回谁上，用户不必先赔掉一个完整超时。
+         */
+        const authBlocked =
+            !!parser &&
+            Date.now() - (this.#authBlockedAt.get(parser.platform) ?? 0) <
+                AUTH_BLOCK_MEMORY_MS;
         const vendorSuspect = upstream
             ? diagnostics.isVendorUnhealthy(upstream)
             : false;
         const speculativeCross =
-            vendorSuspect && Date.now() < deadline
+            (vendorSuspect || authBlocked) && Date.now() < deadline
                 ? this.#tryStrictPlaybackSources(item, quality, deadline).catch(
                       () => null,
                   )
@@ -619,7 +641,19 @@ export class SourceResolver {
         // 1b. 同一插件内换源：酷狗/酷我等上游也可能整片失效（用户实测大量 10s 超时），
         //     而此时插件自身的网易云链路是好的 —— 用「歌名 + 歌手」在同一插件里搜一首网易云的同一首歌顶上。
         //     这一步只换音源、不换歌，队列里仍然是用户点的那首（标题一致的门槛由 pickSimilarMusic 把住）
-        if (parser && upstream && upstream !== 'netease' && upstream !== 'qq' && Date.now() < deadline) {
+        /*
+         * 已判定「这家要登录」时跳过这一级：它和 direct 里的网易云兜底是同一轮搜索，
+         * 串行跑等于把同一份搜索结果买两次单（真机每条失败链路白花 2~4s）。
+         * 此时跨源严格匹配（speculative）已经在并发跑，直接去收它的结果即可。
+         */
+        if (
+            parser &&
+            upstream &&
+            upstream !== 'netease' &&
+            upstream !== 'qq' &&
+            !authBlocked &&
+            Date.now() < deadline
+        ) {
             const levelAt = Date.now();
             const swapped = await perLevel(
                 this.#resolveSamePluginOtherSource(
@@ -788,6 +822,7 @@ export class SourceResolver {
                 );
                 if (source) {
                     noteCall('ok', 'OK');
+                    this.#authBlockedAt.delete(plugin.platform);
                     return { kind: 'source', source };
                 }
                 noteCall('fail', 'EMPTY');
@@ -801,6 +836,9 @@ export class SourceResolver {
                 // 这一家的每一档都会是同一个错，别把四档都试完
                 const msg = String((e as Error)?.message ?? e);
                 const authRequired = /登录|登陆|token|未授权|请先\s*login/i.test(msg);
+                if (authRequired) {
+                    this.#authBlockedAt.set(plugin.platform, Date.now());
+                }
                 noteCall('fail', authRequired ? 'AUTH_REQUIRED' : 'METHOD_FAIL');
                 if (
                     retryOnError &&
