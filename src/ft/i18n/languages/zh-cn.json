@@ -1205,5 +1205,14 @@
   "crash.none": "本次运行没有崩溃",
   "crash.reportOff": "崩溃不会自动上传：本机保存，你自己决定发给谁。",
   "crash.export": "导出崩溃包",
-  "crash.exported": "崩溃包已生成"
+  "crash.exported": "崩溃包已生成",
+  "pluginSetting.pluginItem.options.networkAndLogin": "联网与登录",
+  "pluginSetting.pluginItem.login.qr": "扫码登录",
+  "pluginSetting.pluginItem.login.cookie": "浏览器 Cookie",
+  "pluginSetting.pluginItem.login.none": "不需要登录",
+  "pluginSetting.pluginItem.loginLabel": "登录方式：{way}",
+  "pluginSetting.pluginItem.loginItems": "需要的登录信息：",
+  "pluginSetting.pluginItem.noLoginItems": "不需要填写任何登录信息。",
+  "pluginSetting.pluginItem.noVendorDecl": "该插件未声明平台清单（旧版插件）。",
+  "pluginSetting.pluginItem.networkNote": "插件在本机直接连接以上平台，App 不代理、也不上传你的任何数据。"
 }

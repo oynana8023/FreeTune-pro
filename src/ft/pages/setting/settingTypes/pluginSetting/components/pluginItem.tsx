@@ -16,6 +16,7 @@ import React, { memo } from "react";
 import { StyleSheet, View } from "react-native";
 
 import pluginManager, { Plugin, usePluginEnabled } from "@/compat/pluginManager";
+import { EXTENSION_PACKAGES } from "@/ft/extensions/registry";
 
 
 import type { ILegacyPlugin } from "@ft/core/legacyPlugin";
@@ -88,6 +89,49 @@ function PluginItemInner(props: IPluginItemProps) {
                             Toast.warn(t("toast.failToUpdatePlugin"));
                         }
                     },
+                });
+            },
+        },
+        {
+            title: t("pluginSetting.pluginItem.options.networkAndLogin"),
+            icon: "shield-keyhole-outline",
+            show: true,
+            onPress() {
+                // 只陈述事实：插件自己连哪些平台、需要哪种登录。不做能力拦截。
+                const pkg = EXTENSION_PACKAGES.find(
+                    p => p.platform === plugin.instance.platform,
+                );
+                const vendorLines = (pkg?.vendors ?? [])
+                    .slice()
+                    .sort((a, b) => (a.priority ?? 9) - (b.priority ?? 9))
+                    .map(v => {
+                        const login =
+                            v.abilities.login === "qr"
+                                ? t("pluginSetting.pluginItem.login.qr")
+                                : v.abilities.login === "cookie"
+                                  ? t("pluginSetting.pluginItem.login.cookie")
+                                  : t("pluginSetting.pluginItem.login.none");
+                        return `${v.name} · ${t("pluginSetting.pluginItem.loginLabel", { way: login })}`;
+                    });
+                const vars = (plugin.instance.userVariables ?? []) as Array<{
+                    key: string;
+                    name?: string;
+                    hint?: string;
+                }>;
+                const varLines = vars.map(v => `${v.name ?? v.key}${v.hint ? `（${v.hint}）` : ""}`);
+                showDialog("SimpleDialog", {
+                    title: t("pluginSetting.pluginItem.options.networkAndLogin"),
+                    content: [
+                        vendorLines.length
+                            ? vendorLines.join("\n")
+                            : t("pluginSetting.pluginItem.noVendorDecl"),
+                        "",
+                        varLines.length
+                            ? `${t("pluginSetting.pluginItem.loginItems")}\n${varLines.join("\n")}`
+                            : t("pluginSetting.pluginItem.noLoginItems"),
+                        "",
+                        t("pluginSetting.pluginItem.networkNote"),
+                    ].join("\n"),
                 });
             },
         },

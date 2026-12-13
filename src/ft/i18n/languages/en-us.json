@@ -1205,5 +1205,14 @@
   "crash.none": "No crash this run",
   "crash.reportOff": "Crashes are never uploaded: saved locally, you decide who gets them.",
   "crash.export": "Export crash bundle",
-  "crash.exported": "Crash bundle ready"
+  "crash.exported": "Crash bundle ready",
+  "pluginSetting.pluginItem.options.networkAndLogin": "Network & login",
+  "pluginSetting.pluginItem.login.qr": "QR login",
+  "pluginSetting.pluginItem.login.cookie": "Browser cookie",
+  "pluginSetting.pluginItem.login.none": "No login",
+  "pluginSetting.pluginItem.loginLabel": "Login: {way}",
+  "pluginSetting.pluginItem.loginItems": "Login fields:",
+  "pluginSetting.pluginItem.noLoginItems": "No login fields needed.",
+  "pluginSetting.pluginItem.noVendorDecl": "This plugin declares no vendor list (v1 plugin).",
+  "pluginSetting.pluginItem.networkNote": "The plugin connects to these hosts directly on your device; the app neither proxies nor uploads anything."
 }

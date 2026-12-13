@@ -49,6 +49,15 @@ export interface ILanguageData {
     "crash.reportOff": string;
     "crash.export": string;
     "crash.exported": string;
+    "pluginSetting.pluginItem.options.networkAndLogin": string;
+    "pluginSetting.pluginItem.login.qr": string;
+    "pluginSetting.pluginItem.login.cookie": string;
+    "pluginSetting.pluginItem.login.none": string;
+    "pluginSetting.pluginItem.loginLabel": string;
+    "pluginSetting.pluginItem.loginItems": string;
+    "pluginSetting.pluginItem.noLoginItems": string;
+    "pluginSetting.pluginItem.noVendorDecl": string;
+    "pluginSetting.pluginItem.networkNote": string;
     "about.feedback": string;
     "about.changelog": string;
     "plugin.disclaimer": string;

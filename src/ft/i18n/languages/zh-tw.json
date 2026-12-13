@@ -1205,5 +1205,14 @@
   "crash.none": "本次執行沒有崩潰",
   "crash.reportOff": "崩潰不會自動上傳：本機保存，你自己決定傳給誰。",
   "crash.export": "匯出崩潰包",
-  "crash.exported": "崩潰包已產生"
+  "crash.exported": "崩潰包已產生",
+  "pluginSetting.pluginItem.options.networkAndLogin": "連線與登入",
+  "pluginSetting.pluginItem.login.qr": "掃碼登入",
+  "pluginSetting.pluginItem.login.cookie": "瀏覽器 Cookie",
+  "pluginSetting.pluginItem.login.none": "不需要登入",
+  "pluginSetting.pluginItem.loginLabel": "登入方式：{way}",
+  "pluginSetting.pluginItem.loginItems": "需要的登入資訊：",
+  "pluginSetting.pluginItem.noLoginItems": "不需要填寫任何登入資訊。",
+  "pluginSetting.pluginItem.noVendorDecl": "該插件未宣告平台清單（舊版插件）。",
+  "pluginSetting.pluginItem.networkNote": "插件在本機直接連線以上平台，App 不代理、也不上傳你的任何資料。"
 }
