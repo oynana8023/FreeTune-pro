@@ -42,6 +42,13 @@ export interface ILanguageData {
     "plugin.scan.title": string;
     "plugin.scan.body": string;
     "plugin.scan.cancelled": string;
+
+    "crash.title": string;
+    "crash.count": string;
+    "crash.none": string;
+    "crash.reportOff": string;
+    "crash.export": string;
+    "crash.exported": string;
     "about.feedback": string;
     "about.changelog": string;
     "plugin.disclaimer": string;

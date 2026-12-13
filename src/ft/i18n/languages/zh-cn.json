@@ -1199,5 +1199,11 @@
   "musicBar.retryFailed": "上次没播出来，点击重试",
   "plugin.scan.title": "安装前检查",
   "plugin.scan.body": "{name} 会连接这些站外地址：\n{list}\n\n确认是你信任的来源再继续。",
-  "plugin.scan.cancelled": "已取消安装（域名清单未确认）"
+  "plugin.scan.cancelled": "已取消安装（域名清单未确认）",
+  "crash.title": "崩溃记录",
+  "crash.count": "共 {n} 条",
+  "crash.none": "本次运行没有崩溃",
+  "crash.reportOff": "崩溃不会自动上传：本机保存，你自己决定发给谁。",
+  "crash.export": "导出崩溃包",
+  "crash.exported": "崩溃包已生成"
 }

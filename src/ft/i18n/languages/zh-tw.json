@@ -1199,5 +1199,11 @@
   "musicBar.retryFailed": "上次沒播出來，點擊重試",
   "plugin.scan.title": "安裝前檢查",
   "plugin.scan.body": "{name} 會連線這些站外位址：\n{list}\n\n確認是你信任的來源再繼續。",
-  "plugin.scan.cancelled": "已取消安裝（網域清單未確認）"
+  "plugin.scan.cancelled": "已取消安裝（網域清單未確認）",
+  "crash.title": "崩潰記錄",
+  "crash.count": "共 {n} 條",
+  "crash.none": "本次執行沒有崩潰",
+  "crash.reportOff": "崩潰不會自動上傳：本機保存，你自己決定傳給誰。",
+  "crash.export": "匯出崩潰包",
+  "crash.exported": "崩潰包已產生"
 }

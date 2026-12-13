@@ -177,6 +177,50 @@ export default function SessionLogPage() {
         }
     };
 
+    /** 崩溃包：只带崩溃相关内容，比全量诊断包小得多，发给开发者最省事 */
+    const onCrashExport = async () => {
+        try {
+            const perf = perfBaseline();
+            const records = errorLog.getRecords();
+            const spans = diagnostics.getArchivedSpans().slice(-40);
+            const report =
+                `FreeTune crash report\nversion=${appVersion}\nplatform=${os}\n` +
+                `boot=${perf.bootMs ?? '-'}ms audio p50=${
+                    perf.audioP50 ?? '-'
+                }/p95=${perf.audioP95 ?? '-'} (n=${perf.audioSamples})\n` +
+                '\n--- crashes ---\n' +
+                (records.length
+                    ? records
+                          .map(
+                              r =>
+                                  `### ${r.source} ${r.name}: ${r.message}\n` +
+                                  `route=${String(r.route)} plugins=${r.plugins.join(',')}\n` +
+                                  (r.spans?.length
+                                      ? `spans=\n${r.spans.join('\n')}\n`
+                                      : '') +
+                                  `${r.stack}\n`,
+                          )
+                          .join('\n')
+                    : 'none') +
+                '\n--- spans before failure ---\n' +
+                (spans.length ? JSON.stringify(spans, null, 2) : 'none') +
+                '\n\n(本报告仅在本机生成，App 不会自动上传任何内容)\n';
+            if (!(await Sharing.isAvailableAsync())) {
+                await Clipboard.setStringAsync(report);
+            } else {
+                const path = `${CachesDirectoryPath}/freetune-crash-${Date.now()}.txt`;
+                await writeFile(path, report, 'utf8');
+                await Sharing.shareAsync(`file://${path}`, {
+                    mimeType: 'text/plain',
+                    dialogTitle: t('crash.export'),
+                });
+            }
+            Toast.success(t('crash.exported'));
+        } catch (e: any) {
+            Toast.warn(String(e?.message || e));
+        }
+    };
+
     const onExport = async () => {
         try {
             const report = sessionLog.formatReport({
@@ -470,6 +514,76 @@ export default function SessionLogPage() {
                             ))}
                         </View>
                     ) : null}
+                </View>
+
+                {/* 崩溃记录：崩溃栈不进自动上报，用户自己决定给谁看 */}
+                <View
+                    style={[styles.diagCard, { borderColor: palette.divider }]}
+                >
+                    <View style={styles.diagHead}>
+                        <ThemeText fontWeight="bold">
+                            {t('crash.title')}
+                        </ThemeText>
+                        <ThemeText
+                            style={[
+                                styles.diagTotal,
+                                { color: palette.textSecondary },
+                            ]}
+                        >
+                            {t('crash.count', { n: errorLog.getRecords().length })}
+                        </ThemeText>
+                    </View>
+                    {(() => {
+                        const latest = errorLog.getRecords()[0];
+                        return latest ? (
+                            <ThemeText
+                                fontSize="description"
+                                style={[
+                                    styles.diagLine,
+                                    { color: palette.warn },
+                                ]}
+                                numberOfLines={2}
+                            >
+                                {`${latest.name}: ${latest.message}`}
+                            </ThemeText>
+                        ) : (
+                            <ThemeText
+                                fontSize="description"
+                                style={[
+                                    styles.diagLine,
+                                    { color: palette.textSecondary },
+                                ]}
+                            >
+                                {t('crash.none')}
+                            </ThemeText>
+                        );
+                    })()}
+                    <ThemeText
+                        fontSize="description"
+                        style={[
+                            styles.diagLine,
+                            { color: palette.textSecondary },
+                        ]}
+                    >
+                        {t('crash.reportOff')}
+                    </ThemeText>
+                    <View style={styles.diagChips}>
+                        <Pressable
+                            accessibilityRole="button"
+                            onPress={onCrashExport}
+                            style={[
+                                styles.diagChip,
+                                { backgroundColor: palette.accentSoft },
+                            ]}
+                        >
+                            <ThemeText
+                                fontSize="description"
+                                style={{ color: palette.accent }}
+                            >
+                                {t('crash.export')}
+                            </ThemeText>
+                        </Pressable>
+                    </View>
                 </View>
 
                 <View

@@ -1199,5 +1199,11 @@
   "musicBar.retryFailed": "Last attempt failed — tap to retry",
   "plugin.scan.title": "Pre-install check",
   "plugin.scan.body": "{name} will connect to these external hosts:\n{list}\n\nContinue only if you trust the source.",
-  "plugin.scan.cancelled": "Install cancelled (host list not confirmed)"
+  "plugin.scan.cancelled": "Install cancelled (host list not confirmed)",
+  "crash.title": "Crash records",
+  "crash.count": "{n} total",
+  "crash.none": "No crash this run",
+  "crash.reportOff": "Crashes are never uploaded: saved locally, you decide who gets them.",
+  "crash.export": "Export crash bundle",
+  "crash.exported": "Crash bundle ready"
 }
