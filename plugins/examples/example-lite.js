@@ -1,7 +1,8 @@
 /**
  * FreeTune 示例插件（协议 v2）——给外部作者照着改的骨架
  *
- * 这不是一个能联网的真实音源，所有数据都是本地静态的，只为演示结构：
+ * 0.0.26 起这个骨架**真能出声**：曲目是静态的两首，音频用的是公开可商用的 MP3 测试曲，
+ * 导入后搜索 → 点播即可验证「插件装上就能用」这条链路（R6.2 的验证载体）。
  *   - 声明 platform / version / vendors
  *   - 实现搜索 + 取链（让 App 认为它是可播放的）
  *   - 登录四方法留空示例（需要登录的源照这个写）
@@ -15,16 +16,16 @@ const DEMO_TRACKS = [
         title: "示例歌曲 A",
         artist: "示例歌手",
         album: "示例专辑",
-        duration: 180,
-        artwork: "https://example.com/cover-a.jpg",
+        duration: 360,
+        url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3",
     },
     {
         id: "demo:track-2",
         title: "示例歌曲 B",
         artist: "示例歌手",
         album: "示例专辑",
-        duration: 200,
-        artwork: "https://example.com/cover-b.jpg",
+        duration: 330,
+        url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3",
     },
 ];
 
@@ -39,7 +40,7 @@ function toMusicItem(track) {
 
 module.exports = {
     platform: "example-lite",
-    version: "1.0.0",
+    version: "1.1.0",
     name: "示例插件",
     author: "your-name",
     supportedSearchType: ["music"],
@@ -81,14 +82,22 @@ module.exports = {
 
     async getMediaSource(musicItem) {
         // 真实实现：按 musicItem.id 去自己的接口换直链，注意链接可能带签名、会过期
-        // 示例返回一个固定地址，仅用于结构演示
+        // 示例直接回固定测试地址，用于验证整条链路
         if (!musicItem?.id) {
             throw new Error("缺少曲目标识");
         }
+        const hit = DEMO_TRACKS.find(t => t.id === musicItem.id);
+        if (!hit || !hit.url) {
+            throw new Error("示例插件：没有这首曲目的地址");
+        }
         return {
-            url: `https://example.com/audio/${encodeURIComponent(
-                String(musicItem.id),
-            )}.mp3`,
+            url: hit.url,
+            // 许多源会按 UA 拦请求：直链带上浏览器 UA 最稳
+            headers: {
+                "User-Agent":
+                    "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+            },
+            quality: "standard",
         };
     },
 

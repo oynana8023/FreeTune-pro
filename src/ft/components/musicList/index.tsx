@@ -189,6 +189,9 @@ export default function MusicList(props: IMusicListProps) {
                     }
                 }}
                 onEndReachedThreshold={0.1}
+                // 预渲染距离：FlashList v2 默认只铺一屏半，快速滑动会看到空白格；
+                // 800px 约等于两屏，滚动填充与内存开销的折中点
+                drawDistance={800}
             />              
             {showBadge && (
                 <View style={styles.badge} pointerEvents="box-none">

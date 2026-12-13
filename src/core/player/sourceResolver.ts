@@ -503,6 +503,20 @@ export class SourceResolver {
                 return { ...swappedFirst, similar: true };
             }
         }
+        /*
+         * 投机并发：某厂商已进入「短期内连败、零成功」窗口时，direct 大概率还要等满超时。
+         * 与其干等，不如同时开一条跨源严格匹配——两条都通时谁先回谁上，用户少等一个完整超时。
+         * 只在厂商被判不健康时启用：正常情况下多打一次搜索是纯浪费流量。
+         */
+        const vendorSuspect = upstream
+            ? diagnostics.isVendorUnhealthy(upstream)
+            : false;
+        const speculativeCross =
+            vendorSuspect && Date.now() < deadline
+                ? this.#tryStrictPlaybackSources(item, quality, deadline).catch(
+                      () => null,
+                  )
+                : null;
         // 1. 有效解析插件：配了替代源（且它能解析）就换成它喂同一 item，否则本插件（parser-swap，对齐 legacy）
         if (parser) {
             const levelAt = Date.now();
@@ -560,8 +574,10 @@ export class SourceResolver {
         //     命中就换源播放（不放错歌），两家都没有才判无原声、交给上层置灰
         if (Date.now() < deadline) {
             const levelAt = Date.now();
+            // 投机那条已经跑着：直接收它的结果，不重复发搜索
             const strict = await perLevel(
-                this.#tryStrictPlaybackSources(item, quality, deadline),
+                speculativeCross ??
+                    this.#tryStrictPlaybackSources(item, quality, deadline),
             );
             noteLevel('preferredCross', !!strict, levelAt, upstream);
             if (strict) {
