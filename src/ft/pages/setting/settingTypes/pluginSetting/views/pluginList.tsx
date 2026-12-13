@@ -54,6 +54,29 @@ async function confirmDomains(code: string, name: string, t: ReturnType<typeof u
     });
 }
 
+/**
+ * 网络地址导入的装前体检（R8.1 第二层）。
+ *
+ * 不做「先探一次再让管理器下载一次」的双请求：抓下来的这份字节先扫描，
+ * 扫过之后直接用它安装（srcUrl 仍记原地址，「更新全部」才找得回来）。
+ */
+async function fetchForScan(
+    url: string,
+    t: ReturnType<typeof useI18N>["t"],
+): Promise<string | null> {
+    try {
+        const text = (await axios.get(url, { responseType: "text" })).data;
+        if (typeof text !== "string" || !text.length) return null;
+        const ok = await confirmDomains(text, url.split("/").pop() ?? url, t);
+        if (!ok) throw new Error(t("plugin.scan.cancelled"));
+        return text;
+    } catch (e: any) {
+        if (e?.message === t("plugin.scan.cancelled")) throw e;
+        // 扫描拿不到源码不该挡住安装：退回原路径，让管理器自己下载并报错
+        return null;
+    }
+}
+
 export default function PluginList() {
     const plugins = useSortedPlugins();
     const { t } = useI18N();
@@ -214,7 +237,7 @@ export default function PluginList() {
                     const pkgs = await resolveRepoManifest(raw);
                     if (pkgs.length) {
                         for (const pkg of pkgs) {
-                            const one = await installPluginFromUrl(pkg.urls?.[0] ?? '').catch(() => []);
+                            const one = await installPluginFromUrl(pkg.urls?.[0] ?? '', t).catch(() => []);
                             result.push(...one);
                         }
                     } else {
@@ -223,7 +246,7 @@ export default function PluginList() {
                         return;
                     }
                 } else {
-                    result = await installPluginFromUrl(raw);
+                    result = await installPluginFromUrl(raw, t);
                 }
 
                 // 检查是否全部安装成功
@@ -281,7 +304,7 @@ export default function PluginList() {
             const urlItems = JSON.parse(urls!) as unknown;
             if (Array.isArray(urlItems)) {
                 for (const item of urlItems as Array<{ url: string }>) {
-                    const result = await installPluginFromUrl(item.url);
+                    const result = await installPluginFromUrl(item.url, t);
                     if (result[0]) {
                         if (result[0].success) {
                             successResults.push(result[0]);
@@ -319,7 +342,7 @@ export default function PluginList() {
 
         } catch {
             if (urls?.length) {
-                const result = await installPluginFromUrl(urls);
+                const result = await installPluginFromUrl(urls, t);
                 const first = result[0];
                 if (first) {
                     if (first.success) {
@@ -348,7 +371,7 @@ export default function PluginList() {
             for (const plugin of enabledPlugins) {
                 const srcUrl = plugin.instance.srcUrl;
                 if (srcUrl) {
-                    const result = await installPluginFromUrl(srcUrl);
+                    const result = await installPluginFromUrl(srcUrl, t);
                     if (result[0]) {
                         if (result[0].success) {
                             successResults.push(result[0]);
@@ -478,7 +501,10 @@ const style = responsiveStyles(() =>
 
 
 
-async function installPluginFromUrl(text: string): Promise<IInstallPluginResult[]> {
+async function installPluginFromUrl(
+    text: string,
+    t?: ReturnType<typeof useI18N>["t"],
+): Promise<IInstallPluginResult[]> {
     try {
         let urls: string[] = [];
         const inputUrl = text.trim();
@@ -505,13 +531,18 @@ async function installPluginFromUrl(text: string): Promise<IInstallPluginResult[
             urls = [inputUrl];
         }
         return await Promise.all(
-            urls.map(url =>
-                PluginManager.installPluginFromUrl(url, {
+            urls.map(async url => {
+                const source = t ? await fetchForScan(url, t) : null;
+                if (source) {
+                    // 用拿到的这份字节装，srcUrl 仍是原地址：以后「更新全部」还能找回来
+                    return PluginManager.installPluginFromSource(source, url);
+                }
+                return PluginManager.installPluginFromUrl(url, {
                     notCheckVersion: Config.getConfig(
                         "basic.notCheckPluginVersion",
                     ),
-                }),
-            ),
+                });
+            }),
         );
     } catch (e: any) {
         return [{ success: false, message: e?.message, pluginUrl: text }];
