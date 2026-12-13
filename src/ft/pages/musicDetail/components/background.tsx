@@ -1,6 +1,7 @@
 import LinearGradient from "@ft/base/linearGradient";
+import useEffectiveArtwork from "@ft/hooks/useEffectiveArtwork";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
-import React, { useMemo } from "react";
+import React from "react";
 import { StyleSheet, View } from "react-native";
 import {
     Svg,
@@ -10,7 +11,6 @@ import {
     FeGaussianBlur,
 } from "react-native-svg";
 
-import { useCurrentMusic } from "@/compat/trackPlayer";
 
 // RN 0.88 移除了 StyleSheet.absoluteFillObject，这里给等价常量
 const ABSOLUTE_FILL = {
@@ -35,15 +35,7 @@ const ABSOLUTE_FILL = {
  */
 export default function Background() {
     const palette = useConceptPalette();
-    const musicItem = useCurrentMusic();
-
-    const artwork = useMemo(
-        () =>
-            typeof musicItem?.artwork === "string" && musicItem.artwork.length
-                ? musicItem.artwork
-                : undefined,
-        [musicItem?.artwork],
-    );
+    const artwork = useEffectiveArtwork();
 
     const veilColors = palette.gradient;
     const veilLocations = [0, 0.5, 1];

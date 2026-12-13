@@ -2,6 +2,7 @@ import Text from "@ft/base/appText";
 import FastImage from "@ft/base/fastImage";
 import ThemeText from "@ft/base/themeText";
 import useColors from "@ft/hooks/useColors";
+import useEffectiveArtwork from "@ft/hooks/useEffectiveArtwork";
 import { ROUTE_PATH, useNavigate } from "@ft/router";
 import { ImgAsset } from "@ft/tokens/assetsConst";
 import { timingConfig } from "@ft/tokens/commonConst";
@@ -31,6 +32,8 @@ function BarMusicItemInner(props: IBarMusicItemProps) {
     const { musicItem, activeIndex, transformSharedValue } = props;
     const colors = useColors();
     const safeAreaInsets = useSafeAreaInsets();
+    // 换源后原平台封面可能已失效：底部条与播放页头部使用同一张「有效封面」
+    const effectiveArtwork = useEffectiveArtwork();
 
     const animatedStyles = useAnimatedStyle(() => {
         return {
@@ -53,7 +56,7 @@ function BarMusicItemInner(props: IBarMusicItemProps) {
             ]}>
             <FastImage
                 style={styles.artworkImg}
-                source={musicItem.artwork}
+                source={effectiveArtwork}
                 placeholderSource={ImgAsset.albumDefault}
             />
             <Text

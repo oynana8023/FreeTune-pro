@@ -1,4 +1,5 @@
 import { showPanel } from "@ft/components/panels/usePanel";
+import useEffectiveArtwork from "@ft/hooks/useEffectiveArtwork";
 import { getWindowSize } from "@ft/utils/rpx";
 import { musicIsPaused } from "@ft/utils/trackUtils";
 import React from "react";
@@ -33,8 +34,7 @@ export default function RoundCover(props: IProps) {
     const discSize = diameter ?? Math.min(width, height) * 0.58;
     const paused = musicIsPaused(musicState);
 
-    const artwork =
-        typeof musicItem?.artwork === "string" ? musicItem.artwork : undefined;
+    const artwork = useEffectiveArtwork();
 
     const tap = Gesture.Tap().onStart(() => onPress?.()).runOnJS(true);
     const longPress = Gesture.LongPress()

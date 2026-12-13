@@ -618,6 +618,13 @@ export class SlotController {
                 ? { artwork: resolved.originArtwork }
                 : {}),
         });
+        if (resolved.swapped && resolved.originSource) {
+            // 让诊断页能直接读到「这条是别人家兜的」，不必再翻链路卡
+            sessionLog.record(
+                'player',
+                `换源出声：${targetItem.title ?? '--'} · 由 ${resolved.originSource} 提供`,
+            );
+        }
         const builtType = audioItem.streamType ?? StreamType.Progressive;
         if (!match) {
             // 无账本可对：直接把拿到的源交回原生，不做「重发该槽」的死循环
