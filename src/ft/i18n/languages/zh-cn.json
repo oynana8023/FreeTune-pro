@@ -1190,5 +1190,7 @@
   "feedback.playback.hint.plugin": "插件异常，可在诊断页查看",
   "feedback.playback.hint.app": "播放器出错，可重试一次",
   "diag.chain": "上次运行链路",
-  "diag.chainEmpty": "暂无链路记录"
+  "diag.chainEmpty": "暂无链路记录",
+  "feedback.playback.hint.copyright": "这首歌在源站版权受限，自动换源也拿不到，换一首或换平台试试",
+  "feedback.playback.hint.login": "音源站要求登录，去「账号」页登录后再点重试"
 }

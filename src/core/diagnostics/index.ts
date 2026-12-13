@@ -79,6 +79,10 @@ export interface DiagSummary {
 const MAX_SPANS = 3000;
 const MAX_RECENT = 60;
 
+/** 版权/付费墙特征：源站明确说这首歌「放不了」，与「该登录」是两回事 */
+const COPYRIGHT_MARKERS = ["版权", "无版权", "copyri", "试听", "not free", "付费"];
+/** 需要凭证特征：登录态缺失 / token 过期 / VIP 墙 */
+const AUTH_MARKERS = ["login", "登录", "token", "1001", "vip", "会员", "auth_expired"];
 /** 已知风控/鉴权特征：命中即判源站 */
 const SOURCE_MARKERS = [
     "-462",
@@ -153,8 +157,15 @@ export function classify(input: {
         if (matchAny(text, NETWORK_MARKERS)) {
             return { layer: "L1", owner: "network", code: "NET_TIMEOUT" };
         }
-        if (matchAny(text, SOURCE_MARKERS)) {
+        // 先分「放不了」与「没登录」：前者重试无意义，后者补登录就能救
+        if (matchAny(text, COPYRIGHT_MARKERS)) {
+            return { layer: "L2", owner: "source", code: "COPYRIGHT" };
+        }
+        if (matchAny(text, AUTH_MARKERS)) {
             return { layer: "L2", owner: "source", code: "AUTH_REQUIRED" };
+        }
+        if (matchAny(text, SOURCE_MARKERS)) {
+            return { layer: "L2", owner: "source", code: "RISK" };
         }
         if (input.resultBadShape || matchAny(text, SHAPE_MARKERS)) {
             return { layer: "L3", owner: "plugin", code: "BAD_SHAPE" };

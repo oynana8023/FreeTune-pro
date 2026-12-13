@@ -121,9 +121,19 @@ export async function bootstrap(): Promise<void> {
             // 用户不需要看懂错误码，但需要知道「该怪谁、要不要重试」
             const lastFailure = diagnostics.summary().recent[0];
             const hintOwner = lastFailure?.owner;
-            const hint = hintOwner
-                ? t(`feedback.playback.hint.${hintOwner}` as never)
-                : '';
+            // 版权受限与「没登录」都记在 source 名下，但用户能做的事完全不同：
+            // 版权只能换源 / 换歌，登录失败还能点一次账号修复，故按错误码再细分一次
+            const codeHint =
+                lastFailure?.errorCode === 'COPYRIGHT'
+                    ? 'feedback.playback.hint.copyright'
+                    : lastFailure?.errorCode === 'AUTH_REQUIRED'
+                      ? 'feedback.playback.hint.login'
+                      : null;
+            const hint = codeHint
+                ? t(codeHint as never)
+                : hintOwner
+                  ? t(`feedback.playback.hint.${hintOwner}` as never)
+                  : '';
             const base = t(key);
             const message = hint ? `${base}（${hint}）` : base;
             Toast.warn(

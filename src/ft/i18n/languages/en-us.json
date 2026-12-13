@@ -1190,5 +1190,7 @@
   "feedback.playback.hint.plugin": "Plugin error, see diagnostics",
   "feedback.playback.hint.app": "Player error, try again",
   "diag.chain": "Last run chain",
-  "diag.chainEmpty": "No chain records"
+  "diag.chainEmpty": "No chain records",
+  "feedback.playback.hint.copyright": "This track is copyright-restricted at the source; switching sources also failed. Try another song or platform",
+  "feedback.playback.hint.login": "The source requires login. Sign in from the Account page, then retry"
 }

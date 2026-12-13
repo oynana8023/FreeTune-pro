@@ -1025,6 +1025,8 @@ export interface ILanguageData {
     "feedback.playback.sourceUnavailable": string;
     "feedback.playback.sourceSkipped": string;
     "feedback.playback.hint.network": string;
+    "feedback.playback.hint.copyright": string;
+    "feedback.playback.hint.login": string;
     "feedback.playback.hint.source": string;
     "feedback.playback.hint.plugin": string;
     "feedback.playback.hint.app": string;
