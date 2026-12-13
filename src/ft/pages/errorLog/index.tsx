@@ -28,6 +28,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { diagnostics, ownerLabel } from '@/core/diagnostics';
+import { errorLog } from '@/core/errorLog';
 import { sessionLog } from '@/core/sessionLog';
 import { appVersion, os } from '@/infra/device';
 
@@ -126,13 +127,39 @@ export default function SessionLogPage() {
     /** 导出诊断包：当前摘要 + 内存明细 + 上次运行失败，给开发者排查 */
     const onDiagExport = async () => {
         try {
+            // 一份包要能回答全部问题：现在什么状态、上次跑到哪一步、崩在哪、有多慢
+            const perf = perfBaseline();
+            const crashes = errorLog.getRecords();
             const report =
                 diagnostics.formatReport({
                     version: appVersion,
                     platform: os,
                 }) +
-                '\n\n--- persisted ---\n' +
-                JSON.stringify(diagnostics.getPersistedFailures(), null, 2);
+                '\n\n--- perf baseline ---\n' +
+                JSON.stringify(perf, null, 2) +
+                '\n\n--- persisted failures (last run) ---\n' +
+                JSON.stringify(diagnostics.getPersistedFailures(), null, 2) +
+                '\n\n--- archived spans (last run) ---\n' +
+                JSON.stringify(
+                    diagnostics.getArchivedSpans().slice(-80),
+                    null,
+                    2,
+                ) +
+                '\n\n--- crash records (stack) ---\n' +
+                (crashes.length
+                    ? crashes
+                          .map(
+                              r =>
+                                  `### ${r.source} ${r.name}: ${
+                                      r.message
+                                  }\nroute=${String(
+                                      r.route,
+                                  )}\nplugins=${r.plugins.join(',')}\n${
+                                      r.stack
+                                  }\n`,
+                          )
+                          .join('\n')
+                    : 'none');
             if (!(await Sharing.isAvailableAsync())) {
                 await Clipboard.setStringAsync(report);
                 Toast.success(t('diag.exported'));
