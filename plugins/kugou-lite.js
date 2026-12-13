@@ -1715,8 +1715,15 @@ async function getTopLists() {
 async function getTopListDetail(topListItem, page) {
     const item = topListItem || {};
     const rid = String(item.rawId || item.id || "");
+    const idStr = String(item.id || "");
     const vendor = vendorOf(item);
-    if (rid.includes("newalbum") || String(item.id || "").includes("newalbum")) {
+    // 新碟卡片有两种 id：分组入口（`*_newalbum:*`）与真实专辑卡（`netease_album:<id>` / `qq_album:<id>`）。
+    // 后者以前会掉进榜单详情分支，拿专辑 id 去请求榜单接口 → 返回空列表（真机上就是「新碟页什么都没有」／QQ 侧报 invalid param）。
+    if (
+        rid.includes("newalbum") ||
+        idStr.includes("newalbum") ||
+        idStr.includes("_album:")
+    ) {
         return vendor === "qq" ? await qqNewAlbums(page) : await neNewAlbums(page);
     }
     if (vendor === "qq") {
@@ -2245,7 +2252,7 @@ async function kugouComments(musicItem, page) {
 
 module.exports = {
     platform: "kugou-lite",
-    version: "3.2.2",
+    version: "3.2.3",
     author: "FreeTune",
     description: "夏风Pro 3.0（并行取数/快速失败）：酷狗概念版首选 + 网易云严格同名兜底；榜单/新碟/推荐歌单可三平台（酷狗·网易云·QQ）切换，播放只走酷狗→网易云",
     defaultSearchType: "music",
