@@ -821,7 +821,7 @@ export async function cookieHealth(): Promise<{
     return { valid, daysLeft };
 }
 
-interface CheckInRecord {
+export interface CheckInRecord {
     date: string;
     ok: boolean;
     message: string;

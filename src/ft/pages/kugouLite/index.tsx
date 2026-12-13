@@ -19,17 +19,13 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "reac
 
 import pluginManager from "@/compat/pluginManager";
 import { pushCookieToPlugin } from "@/ft/extensions/kugouLite";
+import { dailyCheckIn, fetchAccount, wxLogin, wxQrCreate, wxQrPoll } from "@/ft/extensions/kugouLite/accountBridge";
 import {
     clearCookie,
-    dailyCheckIn,
-    fetchAccount,
     lastCheckIn,
     readCookie,
     saveCookie,
     selfCheck,
-    wxLogin,
-    wxQrCreate,
-    wxQrPoll,
 } from "@/ft/extensions/kugouLite/api";
 
 
