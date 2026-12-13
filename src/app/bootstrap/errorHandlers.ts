@@ -5,6 +5,7 @@
  * 往往好好的、用户正在正常听歌——只记录错误，不额外弹出通用提示。
  * 整屏错误页留给渲染期崩溃，那时子树确实已经废了。
  */
+import { diagnostics } from '@/core/diagnostics';
 import { errorLog } from '@/core/errorLog';
 
 import type { ErrorSource } from '@/core/errorLog';
@@ -29,9 +30,25 @@ export function installErrorHandlers(): void {
     installRejectionTracker();
 }
 
+/** 崩溃现场快照：最近 20 条链路，压成「层/归属/阶段/耗时」短文本 */
+function spanSnapshot(): string[] {
+    try {
+        return diagnostics
+            .getRecentSpans(20)
+            .map(
+                s =>
+                    `${s.layer}/${s.owner}/${s.stage}/${String(s.durationMs)}ms${
+                        s.detail ? `/${s.detail}` : ''
+                    }`,
+            );
+    } catch {
+        return [];
+    }
+}
+
 function record(source: ErrorSource, error: unknown): void {
     try {
-        errorLog.capture({ source, error });
+        errorLog.capture({ source, error, spans: spanSnapshot() });
     } catch {
         // 兜底自己不能再抛
     }

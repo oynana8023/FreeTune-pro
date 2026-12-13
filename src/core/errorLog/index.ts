@@ -196,6 +196,8 @@ export class ErrorLog implements IErrorLog {
                 : undefined,
             route: currentRoute(),
             plugins: this.#enabledPlugins(),
+            // 链路摘要同样过脱敏：插件把 cookie 拼进 detail 的情况一样要抹掉
+            spans: input.spans?.slice(0, 30).map(span => redact(span)),
             firstAt: at,
             lastAt: at,
             count: 1,
@@ -390,6 +392,7 @@ class MemoryErrorLog implements IErrorLog {
                 message,
                 stack,
                 componentStack: input.componentStack,
+            spans: input.spans?.slice(0, 30),
                 plugins: [],
                 firstAt: 0,
                 lastAt: 0,

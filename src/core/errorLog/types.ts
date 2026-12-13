@@ -52,6 +52,11 @@ export interface ErrorRecord {
     readonly lastAt: number;
     /** 连续重复被合并进同一条的次数 */
     readonly count: number;
+    /**
+     * 崩溃前最近几条诊断链路（`层/归属/阶段/耗时` 的短文本）
+     * 崩溃现场往往「报错本身没信息」，真正的线索是它前面那几步走到哪、慢在哪
+     */
+    readonly spans?: readonly string[];
 }
 
 /** 上报入参；调用方只给错误本身，其余环境信息由 core 采集 */
@@ -59,6 +64,8 @@ export interface ErrorCapture {
     readonly source: ErrorSource;
     readonly error: unknown;
     readonly componentStack?: string;
+    /** 调用方快照好的链路摘要（core 不直接依赖 diagnostics，避免层间耦合） */
+    readonly spans?: readonly string[];
 }
 
 /**
