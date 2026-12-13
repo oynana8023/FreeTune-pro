@@ -3,8 +3,8 @@ import CryptoJS from 'crypto-js';
 import { URL as WhatwgURL } from 'react-native-url-polyfill';
 
 import { diagnostics } from '@/core/diagnostics';
-import { sessionLog } from '@/core/sessionLog';
 import { vendorOfItem } from '@/core/player/vendor';
+import { sessionLog } from '@/core/sessionLog';
 import { getNetworkClass, onNetworkClassChange } from '@/infra/network';
 import { delay, TimeoutError, withTimeout } from '@/infra/timer';
 import { StreamType, type AudioSource } from '@/native/audioEngine';
