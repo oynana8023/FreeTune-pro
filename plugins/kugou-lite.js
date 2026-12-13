@@ -2250,9 +2250,417 @@ async function kugouComments(musicItem, page) {
     return { isEnd: rows.length < 30, data: comments };
 }
 
+
+/* ------------------------------------------------------------------ *
+ * 账号能力下沉（v3.3.0）：微信扫码登录 / 我的信息 / 每日签到
+ *
+ * 【为什么搬进插件】这三块原来在 App 里实现（api.ts 900+ 行），改一行就要发版；
+ * 插件侧已有 request / sessionCookie / DEVICE，搬进来后 App 只留适配层。
+ * 【能测到哪一步】二维码生成可匿名实测；账号信息与签到必须有真实登录态，
+ * 所以未登录时错误信息必须可读（比如 51002），真机排查就靠这一行字。
+ * ------------------------------------------------------------------ */
+
+/** 概念版 RSA 公钥（登录 v7 / 账号接口的 pk 字段） */
+const LITE_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
+MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDECi0Np2UR87scwrvTr72L6oO01rBbbBPriSDFPxr3Z5syug0O24QyQO8bg27+0+4kBzTBTBOZ/WWU0WryL1JSXRTXLgFVxtzIY41Pe7lPOgsfTCn5kZcvKhYKJesKnnJDNr5/abvTGf+rHG3YRwsCHcQ08/q6ifSioBszvb3QiwIDAQAB
+-----END PUBLIC KEY-----`;
+
+const WX_APPID = "wx72b795aca60ad321";
+const WX_SECRET = "33e486041e5e25729a4e3d2da7502f9a";
+const WX_API = "https://api.weixin.qq.com";
+const WX_OPEN = "https://open.weixin.qq.com";
+
+/** 最小 PEM→DER 解析：只需要取出 RSA 的 n 与 e，不引第三方库 */
+function pemToDer(pem) {
+    const body = pem.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
+    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const bytes = [];
+    let buffer = 0;
+    let bits = 0;
+    for (const char of body) {
+        if (char === "=") break;
+        const value = alphabet.indexOf(char);
+        if (value < 0) continue;
+        buffer = (buffer << 6) | value;
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            bytes.push((buffer >> bits) & 0xff);
+        }
+    }
+    return bytes;
+}
+
+function parseDer(bytes, offset = 0) {
+    const tag = bytes[offset] || 0;
+    let index = offset + 1;
+    let length = bytes[index] || 0;
+    index += 1;
+    if (length & 0x80) {
+        const count = length & 0x7f;
+        length = 0;
+        for (let i = 0; i < count; i += 1) {
+            length = (length << 8) | (bytes[index] || 0);
+            index += 1;
+        }
+    }
+    return { tag, start: index, length };
+}
+
+function bytesToHex(bytes) {
+    let hex = "";
+    for (const byte of bytes) hex += byte.toString(16).padStart(2, "0");
+    return hex;
+}
+
+/** 取模数与指数，返回十六进制串（交给 big-integer） */
+function rsaKeyHex(pem) {
+    const der = pemToDer(pem);
+    const outer = parseDer(der, 0);
+    const algorithm = parseDer(der, outer.start);
+    const bitString = parseDer(der, algorithm.start + algorithm.length);
+    const rsaSeq = parseDer(der, bitString.start + 1);
+    const modulus = parseDer(der, rsaSeq.start);
+    const exponent = parseDer(der, modulus.start + modulus.length);
+    const slice = node => der.slice(node.start, node.start + node.length);
+    return {
+        nHex: bytesToHex(slice(modulus)),
+        eHex: bytesToHex(slice(exponent)),
+    };
+}
+
+/**
+ * 与客户端一致的 RSA：明文定长左对齐、尾部补零后做裸 RSA（modPow），输出定长小写 hex。
+ * 注意别用 PKCS#1 v1.5 填充——服务端解不开，登录必然失败（这是踩过的坑）。
+ */
+function rsaEncryptRaw(plain, pem) {
+    const { nHex, eHex } = rsaKeyHex(pem);
+    const n = bigInt(nHex, 16);
+    const e = bigInt(eHex, 16);
+    const keyBytes = Math.ceil(n.toString(2).length / 8);
+
+    const bytes = [];
+    for (const char of plain) {
+        const code = char.codePointAt(0);
+        if (code < 0x80) bytes.push(code);
+        else if (code < 0x800) bytes.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
+        else bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
+    }
+    if (bytes.length > keyBytes) throw new Error("[kugou-lite] RSA 明文超出密钥长度");
+
+    let block = bigInt.zero;
+    for (const byte of bytes) block = block.multiply(256).add(byte);
+    for (let i = 0; i < keyBytes - bytes.length; i += 1) block = block.multiply(256);
+
+    return block.modPow(e, n).toString(16).padStart(keyBytes * 2, "0");
+}
+
+function aesEncryptHex(plain, key, iv) {
+    const encrypted = CryptoJS.AES.encrypt(plain, CryptoJS.enc.Utf8.parse(key), {
+        iv: CryptoJS.enc.Utf8.parse(iv),
+        mode: CryptoJS.mode.CBC,
+        padding: CryptoJS.pad.Pkcs7,
+    });
+    return CryptoJS.enc.Hex.stringify(encrypted.ciphertext);
+}
+
+function aesDecryptHex(cipherHex, rawKey) {
+    const keyText = md5(rawKey).slice(0, 32);
+    const params = CryptoJS.lib.CipherParams.create({
+        ciphertext: CryptoJS.enc.Hex.parse(cipherHex),
+    });
+    return CryptoJS.AES.decrypt(params, CryptoJS.enc.Utf8.parse(keyText), {
+        iv: CryptoJS.enc.Utf8.parse(keyText.slice(16)),
+        mode: CryptoJS.mode.CBC,
+        padding: CryptoJS.pad.Pkcs7,
+    }).toString(CryptoJS.enc.Utf8);
+}
+
+async function wxHttpText(url, options) {
+    const opt = options || {};
+    const res = await axios({
+        url,
+        method: opt.method || "GET",
+        headers: Object.assign({ "User-Agent": UA }, opt.headers || {}),
+        data: opt.body,
+        timeout: opt.timeout || T.normal,
+        validateStatus: () => true,
+        responseType: "text",
+        transformResponse: data => data,
+    });
+    return typeof res.data === "string" ? res.data : JSON.stringify(res.data);
+}
+
+/** 微信扫码：公众号 ticket → qrconnect uuid */
+async function wxQrCreate() {
+    const tokenText = await wxHttpText(
+        `${WX_API}/cgi-bin/token?grant_type=client_credential&appid=${WX_APPID}&secret=${WX_SECRET}`
+    );
+    const tokenData = JSON.parse(tokenText);
+    if (!tokenData || !tokenData.access_token) {
+        throw new Error(`[kugou-lite] 微信登录初始化失败：${(tokenData && tokenData.errmsg) || "empty"}`);
+    }
+    const ticketText = await wxHttpText(
+        `${WX_API}/cgi-bin/ticket/getticket?access_token=${tokenData.access_token}&type=2`
+    );
+    const ticketData = JSON.parse(ticketText);
+    if (!ticketData || ticketData.errcode !== 0 || !ticketData.ticket) {
+        throw new Error(`[kugou-lite] 微信票据获取失败：${(ticketData && ticketData.errmsg) || "empty"}`);
+    }
+    const timestamp = Date.now();
+    const noncestr = md5(randomStr(16));
+    const signature = CryptoJS.SHA1(
+        `appid=${WX_APPID}&noncestr=${noncestr}&sdk_ticket=${ticketData.ticket}&timestamp=${timestamp}`
+    ).toString();
+    const connectText = await wxHttpText(
+        `${WX_OPEN}/connect/sdk/qrconnect?appid=${WX_APPID}&noncestr=${noncestr}&timestamp=${timestamp}&scope=snsapi_userinfo&signature=${signature}`
+    );
+    const connect = JSON.parse(connectText);
+    if (!connect || connect.errcode !== 0 || !connect.uuid) {
+        throw new Error(`[kugou-lite] 微信二维码生成失败：${(connect && connect.errmsg) || "empty"}`);
+    }
+    return {
+        uuid: String(connect.uuid),
+        content: `${WX_OPEN}/connect/confirm?uuid=${connect.uuid}`,
+    };
+}
+
+/** 长轮询：408 等待 / 404 已扫 / 405 已确认带 wx_code / 402 过期 */
+async function wxQrPoll(uuid) {
+    const text = await wxHttpText(
+        `https://long.open.weixin.qq.com/connect/l/qrconnect?f=json&uuid=${encodeURIComponent(uuid)}`,
+        { timeout: 30000 }
+    );
+    let data;
+    try {
+        data = JSON.parse(text);
+    } catch (e) {
+        throw new Error("[kugou-lite] 微信扫码状态解析失败");
+    }
+    return { code: Number(data && data.wx_errcode) || 0, wxCode: (data && data.wx_code) || "" };
+}
+
+/** 用微信授权 code 换酷狗登录态（/v6/login_by_openplat） */
+async function wxLoginByCode(code) {
+    const oauthText = await wxHttpText(
+        `${WX_API}/sns/oauth2/access_token?appid=${WX_APPID}&secret=${WX_SECRET}&code=${encodeURIComponent(
+            code
+        )}&grant_type=authorization_code`
+    );
+    const oauth = JSON.parse(oauthText);
+    if (!oauth || !oauth.access_token || !oauth.openid) {
+        throw new Error(`[kugou-lite] 微信授权失败：${(oauth && oauth.errmsg) || "empty"}`);
+    }
+    const dateTime = Date.now();
+    const randomKey = randomStr(16, "0123456789abcdef");
+    const aesKey = md5(randomKey);
+    const paramsHex = aesEncryptHex(JSON.stringify({ access_token: oauth.access_token }), aesKey, aesKey.slice(16));
+    const pk = rsaEncryptRaw(
+        JSON.stringify({ clienttime_ms: dateTime, key: randomKey }),
+        LITE_PUBLIC_KEY
+    ).toUpperCase();
+
+    const body = JSON.stringify({
+        dev: DEVICE.dev,
+        force_login: 1,
+        partnerid: 36,
+        clienttime_ms: dateTime,
+        t1: aesEncryptHex(`|${dateTime}`, "5e4ef500e9597fe004bd09a46d8add98", "04bd09a46d8add98"),
+        t2: aesEncryptHex(
+            `${DEVICE.guid}|0f607264fc6318a92b9e13c65db7cd3c|${DEVICE.mac}|${DEVICE.dev}|${dateTime}`,
+            "fd14b35e3f81af3817a20ae7adae7020",
+            "17a20ae7adae7020"
+        ),
+        t3: "MCwwLDAsMCwwLDAsMCwwLDA=",
+        openid: oauth.openid,
+        params: paramsHex,
+        pk,
+    });
+
+    const clienttime = Math.floor(dateTime / 1000);
+    const params = {
+        appid: APPID,
+        clientver: CLIENTVER,
+        clienttime,
+        dfid: DEVICE.dfid,
+        mid: DEVICE.mid,
+        uuid: "-",
+    };
+    params.signature = signature(params, body);
+    const query = Object.keys(params)
+        .map(key => `${encodeURIComponent(key)}=${encodeURIComponent(String(params[key]))}`)
+        .join("&");
+
+    const text = await wxHttpText(`${GATEWAY}/v6/login_by_openplat?${query}`, {
+        method: "POST",
+        headers: {
+            "User-Agent": UA,
+            "Content-Type": "application/json",
+            "x-router": "login.user.kugou.com",
+        },
+        body,
+    });
+    let result;
+    try {
+        result = JSON.parse(text);
+    } catch (e) {
+        throw new Error(`[kugou-lite] 微信登录返回非 JSON：${text.slice(0, 80)}`);
+    }
+    if (!result || result.status !== 1) {
+        throw new Error(`[kugou-lite] 微信登录失败：${result?.error_msg || result?.error || "status=" + result?.status}`);
+    }
+    const info = result.data || {};
+    let token = info.token || "";
+    if (info.secu_params) {
+        try {
+            const parsed = JSON.parse(aesDecryptHex(info.secu_params, randomKey));
+            token = parsed.token || token;
+            if (parsed.userid) info.userid = parsed.userid;
+        } catch (e) {
+            /* 解不开就用明文 token */
+        }
+    }
+    if (!token) throw new Error("[kugou-lite] 微信登录没有返回 token");
+    const cookie = { token: String(token), userid: String(info.userid || 0) };
+    sessionCookie = cookie;
+    return { token: cookie.token, userid: cookie.userid, credential: JSON.stringify(cookie) };
+}
+
+/** 我的信息：未登录直接返回 null，让 App 显示「未登录」而不是报红 */
+async function fetchAccountInfo() {
+    const cookie = userCookie();
+    if (!cookie.token) return null;
+    const clienttime = Math.floor(Date.now() / 1000);
+    const p = rsaEncryptRaw(JSON.stringify({ token: cookie.token, clienttime }), LITE_PUBLIC_KEY).toUpperCase();
+    const data = await request("/v3/get_my_info", {
+        method: "POST",
+        params: { plat: 1 },
+        data: { visit_time: clienttime, usertype: 1, p, userid: Number(cookie.userid) || 0 },
+        headers: { "x-router": "usercenter.kugou.com" },
+    });
+    const body = (data && data.data && data.data.data) || (data && data.data) || {};
+    if (!body || (!body.nickname && !body.userid && !body.vip_type)) return null;
+    return {
+        userid: String(body.userid || cookie.userid || 0),
+        nickname: body.nickname || (body.info && body.info.nickname) || "",
+        avatar: body.pic || body.user_pic || body.pic_url || (body.info && body.info.pic) || "",
+        vipType: Number(body.vip_type || body.vipType || 0),
+        vipEndTime: Number(body.vip_end_time || body.vipEndTime || 0),
+    };
+}
+
+/** 北京日期（签到按服务端的「今天」算，不能用设备本地时区） */
+function beijingDate() {
+    const now = new Date(Date.now() + 8 * 60 * 60 * 1000);
+    return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}-${String(
+        now.getUTCDate()
+    ).padStart(2, "0")}`;
+}
+
+/**
+ * 每日签到：VIP 听歌时长 + 听歌升级奖励。
+ * 512/13 这类「今日已领取」是成功不是失败（131001），别把它报成红字。
+ */
+async function checkInOnce(force) {
+    const cookie = userCookie();
+    if (!cookie.token) throw new Error("[kugou-lite] 未登录：签到需要先扫码登录");
+    const today = beijingDate();
+    if (!force && CHECKIN_CACHE.date === today && CHECKIN_CACHE.ok) return CHECKIN_CACHE;
+
+    const messages = [];
+    let ok = false;
+    try {
+        const clienttime = Math.floor(Date.now() / 1000);
+        const params = {
+            dfid: cookie.dfid || DEVICE.dfid,
+            mid: cookie.mid || DEVICE.mid,
+            uuid: "-",
+            appid: APPID,
+            clientver: CLIENTVER,
+            clienttime,
+            token: cookie.token,
+            userid: cookie.userid,
+            source_id: 90139,
+            receive_day: today,
+        };
+        params.signature = signature(params, "");
+        const query = Object.keys(params)
+            .map(key => `${encodeURIComponent(key)}=${encodeURIComponent(String(params[key]))}`)
+            .join("&");
+        const res = await axios({
+            url: `${GATEWAY}/youth/v1/recharge/receive_vip_listen_song?${query}`,
+            method: "POST",
+            headers: {
+                "User-Agent": UA,
+                "Content-Type": "application/x-www-form-urlencoded",
+                Cookie: `token=${cookie.token}; userid=${cookie.userid || 0}`,
+            },
+            timeout: T.normal,
+            validateStatus: () => true,
+        });
+        const data = typeof res.data === "string" ? JSON.parse(res.data) : res.data;
+        if (data && data.status === 1) {
+            ok = true;
+            messages.push("签到成功");
+        } else if (Number(data && data.error_code) === 131001) {
+            ok = true;
+            messages.push("今日已领取");
+        } else if (Number(data && data.error_code) === 51002) {
+            messages.push("登录态没同步到插件(51002)：回账号页点「同步登录态」再签到");
+        } else {
+            messages.push(
+                (data && data.error_msg) ||
+                    `签到失败(status=${data?.status ?? "-"},code=${data?.error_code ?? "-"})`
+            );
+        }
+    } catch (e) {
+        messages.push(String((e && e.message) || e));
+    }
+
+    try {
+        const clienttime = Math.floor(Date.now() / 1000);
+        const params = {
+            dfid: cookie.dfid || DEVICE.dfid,
+            mid: cookie.mid || DEVICE.mid,
+            uuid: "-",
+            appid: APPID,
+            clientver: CLIENTVER,
+            clienttime,
+            token: cookie.token,
+            userid: cookie.userid,
+            kugouid: Number(cookie.userid) || 0,
+            ad_type: 1,
+        };
+        params.signature = signature(params, "");
+        const query = Object.keys(params)
+            .map(key => `${encodeURIComponent(key)}=${encodeURIComponent(String(params[key]))}`)
+            .join("&");
+        const res = await axios({
+            url: `${GATEWAY}/youth/v1/listen_song/upgrade_vip_reward?${query}`,
+            method: "POST",
+            headers: {
+                "User-Agent": UA,
+                Cookie: `token=${cookie.token}; userid=${cookie.userid || 0}`,
+            },
+            timeout: T.normal,
+            validateStatus: () => true,
+        });
+        const data = typeof res.data === "string" ? JSON.parse(res.data) : res.data;
+        if (data && data.status === 1) messages.push("VIP 时长已领取");
+    } catch (e) {
+        /* 第二项失败不影响签到结论 */
+    }
+
+    CHECKIN_CACHE = { date: today, ok, message: messages.join(" · "), at: Date.now() };
+    return CHECKIN_CACHE;
+}
+
+let CHECKIN_CACHE = { date: "", ok: false, message: "", at: 0 };
+
+
 module.exports = {
     platform: "kugou-lite",
-    version: "3.2.3",
+    version: "3.3.0",
     author: "FreeTune",
     description: "夏风Pro 3.0（并行取数/快速失败）：酷狗概念版首选 + 网易云严格同名兜底；榜单/新碟/推荐歌单可三平台（酷狗·网易云·QQ）切换，播放只走酷狗→网易云",
     defaultSearchType: "music",
@@ -2391,6 +2799,28 @@ module.exports = {
         sessionCookie = null;
         return { loggedOut: true };
     },
+
+    /* ---------------- 账号能力下沉（v3.3.0） ---------------- */
+
+    async loginWxCreate() {
+        return await wxQrCreate();
+    },
+
+    async loginWxPoll(uuid) {
+        return await wxQrPoll(uuid);
+    },
+
+    async loginByWx(code) {
+        return await wxLoginByCode(code);
+    },
+
+    async getAccountInfo() {
+        return await fetchAccountInfo();
+    },
+
+    async checkIn(force) {
+        return await checkInOnce(!!force);
+    }, 
 
     /** 兼容旧名 */
     getMusicSheetInfo: getPlaylistInfo,

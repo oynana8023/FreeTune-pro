@@ -75,7 +75,7 @@ export const EXTENSION_PACKAGES: ExtensionPackage[] = [
                 abilities: { search: 1, play: 0, lyric: 1, comment: 0, mv: 0, rank: 1, sheet: 1, album: 1, artist: 0 },
             },
         ],
-        version: '3.2.3',
+        version: '3.3.0',
         accountRoute: 'kugou-account',
     },
 ];
