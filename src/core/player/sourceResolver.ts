@@ -677,16 +677,45 @@ export class SourceResolver {
             if (remaining <= 0) {
                 return { kind: 'timeout' };
             }
+            // 插件调用单独记一条：以后能一眼分清「慢在插件请求」还是「慢在原生解码」
+            const callAt = Date.now();
+            const noteCall = (status: 'ok' | 'fail', code: string) => {
+                const ms = Date.now() - callAt;
+                diagnostics.record({
+                    layer: 'L3',
+                    owner: status === 'ok' ? 'plugin' : 'network',
+                    stage: 'plugin.getMediaSource',
+                    status,
+                    durationMs: ms,
+                    attempts: attempt + 1,
+                    vendor: upstreamSourceOf(item) || undefined,
+                    errorCode: code,
+                    detail: `${quality} · ${plugin.platform}`,
+                });
+                if (ms >= 800) {
+                    sessionLog.record(
+                        'player',
+                        `插件取链 ${status === 'ok' ? '成' : '败'} ${String(ms)}ms · ${plugin.platform} · ${quality}`,
+                    );
+                }
+            };
             try {
                 const source = await withTimeout(
                     plugin.methods.getMediaSource(item, quality),
                     Math.min(GETMEDIASOURCE_TIMEOUT_MS, remaining),
                 );
-                return source ? { kind: 'source', source } : { kind: 'none' };
+                if (source) {
+                    noteCall('ok', 'OK');
+                    return { kind: 'source', source };
+                }
+                noteCall('fail', 'EMPTY');
+                return { kind: 'none' };
             } catch (e) {
                 if (e instanceof TimeoutError) {
+                    noteCall('fail', 'TIMEOUT');
                     return { kind: 'timeout' };
                 }
+                noteCall('fail', 'METHOD_FAIL');
                 if (
                     retryOnError &&
                     attempt === 0 &&
