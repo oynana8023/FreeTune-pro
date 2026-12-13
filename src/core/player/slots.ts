@@ -520,10 +520,11 @@ export class SlotController {
                   duration: audioItem.duration,
               } as MusicItem);
         if (orphanItem) {
-            // 带上账本真实号：能一眼看出是「号发错了」还是「账本已换歌」
+            // 按曲目自愈是**正常兜底**（JS 重载 / 原生留着上一轮槽位），歌词播放照常继续；
+            // 记 info 而非 error：真错误由下面的取源失败本身表达，别让自愈把失败率算脏
             sessionLog.record(
-                'error',
-                `取源对账失败(slotId=${String(audioItem.slotId)}) 按请求曲目解析：${orphanItem.title} · id=${orphanItem.id} · 账本 current=${String(this.#current?.slotId)} next=${String(this.#next?.slotId)}`,
+                'player',
+                `取源对账兜底(slotId=${String(audioItem.slotId)}) 原生回带旧号，按其曲目自解：${orphanItem.title} · id=${orphanItem.id} · 账本 current=${String(this.#current?.slotId)} next=${String(this.#next?.slotId)}`,
             );
         }
         let outcome: Awaited<ReturnType<SourceResolver['resolve']>>;
@@ -735,9 +736,22 @@ export class SlotController {
 
     /** 已上报过出声耗时的槽：迟到事件不重复计 */
     #audioLatencySlot: number | null = null;
+    /**
+     * 出声计时的人眼起点：槽「成为当前」的时刻。
+     * 不能用 createdAt——预热（#warmNext）建槽在前、真正切过去可能在几分钟后，
+     * 真机上就出现过 p95 199542ms 这种被预热时长污染的假数字。
+     */
+    #currentSinceSlot: number | null = null;
+    #currentSince = 0;
 
     #onStateChange = (state: PlaybackState): void => {
         this.#hooks.onStateChange(state);
+        // 当前槽换人：这里记起点，warming 建槽那段时间不算进切歌耗时
+        const cur = this.#current;
+        if (cur && cur.slotId !== this.#currentSinceSlot) {
+            this.#currentSinceSlot = cur.slotId;
+            this.#currentSince = Date.now();
+        }
         // 切歌到真正出声的耗时：只记「新建槽第一次 Playing」，暂停后续播、seek 后恢复都不算，
         // 否则基线被短耗时稀释，看不出切歌到底慢在哪
         if (
@@ -751,7 +765,11 @@ export class SlotController {
                 owner: 'app',
                 stage: 'player.firstAudio',
                 status: 'ok',
-                durationMs: Date.now() - this.#current.createdAt,
+                durationMs:
+                    Date.now() -
+                    (this.#currentSinceSlot === this.#current.slotId
+                        ? this.#currentSince
+                        : this.#current.createdAt),
                 attempts: 1,
                 // 只传空闲字段：vendor 判定看 id/source，不看 platform
                 vendor: vendorOfItem({

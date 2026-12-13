@@ -82,6 +82,10 @@ jobs:
       - name: Plugin contract check
         run: npm run check:plugin -- plugins/kugou-lite.js
 
+      # 版本号漂移守卫：改了代码却没升 version 直接失败（真机上出现过十几个版本全叫 0.0.33）
+      - name: Version drift guard
+        run: npm run check:version
+
       - name: Assemble release APK
         working-directory: android
         env:

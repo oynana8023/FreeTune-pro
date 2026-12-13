@@ -277,21 +277,48 @@ export class SourceResolver {
         });
     }
 
+    /**
+     * 同一首歌同一档音质的并发请求合并成一个。
+     *
+     * 真机日志里同一时刻出现两条 `插件取链 成 1197ms`：当前槽与预热槽各发了一次完全相同的请求，
+     * 白花一次联网 + 把 p50 拉高一倍，两边的结果还各记一条 span。按 key 挂在同一个 promise 上即可。
+     * key 带上 allowSimilarFallback 与 preferredLocalPath——这两项不同结论可能不同，不能共用。
+     */
+    #inflight = new Map<string, Promise<SourceOutcome>>();
+
     async resolve(
         item: MusicItem,
         quality: QualityKey,
         opts?: ResolveOptions,
     ): Promise<SourceOutcome> {
+        const key = `${sourceCacheKey(item, quality)}|${
+            opts?.allowSimilarFallback === false ? 0 : 1
+        }|${opts?.preferredLocalPath ?? ""}`;
+        const running = this.#inflight.get(key);
+        if (running) {
+            return running;
+        }
         const startedAt = Date.now();
-        const outcome = await this.#resolveInner(item, quality, opts);
-        diagnostics.noteResolve({
-            ok: outcome.ok,
-            reason: outcome.ok ? undefined : outcome.reason,
-            vendor: vendorOfItem(item as any) ?? String(item.platform ?? ""),
-            title: `${item.title ?? ""} · ${item.artist ?? ""}`,
-            durationMs: Date.now() - startedAt,
-        });
-        return outcome;
+        const task = (async () => {
+            const outcome = await this.#resolveInner(item, quality, opts);
+            diagnostics.noteResolve({
+                ok: outcome.ok,
+                reason: outcome.ok ? undefined : outcome.reason,
+                vendor: vendorOfItem(item as any) ?? String(item.platform ?? ""),
+                title: `${item.title ?? ""} · ${item.artist ?? ""}`,
+                durationMs: Date.now() - startedAt,
+            });
+            return outcome;
+        })();
+        this.#inflight.set(key, task);
+        try {
+            return await task;
+        } finally {
+            // 只清自己挂上去那条：期间若已被替换（理论上不会），别误删别人的
+            if (this.#inflight.get(key) === task) {
+                this.#inflight.delete(key);
+            }
+        }
     }
 
     async #resolveInner(

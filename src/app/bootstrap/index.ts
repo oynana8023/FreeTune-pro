@@ -21,7 +21,7 @@ import { sessionLog } from '@/core/sessionLog';
 import { sessionLyric } from '@/core/sessionLyric';
 import { sleepTimer } from '@/core/sleepTimer';
 import { openGate } from '@/ft/core/gates';
-import { markBoot } from '@/ft/core/perfBaseline';
+import { markBoot, markStage } from '@/ft/core/perfBaseline';
 import { pushCookieToPlugin } from '@/ft/extensions/kugouLite';
 import { readCookie } from '@/ft/extensions/kugouLite/api';
 import Toast from '@/ft/utils/toast';
@@ -54,6 +54,7 @@ export async function bootstrap(): Promise<void> {
     // 基线第一件事：钉住「JS 已可运行」的时刻，后面首页挂载才有时差可算
     markBoot();
     assembleContainer();
+    markStage('app.assemble');
     // 紧跟装配：errorLog 此时才存在。更早的模块求值期异常本就不是 JS 处理器能接住的
     installErrorHandlers();
     // 首个 await 前同步恢复主题并建立订阅，避免首屏先画默认主题；文件对账由内部后台启动
@@ -72,6 +73,7 @@ export async function bootstrap(): Promise<void> {
     // 后者是电池优化/后台联网限制的典型形态（前台同一首秒开），值得回前台后弹一次直达闸门。
     let bgResolveFailStreak = 0;
     let batteryGatePending = false;
+    markStage('app.syncBoot');
     AppState.addEventListener('change', next => {
         if (next !== 'active' || !batteryGatePending) {
             return;

@@ -22,6 +22,25 @@ export function markBoot(): void {
     bootLogged = true;
 }
 
+/**
+ * 启动分段：从 BOOT_AT 起算、每个阶段只记一次。
+ * 1712ms 这种总量数字只会告诉人「慢」，分段才告诉人「慢在哪一步」——装配 / 主题 / 语言 / 插件装载。
+ */
+const stagedOnce = new Set<string>();
+
+export function markStage(stage: string): void {
+    if (stagedOnce.has(stage)) return;
+    stagedOnce.add(stage);
+    diagnostics.record({
+        layer: 'L4',
+        owner: 'app',
+        stage,
+        status: 'ok',
+        durationMs: Date.now() - BOOT_AT,
+        attempts: 1,
+    });
+}
+
 /** 首页首次挂载调用：只记一次，重复挂载（返回首页）不污染基线 */
 export function markHomeReady(): void {
     if (homeLogged) return;
