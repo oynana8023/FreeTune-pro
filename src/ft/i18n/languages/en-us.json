@@ -1218,5 +1218,6 @@
   "newAlbum.sourceEmpty": "This source returned no albums · tap to retry",
   "newAlbum.sourceError": "This source is unavailable · tap to retry",
   "diag.chainSwitch": "Daily archive · tap date to switch",
-  "perf.sheet": "Detail open → first cover"
+  "perf.sheet": "Detail open → first cover",
+  "perf.stage": "Boot stages"
 }

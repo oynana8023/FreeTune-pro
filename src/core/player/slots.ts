@@ -102,6 +102,11 @@ export interface SlotControllerDeps {
  */
 let SLOT_SEQ = 0;
 
+/** 当前已发到的号：诊断用，能一眼看出「账本是不是重新起号了」 */
+export function slotSeqNow(): number {
+    return SLOT_SEQ;
+}
+
 export function allocSlotId(): number {
     SLOT_SEQ += 1;
     return SLOT_SEQ;
@@ -524,7 +529,7 @@ export class SlotController {
             // 记 info 而非 error：真错误由下面的取源失败本身表达，别让自愈把失败率算脏
             sessionLog.record(
                 'player',
-                `取源对账兜底(slotId=${String(audioItem.slotId)}) 原生回带旧号，按其曲目自解：${orphanItem.title} · id=${orphanItem.id} · 账本 current=${String(this.#current?.slotId)} next=${String(this.#next?.slotId)}`,
+                `取源对账兜底(slotId=${String(audioItem.slotId)}) 原生回带旧号，按其曲目自解：${orphanItem.title} · id=${orphanItem.id} · 账本 current=${String(this.#current?.slotId)} next=${String(this.#next?.slotId)} · 发号=${String(slotSeqNow())}`,
             );
         }
         let outcome: Awaited<ReturnType<SourceResolver['resolve']>>;
@@ -836,6 +841,12 @@ export class SlotController {
             );
         } catch (e) {
             // 桥 reject（malformed 等）→ 回滚账本，UI / native 仍指旧曲
+            sessionLog.record(
+                'error',
+                `装槽回滚：${item.title ?? ''} · slotId=${String(current.slotId)} · 原因=${String(
+                    (e as Error)?.message ?? e,
+                )} · 回滚到 current=${String(prevCurrent?.slotId)} next=${String(prevNext?.slotId)}`,
+            );
             this.#current = prevCurrent;
             this.#next = prevNext;
             this.#intent = isStoppedRejection(e) ? 'stopped' : prevIntent;

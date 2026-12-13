@@ -90,6 +90,9 @@ function percentile(list: number[], p: number): number | null {
 export interface PerfBaseline {
     /** 本次启动到首页可用的毫秒数；还没到首页时为 null */
     bootMs: number | null;
+    /** 启动分段：JS 可运行 → 装配完成，→ 同步启动完成（只认本次运行） */
+    assembleMs: number | null;
+    syncBootMs: number | null;
     /** 近期切歌出声的样本数 / p50 / p95 */
     audioSamples: number;
     audioP50: number | null;
@@ -98,19 +101,38 @@ export interface PerfBaseline {
     sheetMs: number | null;
 }
 
-/** 汇总当前的基线数字：本次会话 span + 上次运行归档，样本少时也能看出趋势 */
+/**
+ * 汇总基线的口径：**切歌出声只认本次运行**。
+ *
+ * 上一版把归档 span 一起并进样本，结果一条历史坏样本（预热槽计时错）在 p95 上永久驻留三天——
+ * 0.0.46 修了计时，界面上的 199542ms 却一动不动，等于让人怀疑修复没生效。
+ * 归档仍可用于首屏、首图这类「只取最新一条」的数字，参与排序统计的样本必须限定本进程。
+ */
 export function perfBaseline(): PerfBaseline {
     const spans = [
         ...diagnostics.getRecentSpans(300),
         ...diagnostics.getArchivedSpans(),
     ];
     const boot = spans.filter(s => s.stage === 'app.firstFrame').at(-1);
+    const assemble = spans.filter(s => s.stage === 'app.assemble').at(-1);
+    const syncBoot = spans.filter(s => s.stage === 'app.syncBoot').at(-1);
     const audio = spans
-        .filter(s => s.stage === 'player.firstAudio' && s.durationMs >= 0)
+        .filter(
+            s =>
+                s.stage === 'player.firstAudio' &&
+                s.durationMs >= 0 &&
+                // 本进程内产生的：BOOT_AT 之后再记的 span
+                s.at >= BOOT_AT &&
+                // 超过 30s 的「切歌耗时」已经不是切歌了，是等失败/等超时，混进 p95 只会
+                // 把真正的卡顿掩盖掉；单独看链路卡即可
+                s.durationMs <= 30_000,
+        )
         .map(s => s.durationMs);
     const sheet = spans.filter(s => s.stage === 'sheet.firstImage').at(-1);
     return {
         bootMs: boot ? boot.durationMs : null,
+        assembleMs: assemble ? assemble.durationMs : null,
+        syncBootMs: syncBoot ? syncBoot.durationMs : null,
         audioSamples: audio.length,
         audioP50: percentile(audio, 50),
         audioP95: percentile(audio, 95),

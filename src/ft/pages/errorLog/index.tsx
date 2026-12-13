@@ -322,6 +322,19 @@ export default function SessionLogPage() {
                                     {`${t('perf.boot')}: ${perf.bootMs}ms`}
                                 </ThemeText>
                             ) : null}
+                            {perf.assembleMs !== null || perf.syncBootMs !== null ? (
+                                <ThemeText
+                                    fontSize="description"
+                                    style={[
+                                        styles.diagLine,
+                                        { color: palette.textSecondary },
+                                    ]}
+                                >
+                                    {`${t('perf.stage')}: 装配 ${
+                                        perf.assembleMs ?? '-'
+                                    }ms · 同步启动 ${perf.syncBootMs ?? '-'}ms`}
+                                </ThemeText>
+                            ) : null}
                             {perf.sheetMs !== null ? (
                                 <ThemeText
                                     fontSize="description"

@@ -1218,5 +1218,6 @@
   "newAlbum.sourceEmpty": "该源暂时没有新碟 · 点按重试",
   "newAlbum.sourceError": "该源暂时不可用 · 点按重试",
   "diag.chainSwitch": "按天归档 · 点日期切换",
-  "perf.sheet": "进详情页到首图"
+  "perf.sheet": "进详情页到首图",
+  "perf.stage": "启动分段"
 }
