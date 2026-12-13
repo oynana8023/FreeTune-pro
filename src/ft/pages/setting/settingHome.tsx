@@ -72,6 +72,12 @@ export default function SettingHome() {
 
     const otherEntries: ISettingEntry[] = [
         {
+            key: "diagnostics",
+            icon: "crosshair",
+            title: t("errorLog.title"),
+            onPress: () => navigate(ROUTE_PATH.ERROR_LOG),
+        },
+        {
             key: "backup",
             icon: "circle-stack",
             title: t("sidebar.backupAndResume"),

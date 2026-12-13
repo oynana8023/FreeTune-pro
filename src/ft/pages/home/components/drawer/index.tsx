@@ -74,6 +74,13 @@ function HomeDrawer(props: any) {
 
     const otherSetting: ISettingOptions[] = [
         {
+            icon: "crosshair",
+            title: t("errorLog.title"),
+            onPress: () => {
+                navigate(ROUTE_PATH.ERROR_LOG);
+            },
+        },
+        {
             icon: "circle-stack",
             title: t("sidebar.backupAndResume"),
             onPress: () => {

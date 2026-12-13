@@ -3,7 +3,6 @@ import Divider from "@ft/base/divider";
 import ThemeText from "@ft/base/themeText";
 import useOrientation from "@ft/hooks/useOrientation";
 import { useI18N } from "@ft/i18n";
-import { ROUTE_PATH, useNavigate } from "@ft/router";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import Toast from "@ft/utils/toast";
 import React from "react";
@@ -19,7 +18,6 @@ import DeviceInfo from "react-native-device-info";
 export default function AboutSetting() {
     const { t } = useI18N();
     const orientation = useOrientation();
-    const navigate = useNavigate();
 
     return (
         <View
@@ -63,12 +61,6 @@ export default function AboutSetting() {
                     </ThemeText>
                     {"\n"}
                     {t("about.upstreamBody")}
-                </ThemeText>
-
-                <ThemeText
-                    style={style.content}
-                    onPress={() => navigate(ROUTE_PATH.ERROR_LOG)}>
-                    {t("errorLog.title")}
                 </ThemeText>
 
                 <ThemeText
