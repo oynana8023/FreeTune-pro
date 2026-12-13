@@ -234,9 +234,15 @@ export async function bootstrap(): Promise<void> {
     syncCustomNotificationButtons();
     // 桌面小部件歌词卡：订阅歌词内容（放 lyric.setup 之后，订阅即回放当前句）；Android-only，内部按平台守卫
     appWidget.setup();
-    // 下载：初始化引擎 + 清上次进程残留的 `.part`
-    // 放最后：它要扫盘，不该拖住前面那些用户能直接感知的初始化；内部恒 resolve
-    await download.setup();
+    /*
+     * 下载初始化：引擎 + 扫盘清上次进程残留的 `.part`。
+     * 扫盘是纯 I/O，做在启动关键路径上会直接顶掉首帧；反正用户不可能在首页第一帧就点下载，
+     * 于是推到首帧之后（1.2s 定时器；没有用 InteractionManager，RN 新版已不导出它）。
+     * 失败照旧不挡启动。
+     */
+    setTimeout(() => {
+        void download.setup().catch(() => undefined);
+    }, 1200);
 
     // 插件自动更新：开关开且距上次满一天才跑，全程静默；不 await，纯后台（内部恒 resolve）
     pluginManager.autoUpdate();
