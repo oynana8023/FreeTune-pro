@@ -2,6 +2,7 @@ import { RequestStateCode } from "@ft/tokens/commonConst";
 import { useEffect, useRef, useState } from "react";
 
 import PluginManager from "@/compat/pluginManager";
+import { sessionLog } from "@/core/sessionLog";
 
 export default function useTopListDetail(
     topListItem: IMusic.IMusicSheetItemBase | null,
@@ -47,6 +48,31 @@ export default function useTopListDetail(
                 throw new Error();
             }
             const currentPage = pageRef.current;
+            const list = result.musicList ?? [];
+            // 「共 100 首」却一首都没取到：这是插件/路由的错，不是「榜单本来就空」。
+            // 真机上出现过这种假空态，用户只能读到「什么都没有呀~」，看不出该怪谁。
+            // 所以不进 FINISHED（那会变成「确实没有」的空态），进 ERROR 让页面给重试，
+            // 同时把榜单 rawId 与插件名记进会话日志，下一次能从日志直接定位是哪张卡。
+            if (
+                currentPage === 1 &&
+                list.length === 0 &&
+                ((result.topListItem?.worksNum ?? topListItem.worksNum ?? 0) > 0)
+            ) {
+                sessionLog.record(
+                    'error',
+                    `榜单详情空列表：${topListItem.title ?? ''} · rawId=${String(topListItem.id ?? '')} · 插件=${plugin?.name ?? pluginHash} · 声明 ${String(result.topListItem?.worksNum ?? topListItem.worksNum)} 首`,
+                );
+                setMergedTopListItem(
+                    prev =>
+                        ({
+                            ...prev,
+                            ...result.topListItem,
+                            musicList: [],
+                        } as IMusic.IMusicSheetItem),
+                );
+                setRequestState(RequestStateCode.ERROR);
+                return;
+            }
             setMergedTopListItem(
                 prev =>
                     ({
