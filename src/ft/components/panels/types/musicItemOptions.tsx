@@ -146,6 +146,9 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
             icon: "album-outline",
             title: t("panel.musicItemOptions.sharePoster"),
             onPress: () => {
+                // 必须先收面板：海报页是不透明全屏页，面板留在上面会盖住它，
+                // 用户点「保存/分享」时被挡住的正是这些按钮（真机上就是这么撞上的）
+                hidePanel();
                 navigate(ROUTE_PATH.POSTER_EDITOR, { musicItem });
             },
         },

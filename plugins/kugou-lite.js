@@ -1394,6 +1394,15 @@ async function neLyricFallback(musicItem) {
 async function getLyric(musicItem) {
     const hash = String(musicItem.rawId || "").toLowerCase();
     /*
+     * QQ 曲目：rawId 是 QQ 的 songmid，长得像 hash 但不是酷狗 hash。
+     * 以前拿它去打酷狗歌词接口必然三连空（签名接口 / 匿名库 / download），
+     * 白等 10s 才轮到网易云。QQ 的歌在本插件里本来就播不了，
+     * 换源后真正出声的多半是网易云，所以歌词直接按「歌名+歌手」去网易云找。
+     */
+    if (vendorOf(musicItem) === "qq") {
+        return neLyricFallback(musicItem);
+    }
+    /*
      * 网易云来的曲目 rawId 就是纯数字 id，拿去当酷狗 hash 查必然查空，
      * 于是「能播放却没歌词」——前缀能认出来就别绕酷狗。
      */
@@ -2249,7 +2258,12 @@ async function getRecommendPlaylistsByTag(tag, page) {
 /** 评论区跟着播放源走：网易云源放歌就看网易云评论，酷狗源放歌看酷狗评论，取不到再互相兜底 */
 async function getMusicComments(musicItem, page) {
     const { pf } = routeOf(musicItem);
-    const preferNetease = vendorOf(musicItem) === "netease" || !!(musicItem && musicItem.neId);
+    // QQ 曲目同理：酷狗评论接口要的是酷狗 mixsongid，拿 QQ 的 songmid 去查只会报错，
+    // 直接按歌名+歌手走网易云评论（换源后出声的就是它，评论也该跟着它）
+    const preferNetease =
+        vendorOf(musicItem) === "netease" ||
+        vendorOf(musicItem) === "qq" ||
+        !!(musicItem && musicItem.neId);
     if (preferNetease) {
         const ne = await neComments(musicItem, page);
         if (ne) {
@@ -2782,7 +2796,7 @@ let CHECKIN_CACHE = { date: "", ok: false, message: "", at: 0 };
 
 module.exports = {
     platform: "kugou-lite",
-    version: "3.3.3",
+    version: "3.3.4",
     author: "FreeTune",
     description: "夏风Pro 3.0（并行取数/快速失败）：酷狗概念版首选 + 网易云严格同名兜底；榜单/新碟/推荐歌单可三平台（酷狗·网易云·QQ）切换，播放只走酷狗→网易云",
     defaultSearchType: "music",

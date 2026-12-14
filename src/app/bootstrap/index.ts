@@ -86,6 +86,8 @@ export async function bootstrap(): Promise<void> {
 
     // 播放失败按需弹提示（并非所有错误码都提示用户）；app 生命周期常驻订阅
     let lastSkipToastAt = 0;
+    /** 取源失败 Toast 的最后一次时间：同一首在兜底链上会连报多次，按窗口合并 */
+    let lastSourceToastAt = 0;
     player.subscribeError(error => {
         if (error.code === 'cellularBlocked') {
             // 流量拦截：不能只弹一句「已关闭移动网络播放」，用户不知道开关在哪。
@@ -117,6 +119,17 @@ export async function bootstrap(): Promise<void> {
             const key = autoSkipped
                 ? 'feedback.playback.sourceSkipped'
                 : 'feedback.playback.sourceUnavailable';
+            /*
+             * 同一首歌在兜底链上会失败好几次（QQ 无能力 → 酷狗搜不到 → 网易云没版权），
+             * 每次失败以前都弹一条，用户一口气看到 2~3 条「取不到音源」。
+             * 现在按时间窗合并：窗口内只弹第一条，后续静默（播放条上的「!」仍会更新，
+             * 用户想看明细随时能点进去）。
+             */
+            const now0 = Date.now();
+            if (now0 - lastSourceToastAt < 25_000) {
+                return;
+            }
+            lastSourceToastAt = now0;
             // 连续坏源会每首弹一次（后台连跳 5 首就是 5 条），自动跳过档 10s 内只提示一次
             if (autoSkipped) {
                 const now = Date.now();
