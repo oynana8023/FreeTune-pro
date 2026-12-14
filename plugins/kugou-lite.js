@@ -1416,93 +1416,110 @@ async function neLyricFallback(musicItem) {
     return neLyricById(hit.id);
 }
 
-/** 匿名歌词候选是否就是这首歌：hash 相同最硬，否则标题+时长要对得上 */
-function kgLyricCandidateFits(candidate, musicItem) {
+/** 酷狗歌词候选是否就是这一首：标题整串 + 歌手 + 时长（8s 容差）三道都要过 */
+function kgLyricFitsSong(candidate, musicItem) {
     const c = candidate || {};
-    const hash = String(musicItem.rawId || "").toLowerCase();
-    if (c.hash && hash && String(c.hash).toLowerCase() === hash) return true;
-    const ct = neNorm(c.songname || c.title || "");
-    const tt = neNorm(musicItem.title || "");
-    if (!ct || !tt || ct !== tt) return false;
+    const song = neNorm(String(c.song || c.songname || c.title || ""));
+    const title = neNorm(String(musicItem.title || ""));
+    if (!song || !title || song !== title) return false;
+    const singer = neNorm(String(c.singer || ""));
+    const artist = neNorm(String(musicItem.artist || ""));
+    if (!singer || !artist) return false;
+    if (!(singer === artist || singer.indexOf(artist) >= 0 || artist.indexOf(singer) >= 0)) {
+        return false;
+    }
     const cd = Number(c.duration || 0);
     const td = Number(musicItem.duration || 0);
     if (cd > 0 && td > 0) {
-        const cdSec = cd > 3600 ? cd / 1000 : cd;
-        const tdSec = td > 3600 ? td / 1000 : td;
-        if (Math.abs(cdSec - tdSec) > 8) return false;
+        const a = cd > 3600 ? cd / 1000 : cd;
+        const b = td > 3600 ? td / 1000 : td;
+        if (Math.abs(a - b) > 8) return false;
     }
     return true;
 }
 
-async function getLyric(musicItem) {
-    const hash = String(musicItem.rawId || "").toLowerCase();
-    /*
-     * QQ 曲目：rawId 是 QQ 的 songmid，长得像 hash 但不是酷狗 hash。
-     * 以前拿它去打酷狗歌词接口必然三连空（签名接口 / 匿名库 / download），
-     * 白等 10s 才轮到网易云。QQ 的歌在本插件里本来就播不了，
-     * 换源后真正出声的多半是网易云，所以歌词直接按「歌名+歌手」去网易云找。
-     */
-    if (vendorOf(musicItem) === "qq") {
-        return neLyricFallback(musicItem);
-    }
-    /*
-     * 网易云来的曲目 rawId 就是纯数字 id，拿去当酷狗 hash 查必然查空，
-     * 于是「能播放却没歌词」——前缀能认出来就别绕酷狗。
-     */
-    if (/^(?:netease|ne_song):/i.test(String(musicItem.id || ""))) {
-        const neHit = await neLyricFallback(musicItem);
-        if (neHit) return neHit;
-    }
-    // 没有酷狗 hash（QQ / 网易云的歌）→ 直接走网易云歌词
-    if (!hash) {
-        return neLyricFallback(musicItem);
-    }
-    // 先走签名接口（有登录态时最准）
+/** 下载酷狗歌词：content 是 base64，走 decodeURIComponent 才能正确处理多字节 */
+async function kgLyricDownload(id, accesskey) {
+    const detail = await axios({
+        url: "https://lyrics.kugou.com/download",
+        method: "GET",
+        params: { ver: 1, client: "pc", id, accesskey, fmt: "lrc", charset: "utf8" },
+        timeout: 10_000,
+    });
+    const content = detail.data && detail.data.content;
+    if (!content) return null;
+    const text = CryptoJS.enc.Base64.parse(content).toString(CryptoJS.enc.Utf8);
+    return text && text.trim() ? { rawLrc: text } : null;
+}
+
+/**
+ * 酷狗匿名歌词（lyrics.kugou.com，不吃登录态）
+ *
+ * 以前 keyword 传空串、只靠 hash 过滤；hash 对不上时就取候选第一条，
+ * 于是可能拿到别人的词。现在按「歌名 + 歌手」检索，并逐条核对标题/歌手/时长，
+ * 一条都对不上就返回 null（没词就是没词，不拿别人的词来凑）。
+ */
+async function kgLyricAnonymous(musicItem) {
     try {
-        const data = await request("/v1/search/lyric", {
-            params: { keyword: "duration=1", hash, album_audio_id: musicItem.albumAudioId || 0 },
-            headers: { "x-router": "complexsearch.kugou.com" },
-        });
-        const candidates = (data.data && data.data.candidates) || [];
-        const first = candidates.find(item => item.lyric) || {};
-        const lyric = String(first.lyric || "").replace(/^.*\[id:\$\d+\]\s*/i, "");
-        if (lyric.trim()) {
-            return { rawLrc: lyric };
-        }
-    } catch {
-        // 落到匿名歌词库
-    }
-    // 兜底：lyrics.kugou.com 匿名接口（不需要签名，也不吃登录态）
-    try {
+        const keyword = `${String(musicItem.title || "").trim()} ${String(musicItem.artist || "").trim()}`.trim();
         const search = await axios({
             url: "https://lyrics.kugou.com/search",
             method: "GET",
-            params: { ver: 1, man: "yes", client: "pc", keyword: "", duration: musicItem.duration || 0, hash },
+            params: {
+                ver: 1,
+                man: "yes",
+                client: "pc",
+                keyword,
+                duration: Number(musicItem.duration || 0),
+            },
             timeout: 10_000,
+            validateStatus: () => true,
         });
         const list = (search.data && search.data.candidates) || [];
-        // 匿名接口按 keyword="" 检索，候选里可能混进别的歌；只认 hash 相同或标题+时长对得上的
-        const pick = list.find(c => kgLyricCandidateFits(c, musicItem)) || null;
-        if (!pick) {
-            return neLyricFallback(musicItem);
-        }
-        const detail = await axios({
-            url: "https://lyrics.kugou.com/download",
-            method: "GET",
-            params: { ver: 1, client: "pc", id: pick.id, accesskey: pick.accesskey, fmt: "lrc", charset: "utf8" },
-            timeout: 10_000,
-        });
-        const content = detail.data && detail.data.content;
-        if (!content) {
-            return neLyricFallback(musicItem);
-        }
-        // UTF-8 的 base64：走 RN 自带 atob 会乱码，这里用 decodeURIComponent 处理多字节
-        const text = CryptoJS.enc.Base64.parse(content).toString(CryptoJS.enc.Utf8);
-        if (text && text.trim()) return { rawLrc: text };
-        return neLyricFallback(musicItem);
-    } catch {
+        const pick = list.find(c => kgLyricFitsSong(c, musicItem)) || null;
+        if (!pick) return null;
+        return await kgLyricDownload(pick.id, pick.accesskey);
+    } catch (e) {
+        return null;
+    }
+}
+
+/**
+ * 歌词只从「这首歌实际是从哪儿播的」那个平台取。
+ *
+ * 用户口径：用酷狗播就在酷狗取词，用网易云播就用网易云的词；取不到就显示「暂无歌词」，
+ * 绝不跨平台拿别的歌的词顶上（那是「唱的这首、显示那首」的直接来源）。
+ */
+async function getLyric(musicItem) {
+    const raw = String((musicItem && musicItem.id) || "");
+    const vendor = vendorOf(musicItem);
+    // 网易云：按 id 直取；id 不可用时在同一平台内按歌名+歌手严格找回
+    if (vendor === "netease" || /^(?:netease|ne_song):/i.test(raw)) {
         return neLyricFallback(musicItem);
     }
+    // QQ 不是播放源：它的歌不可能在响，给它配词只会配错
+    if (vendor === "qq") {
+        return null;
+    }
+    // 酷狗：有 hash 先走签名接口（登录态下最准），再走匿名歌名检索
+    const hash = String(musicItem.rawId || "").toLowerCase();
+    if (hash) {
+        try {
+            const data = await request("/v1/search/lyric", {
+                params: { keyword: "duration=1", hash, album_audio_id: musicItem.albumAudioId || 0 },
+                headers: { "x-router": "complexsearch.kugou.com" },
+            });
+            const candidates = (data.data && data.data.candidates) || [];
+            const first = candidates.find(item => item.lyric) || {};
+            const lyric = String(first.lyric || "").replace(/^.*\[id:\$\d+\]\s*/i, "");
+            if (lyric.trim()) {
+                return { rawLrc: lyric };
+            }
+        } catch {
+            /* 落到匿名检索 */
+        }
+    }
+    return kgLyricAnonymous(musicItem);
 }
 
 async function getMusicInfo(musicItem) {
@@ -2853,7 +2870,7 @@ let CHECKIN_CACHE = { date: "", ok: false, message: "", at: 0 };
 
 module.exports = {
     platform: "kugou-lite",
-    version: "3.3.6",
+    version: "3.4.0",
     author: "FreeTune",
     description: "夏风Pro 3.0（并行取数/快速失败）：酷狗概念版首选 + 网易云严格同名兜底；榜单/新碟/推荐歌单可三平台（酷狗·网易云·QQ）切换，播放只走酷狗→网易云",
     defaultSearchType: "music",

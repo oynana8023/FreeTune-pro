@@ -544,7 +544,7 @@ export class SourceResolver {
             if (levelMs >= 800) {
                 sessionLog.record(
                     'player',
-                    `链路 ${level} ${ok ? '成' : '败'} ${String(levelMs)}ms`,
+                    `链路 ${level} ${ok ? '成' : '败'} ${String(levelMs)}ms · ${item.title}`,
                 );
             }
             diagnostics.record({
@@ -815,7 +815,7 @@ export class SourceResolver {
                 if (ms >= 800) {
                     sessionLog.record(
                         'player',
-                        `插件取链 ${status === 'ok' ? '成' : '败'} ${String(ms)}ms · ${plugin.platform} · ${quality}`,
+                        `插件取链 ${status === 'ok' ? '成' : '败'} ${String(ms)}ms · ${plugin.platform} · ${quality} · ${item.title}`,
                     );
                 }
             };

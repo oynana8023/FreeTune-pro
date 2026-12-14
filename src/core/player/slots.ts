@@ -146,6 +146,17 @@ export class SlotController {
     readonly #cellularBlockedSlots = new Set<number>();
     /** 预取拉源失败的次曲 load（slotId）：原生切过去会复用这次失败、不再拉源，故切歌换新身份、晋升后的 E_RESOLVE 重拉一次 */
     readonly #prefetchFailedSlots = new Set<number>();
+
+    /**
+     * 刚交付的源（按 cacheKey 记 5 秒）：
+     * 真机上出现过同一次启动对同一首歌连发两次取源（原生连续 load 两次），
+     * 第二条把缓存里同一份 URL 再解析一遍、又写一条「出声」日志——白耗一次网络，
+     * 日志也自相矛盾。这层短命记录负责把第二次直接合流。
+     */
+    readonly #recentDeliveries = new Map<
+        string,
+        { at: number; source: AudioSource; slotId?: number }
+    >();
     /** 出错延迟跳的取消句柄（可取消：用户命令 / 暂停 / seek / dispose 时取消） */
     #skipAbort: AbortController | null = null;
     /**
@@ -497,6 +508,19 @@ export class SlotController {
      * 内嵌封面事件全按 slotId 找槽——号一直对不上，这些事件就一直是丢的。
      * 因此命中同一首歌时不只要认出来，还要把号贴回去，让账本重新与原生对齐。
      */
+    /** 记下刚交付的源，5 秒内的重复请求直接复用它（避免同一首歌被连解析两次） */
+    #rememberDelivery(key: string, source: AudioSource, slotId?: number): void {
+        const now = Date.now();
+        this.#recentDeliveries.set(key, { at: now, source, slotId });
+        if (this.#recentDeliveries.size > 32) {
+            for (const [k, v] of this.#recentDeliveries) {
+                if (now - v.at > 5000) {
+                    this.#recentDeliveries.delete(k);
+                }
+            }
+        }
+    }
+
     #restampSlot(slot: Slot, audioItem: AudioItem): void {
         if (typeof audioItem.slotId === 'number') {
             bumpSlotFloor(audioItem.slotId);
@@ -569,6 +593,22 @@ export class SlotController {
         const targetQuality = match
             ? match.slot.quality
             : (this.#current?.quality ?? ('standard' as Slot['quality']));
+        const deliveryKey = `${String(audioItem.cacheKey ?? `${audioItem.platform}:${audioItem.id}`)}@${targetQuality}`;
+        const recent = this.#recentDeliveries.get(deliveryKey);
+        // 必须是「同一个槽」的第二次拉源才算重复：单曲循环的下一轮是同一首、但换了 slotId，
+        // 那是独立的一次播放，不能被上一轮的结果顶掉（否则临时文件 / 音质选择会串）
+        if (
+            recent &&
+            recent.slotId !== undefined &&
+            recent.slotId === audioItem.slotId &&
+            Date.now() - recent.at <= 5000
+        ) {
+            sessionLog.record(
+                'player',
+                `重复取源已合并：${targetItem.title ?? '--'} · 距上次 ${String(Date.now() - recent.at)}ms`,
+            );
+            return recent.source;
+        }
         try {
             outcome = await this.#resolver.resolve(
                 targetItem,
@@ -620,19 +660,30 @@ export class SlotController {
             ...(resolved.originId ? { itemId: resolved.originId } : {}),
             ...(resolved.originExact === false ? { exact: false } : {}),
         });
-        if (resolved.swapped && resolved.originSource) {
-            // 让诊断页能直接读到「这条是别人家兜的」，不必再翻链路卡
+        /*
+         * 出声一律留痕（不只换源时）。
+         * 以前只有 swapped 才写一行，于是「自己家的源」那段是黑盒：
+         * 切歌 500ms 还是 800ms，完全不知道花在取链还是解码上。
+         * 现在两种情况都写，并带上本次取源用时与 id，日志能自己说明白。
+         */
+        {
+            const origin = resolved.originSource ?? String(targetItem.platform ?? '') ?? 'unknown';
+            const ms = Date.now() - startedAt;
             sessionLog.record(
                 'player',
-                `换源出声：${targetItem.title ?? '--'} · 由 ${resolved.originSource} 提供`,
+                resolved.swapped && resolved.originSource
+                    ? `换源出声：${targetItem.title ?? '--'} · 由 ${origin} 提供 · ${String(ms)}ms`
+                    : `直连出声：${targetItem.title ?? '--'} · ${origin} · ${String(ms)}ms`,
             );
         }
         const builtType = audioItem.streamType ?? StreamType.Progressive;
         if (!match) {
             // 无账本可对：直接把拿到的源交回原生，不做「重发该槽」的死循环
-            return resolved.approximate
+            const out = resolved.approximate
                 ? { ...resolved.source, cacheByKey: false }
                 : resolved.source;
+            this.#rememberDelivery(deliveryKey, out, audioItem.slotId);
+            return out;
         }
         if (resolved.streamType !== builtType) {
             sessionLog.record(
@@ -646,9 +697,11 @@ export class SlotController {
             return null;
         }
         // 实际资源与槽的 cacheKey 不精确对应：告诉原生别按 cacheKey 分桶，免得不同文件的字节拼进同一桶
-        return resolved.approximate
+        const delivered = resolved.approximate
             ? { ...resolved.source, cacheByKey: false }
             : resolved.source;
+        this.#rememberDelivery(deliveryKey, delivered, audioItem.slotId);
+        return delivered;
     };
 
     /** 一首自然播完：native 已把 next 晋升为 current，照回带的 promoted 对账 + 补新 next */
@@ -1527,7 +1580,7 @@ export class SlotController {
                 // 成功也要留痕：否则「切歌仍然慢」时无法判断是预热没做、还是预热做了但没命中
                 sessionLog.record(
                     'player',
-                    `预热次曲 成 ${String(Date.now() - startedAt)}ms${outcome.source?.originSource && outcome.source.swapped ? ` · 由 ${outcome.source.originSource} 兜底` : ''} · ${next.item.title}`,
+                    `预热次曲 ${Date.now() - startedAt <= 3 ? '命中缓存' : `成 ${String(Date.now() - startedAt)}ms`}${outcome.source?.originSource && outcome.source.swapped ? ` · 由 ${outcome.source.originSource} 兜底` : ''} · ${next.item.title}`,
                 );
             }
         } catch {

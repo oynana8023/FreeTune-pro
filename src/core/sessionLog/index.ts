@@ -54,6 +54,8 @@ export class SessionLog {
             return;
         }
         this.record('app', '会话开始');
+        /** 上一次进入 buffering 的时刻；0 表示当前没在缓冲 */
+        let bufferingAt = 0;
         const { player, playlist, config } = deps;
         this.#unsubs.push(
             player.subscribeCurrentMusic(item => {
@@ -62,11 +64,37 @@ export class SessionLog {
                     item ? `当前曲目：${describe(item)}` : '当前曲目：无',
                 );
             }),
-            player.subscribePlaybackState(state =>
-                this.record('player', `播放状态：${state}`),
-            ),
+            player.subscribePlaybackState(state => {
+                /*
+                 * 缓冲要带信息才算数：光记「buffering」看不出是开头等首帧还是播到一半断流。
+                 * 这里记「播到第几秒」，恢复时再记停了几毫秒——用户说的「播一下卡一下」
+                 * 才能对应到具体位置与时长。
+                 */
+                if (state === 'buffering') {
+                    const pos = player.getProgress().position;
+                    this.record(
+                        'player',
+                        `播放状态：buffering（播到 ${(Number(pos) || 0).toFixed(1)}s）`,
+                    );
+                    bufferingAt = Date.now();
+                    return;
+                }
+                if (bufferingAt && state === 'playing') {
+                    this.record(
+                        'player',
+                        `缓冲结束：停了 ${String(Date.now() - bufferingAt)}ms`,
+                    );
+                    bufferingAt = 0;
+                }
+                this.record('player', `播放状态：${state}`);
+            }),
             player.subscribeQueue(queue =>
-                this.record('player', `队列变化：${queue.length} 首`),
+                this.record(
+                    'player',
+                    `队列变化：${queue.length} 首 · 当前第 ${String(
+                        player.getCurrentIndex() + 1,
+                    )} 首`,
+                ),
             ),
             player.subscribeError(error =>
                 this.record(

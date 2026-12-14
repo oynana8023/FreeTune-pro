@@ -3,7 +3,8 @@
  * 取词优先用户手动关联的歌词，否则走当前歌所属插件（本地歌经 localPlugin 同一条）；解析走 parser（纯计算）
  * 插件词经 fileStore 的文件缓存，命中即不联网——离线仍有词，插件失效后听过的歌也还留着
  */
-import { effectiveSourceItem } from '@/core/player/originAtom';
+import { effectiveSourceItem, isApproximateSource } from '@/core/player/originAtom';
+import { sessionLog } from '@/core/sessionLog';
 import { withTimeout } from '@/infra/timer';
 import {
     isSameMediaRef,
@@ -314,13 +315,14 @@ export class Lyric implements ILyric {
             return null;
         }
         const deadline = Date.now() + AUTO_SEARCH_BUDGET_MS;
-        const sources = this.#pluginManager
-            .getSearchablePlugins('lyric')
-            .filter(
-                plugin =>
-                    plugin.platform !== item.platform &&
-                    plugin.supportedMethods.has('getLyric'),
-            );
+        /*
+         * 只在**同一个插件**里再搜一次：用酷狗播就只查酷狗，用网易云播就只查网易云。
+         * 以前这里排除了本源、专门去别的平台搜——那正是「拿别的歌的词顶替」的来源，
+         * 用户口径很明确：没有就是没有。
+         */
+        const owner = this.#pluginForLyric(item);
+        const sources =
+            owner && owner.supportedMethods.has('getLyric') ? [owner] : [];
         for (const plugin of sources) {
             if (!this.#canContinueAutoSearch(generation)) {
                 return null;
@@ -447,6 +449,17 @@ export class Lyric implements ILyric {
          * 严格同曲才替换身份，相似歌兜底猜出来的 id 不用（会拿到别的版本的词）。
          */
         const item = effectiveSourceItem(rawItem);
+        /*
+         * 近似曲（换源时只找到「像」的另一首）：用户听到的和条目不是同一首歌，
+         * 这时给词必然是错的，直接当作没词，并说明原因。
+         */
+        if (isApproximateSource()) {
+            sessionLog.record(
+                'player',
+                `歌词：无 · 当前为近似匹配音源（非同一首），不取词 · ${String(rawItem.title ?? '')}`,
+            );
+            return null;
+        }
         const cached = await readCachedLyric(item);
         if (cached.kind === 'hit') {
             return cached.text;
@@ -454,10 +467,14 @@ export class Lyric implements ILyric {
         if (cached.kind === 'none') {
             return null;
         }
-        const plugin = this.#pluginManager.getByMediaItem(item);
+        const plugin = this.#pluginForLyric(item);
         // 插件不在或不支持取词：这不是「这首没词」，不记负缓存
         // （也避免为此懒编译整个插件）
         if (!plugin?.supportedMethods.has('getLyric')) {
+            sessionLog.record(
+                'player',
+                `歌词：无 · 没有能取词的插件（${String(item.platform)} / ${String(item.id)}）`,
+            );
             return null;
         }
         let raw: RawLyric | null;
@@ -472,12 +489,46 @@ export class Lyric implements ILyric {
         }
         const text = toStoredText(raw);
         if (!text) {
+            sessionLog.record(
+                'player',
+                `歌词：无 · ${String(item.platform)} 上这首没有可解析的词（${String(item.title ?? '')} · id=${String(item.id)}）`,
+            );
             await writeCachedMiss(item);
             return null;
         }
+        sessionLog.record(
+            'player',
+            `歌词：命中 · ${String(item.platform)} · id=${String(item.id)} · ${String(item.title ?? '')}`,
+        );
         // 写缓存失败不能连累这次取词——词已经拿到了，落不了盘只是下次再请求一遍
         await writeCachedLyric(item, text).catch(() => undefined);
         return text;
+    }
+
+    /**
+     * 取词该找哪个插件
+     *
+     * 换源后条目来自 A 平台（如 QQ 列表）、但实际是 B 平台的 id（`netease:<id>`）在播，
+     * 只按 platform 找会找不到插件——而词恰好只有那个插件能取。
+     * 顺序：按曲目所属平台 → 按 id 前缀 → 任何声明了 getLyric 的插件（当前只有夏风Pro 一家，
+     * 它内部自己按前缀分流，不回落到别的平台去「借词」）。
+     */
+    #pluginForLyric(item: MusicItem) {
+        const byMedia = this.#pluginManager.getByMediaItem(item);
+        if (byMedia?.supportedMethods.has('getLyric')) {
+            return byMedia;
+        }
+        const idText = String(item.id ?? '');
+        const prefix = idText.includes(':') ? idText.slice(0, idText.indexOf(':')) : '';
+        if (prefix) {
+            const byPrefix = this.#pluginManager.getByPlatform(prefix);
+            if (byPrefix?.supportedMethods.has('getLyric')) {
+                return byPrefix;
+            }
+        }
+        return this.#pluginManager
+            .getSearchablePlugins('lyric')
+            .find(plugin => plugin.supportedMethods.has('getLyric'));
     }
 
     #handleProgress = (progress: Progress): void => {

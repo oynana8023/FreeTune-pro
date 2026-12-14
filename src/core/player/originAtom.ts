@@ -44,6 +44,16 @@ export function setSourceOrigin(
  *
  * 只在 id 属于严格同曲（exact !== false）时替换；相似歌兜底猜出来的 id 不能当身份用。
  */
+/**
+ * 当前出声是不是「近似曲」（换源时只找到相似而非同一首）。
+ *
+ * 这种时候音频本身就是另一首歌，词/评论都不该给——给了就是「唱的这首、显示那首」。
+ */
+export function isApproximateSource(): boolean {
+    const origin = readLatest(sourceOriginAtom);
+    return origin?.swapped === true && origin.exact === false;
+}
+
 export function effectiveSourceItem(item: MusicItem): MusicItem {
     const origin = readLatest(sourceOriginAtom);
     if (!origin?.swapped || !origin.itemId || origin.exact === false) {

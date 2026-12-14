@@ -1,3 +1,4 @@
+import { setSourceOrigin } from '@/core/player/originAtom';
 import { atomStore } from '@/utils/atomStore';
 import { mediaKey } from '@/utils/media';
 
@@ -152,6 +153,15 @@ function makeHarness(
         supportedMethods: new Set(supportsLyric ? ['getLyric'] : []),
         methods: { getLyric: pluginGetLyric },
     } as unknown as Plugin;
+    /*
+     * 自动搜索现在只在「本源插件」内进行（跨平台取词被禁止：用酷狗播就只查酷狗）。
+     * 测试里把第一个 searchSource 的 search 挂到本源插件上，模拟「同一个插件既能搜也能取词」。
+     */
+    const ownerSearch = options.searchSources?.[0]?.search;
+    if (ownerSearch && supportsLyric) {
+        (currentPlugin.supportedMethods as Set<string>).add('search');
+        (currentPlugin.methods as Record<string, any>).search = ownerSearch;
+    }
     const searchPlugins = (options.searchSources ?? []).map(
         source =>
             ({
@@ -620,6 +630,21 @@ describe('Lyric 管理器', () => {
     });
 });
 
+describe('近似匹配音源', () => {
+    it('换源到近似曲（非同一首）时不取词，直接当没词', async () => {
+        const h = makeHarness(async () => ({ rawLrc: '[00:01.00]别人的词' }));
+        setSourceOrigin({ origin: 'netease', swapped: true, itemId: '999', exact: false });
+        try {
+            h.setCurrent(music('1'));
+            await flush();
+            expect(h.pluginGetLyric).not.toHaveBeenCalled();
+            expect(atomStore.get(lyricAtom).status).toBe('unavailable');
+        } finally {
+            setSourceOrigin(null);
+        }
+    });
+});
+
 describe('歌词自动搜索', () => {
     const target = searchableMusic('p', 'target', '同一首歌', '目标歌手');
 
@@ -648,44 +673,40 @@ describe('歌词自动搜索', () => {
         expect(atomStore.get(lyricAtom).lines[0]?.text).toBe('direct');
     });
 
-    it('按源顺序继续尝试，拒绝错歌并在同标题候选中用歌手择优', async () => {
-        const wrongSearch = jest.fn(async () => ({
-            data: [searchableMusic('wrong', 'wrong', '完全不同', '目标歌手')],
-        }));
-        const goodSearch = jest.fn(async () => ({
+    it('同一插件内严格择优：同名不同人一律拒绝，只认歌手对得上那条', async () => {
+        const search = jest.fn(async () => ({
             data: [
-                searchableMusic('good', 'other-artist', '同一首歌', '别人'),
-                searchableMusic('good', 'match', '同一首歌', '目标歌手'),
+                searchableMusic('p', 'x', '完全不同', '目标歌手'),
+                searchableMusic('p', 'other-artist', '同一首歌', '别人'),
+                searchableMusic('p', 'match', '同一首歌', '目标歌手'),
             ],
         }));
-        const goodGetLyric = jest.fn(async (item: MusicItem) => ({
-            rawLrc: `[00:01.00]${item.id}`,
-        }));
-        const h = makeHarness(async () => null, true, {
-            autoSearch: true,
-            searchSources: [
-                {
-                    platform: 'wrong',
-                    search: wrongSearch,
-                    getLyric: jest.fn(),
-                },
-                {
-                    platform: 'good',
-                    search: goodSearch,
-                    getLyric: goodGetLyric,
-                },
-            ],
-        });
+        const h = makeHarness(
+            // 本源先取不到（返回 null），自动搜索才接手；命中候选后再回本源取词
+            async (item: MusicItem) =>
+                item.id === 'match' ? { rawLrc: '[00:01.00]match' } : null,
+            true,
+            {
+                autoSearch: true,
+                searchSources: [
+                    {
+                        platform: 'p',
+                        search,
+                        getLyric: jest.fn(async () => null),
+                    },
+                ],
+            },
+        );
 
         h.setCurrent(target);
         await flush();
 
-        expect(wrongSearch).toHaveBeenCalledWith('同一首歌', 1, 'lyric');
-        expect(goodSearch).toHaveBeenCalled();
-        expect(goodGetLyric.mock.calls[0]?.[0]?.id).toBe('match');
+        expect(search).toHaveBeenCalledWith('同一首歌', 1, 'lyric');
+        // 命中的那条要回本源插件再取词（同一平台内部，不跨源）
+        expect(h.pluginGetLyric.mock.calls[1]?.[0]?.id).toBe('match');
         expect(atomStore.get(lyricAtom).lines[0]?.text).toBe('match');
         expect(mockWriteCache).toHaveBeenCalledWith(
-            expect.objectContaining({ platform: 'good', id: 'match' }),
+            expect.objectContaining({ platform: 'p', id: 'match' }),
             { rawLrc: '[00:01.00]match' },
         );
         expect(h.getStored(target)).toBeUndefined();
