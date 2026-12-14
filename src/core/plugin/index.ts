@@ -283,11 +283,27 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
         // 订阅清单 → 展开成插件 url 列表批量装。后缀是 .json 的一律按清单读；
         // 不是 .json 的也先嗅一眼内容——订阅地址并不都以 .json 结尾（接口式地址、短链），
         // 把清单当 JS 编译只会报一个让人摸不着头脑的「解析失败」
-        const manifestUrls = this.#parsePluginUrls(text);
+        // 清单里的相对 file 要按清单自身目录拼成绝对地址，所以把来源 url 传进去
+        const manifestUrls = this.#parsePluginUrls(text, url);
         if (this.#isJsonSource(url) || manifestUrls !== null) {
             if (manifestUrls === null) {
+                sessionLog.action(
+                    'plugin',
+                    '订阅清单不可用',
+                    `${url} · 既不是 {plugins:[{url}]} 也不是 {packages:[{file|url}]}`,
+                    'fail',
+                );
                 return [{ ok: false, reason: 'invalid' }];
             }
+            if (manifestUrls.length === 0) {
+                sessionLog.action('plugin', '订阅清单是空的', url, 'fail');
+                return [];
+            }
+            sessionLog.action(
+                'plugin',
+                '订阅清单展开',
+                `${url} · ${String(manifestUrls.length)} 个插件`,
+            );
             return this.#installMany(
                 manifestUrls.map(pluginUrl => ({ url: pluginUrl })),
             );
@@ -1418,17 +1434,45 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
      * 解析订阅清单 JSON：{ plugins: [{ url }] } → url 列表
      * 不是 JSON、或 JSON 里没有 plugins 数组，都返 null（= 这不是一份清单）；空数组是合法的空清单
      */
-    #parsePluginUrls(jsonText: string): string[] | null {
-        const data = safeParse<{ plugins?: unknown[] }>(jsonText);
-        if (data === undefined || !Array.isArray(data?.plugins)) {
+    #parsePluginUrls(jsonText: string, baseUrl?: string): string[] | null {
+        const data = safeParse<{
+            plugins?: unknown[];
+            packages?: unknown[];
+        }>(jsonText);
+        if (data === undefined) {
             return null;
         }
-        // 清单来自网络：只收非空字符串地址，数字 / 对象等脏条目直接略过
-        return data.plugins.flatMap(entry => {
-            const url = (entry as { url?: unknown } | null)?.url;
-            const trimmed = typeof url === 'string' ? url.trim() : '';
-            return trimmed ? [trimmed] : [];
-        });
+        const pick = (
+            list: unknown[],
+            field: 'url' | 'file',
+        ): string[] =>
+            list.flatMap(entry => {
+                const raw = (entry as Record<string, unknown> | null)?.[field];
+                const trimmed = typeof raw === 'string' ? raw.trim() : '';
+                return trimmed ? [this.#resolveEntryUrl(trimmed, baseUrl)] : [];
+            });
+        // schema 2 清单（packages + file）优先：这是我们自己文档里的格式，也是仓库实际在用的
+        if (Array.isArray(data.packages)) {
+            return pick(data.packages, 'file').concat(
+                pick(data.packages, 'url'),
+            );
+        }
+        if (Array.isArray(data.plugins)) {
+            return pick(data.plugins, 'url');
+        }
+        return null;
+    }
+
+    /** 清单条目 → 绝对地址：绝对 URL 原样用，相对 file 按清单所在目录拼 */
+    #resolveEntryUrl(raw: string, baseUrl?: string): string {
+        if (/^https?:\/\//i.test(raw) || raw.startsWith('data:')) {
+            return raw;
+        }
+        if (!baseUrl || !/^http/i.test(baseUrl)) {
+            return raw;
+        }
+        const slash = baseUrl.split(/[?#]/)[0]?.lastIndexOf('/') ?? -1;
+        return slash > 0 ? `${baseUrl.slice(0, slash + 1)}${raw}` : raw;
     }
 
     /** 插件要求的 App 版本 vs 当前 App；不满足=true（范围非法则宽容返 false） */

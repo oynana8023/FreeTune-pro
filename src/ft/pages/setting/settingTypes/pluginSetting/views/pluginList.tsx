@@ -311,6 +311,13 @@ export default function PluginList() {
                         } else {
                             failResults.push(result[0]);
                         }
+                    } else {
+                        // 清单解析成 0 个插件：以前这里静默跳过，用户只看到「订阅完了没反应」
+                        failResults.push({
+                            success: false,
+                            message: t("toast.subscriptionInvalid"),
+                            pluginUrl: item.url,
+                        });
                     }
                 }
             } else {
@@ -526,7 +533,38 @@ async function installPluginFromUrl(
              *      }]
              * }
              */
-            urls = (jsonFile?.plugins ?? []).map((_: any) => _.url);
+            /**
+             * 两种清单都要认：
+             * 1) 老的 { plugins: [{ url }] }
+             * 2) 我们文档 / 仓库在用的 schema 2 { packages: [{ file }] }（file 相对清单目录）
+             * 只认第一种是这次「订阅完什么都没装」的根因：清单被当成空列表，一个都没装
+             */
+            const base = inputUrl.split(/[?#]/)[0] ?? inputUrl;
+            const dir = base.slice(0, base.lastIndexOf("/") + 1);
+            const resolve = (raw: unknown): string => {
+                const value = typeof raw === "string" ? raw.trim() : "";
+                if (!value) {
+                    return "";
+                }
+                if (/^https?:\/\//i.test(value)) {
+                    return value;
+                }
+                return dir ? dir + value : value;
+            };
+            const packages = Array.isArray(jsonFile?.packages)
+                ? jsonFile.packages
+                : undefined;
+            if (packages) {
+                urls = packages
+                    .flatMap((entry: any) => [resolve(entry?.file), resolve(entry?.url)])
+                    .filter((url: string, index: number, all: string[]) =>
+                        Boolean(url) && all.indexOf(url) === index,
+                    );
+            } else {
+                urls = (jsonFile?.plugins ?? [])
+                    .map((_: any) => resolve(_?.url))
+                    .filter(Boolean);
+            }
         } else {
             urls = [inputUrl];
         }
