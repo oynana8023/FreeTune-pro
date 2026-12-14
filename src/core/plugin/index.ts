@@ -7,6 +7,7 @@ import axios from 'axios';
 import { compareVersions, satisfies } from 'compare-versions';
 import CryptoJS from 'crypto-js';
 
+import { sessionLog } from '@/core/sessionLog';
 import { pluginEngineVersion } from '@/infra/device';
 import { delay } from '@/infra/timer';
 import { safeParse } from '@/utils/json';
@@ -195,6 +196,21 @@ function withoutUndefined<T extends object>(value: T): Partial<T> {
     ) as Partial<T>;
 }
 
+/** 一串安装/更新结果压成一行：成功几个、失败原因分别是什么 */
+function summarizeInstall(results: readonly InstallResult[]): string {
+    if (results.length === 0) {
+        return '没有可更新的插件（都没有更新源）';
+    }
+    const ok = results.filter(result => result.ok).length;
+    const failed = results.filter(result => !result.ok);
+    const reasons = Array.from(
+        new Set(failed.map(result => (result.ok ? '' : result.reason))),
+    );
+    return `${String(ok)}/${String(results.length)} 成功${
+        reasons.length > 0 ? ` · 失败原因：${reasons.join('、')}` : ''
+    }`;
+}
+
 export class PluginManager implements IPluginManager, IPluginTransfer {
     readonly #config: IConfig;
     readonly #store = new PluginSourceStore();
@@ -244,8 +260,23 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
 
     async installFromUrl(url: string): Promise<InstallResult[]> {
         await this.#ready;
+        sessionLog.action('plugin', '从网络安装插件', url);
         const fetched = await this.#fetchSource(url);
         if (!fetched.ok) {
+            sessionLog.action(
+                'plugin',
+                '从网络安装失败',
+                `${url} · ${fetched.reason}${
+                    fetched.reason === 'network' && fetched.detail
+                        ? `（${fetched.detail.kind}${
+                              fetched.detail.kind === 'status'
+                                  ? ` ${String(fetched.detail.status)}`
+                                  : ''
+                          }）`
+                        : ''
+                }`,
+                'fail',
+            );
             return [fetched];
         }
         const text = fetched.source;
@@ -782,23 +813,47 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
 
     async update(platform: string): Promise<InstallResult> {
         await this.#ready;
+        sessionLog.action('plugin', '更新插件', platform);
         const plugin = this.getByPlatform(platform);
         const [result] = plugin ? await this.#updatePlugins([plugin]) : [];
-        return result ?? { ok: false, reason: 'invalid' };
+        const out = result ?? { ok: false, reason: 'invalid' as const };
+        sessionLog.action(
+            'plugin',
+            '更新插件结果',
+            `${platform} · ${out.ok ? 'ok' : out.reason}`,
+            out.ok ? 'ok' : 'fail',
+        );
+        return out;
     }
 
     async updateAll(): Promise<InstallResult[]> {
         await this.#ready;
-        return this.#updatePlugins(this.getAll());
+        sessionLog.action('plugin', '更新全部插件', `共 ${String(this.getAll().length)} 个`);
+        const results = await this.#updatePlugins(this.getAll());
+        sessionLog.action(
+            'plugin',
+            '更新全部插件结果',
+            summarizeInstall(results),
+            results.every(result => result.ok) ? 'ok' : 'fail',
+        );
+        return results;
     }
 
     /** 更新选中的插件：仅重装有更新源的选中项，无源的静默跳过 */
     async updateMany(platforms: string[]): Promise<InstallResult[]> {
         await this.#ready;
+        sessionLog.action('plugin', '更新选中插件', platforms.join(', '));
         const selected = new Set(platforms);
-        return this.#updatePlugins(
+        const results = await this.#updatePlugins(
             this.getAll().filter(plugin => selected.has(plugin.platform)),
         );
+        sessionLog.action(
+            'plugin',
+            '更新选中插件结果',
+            summarizeInstall(results),
+            results.every(result => result.ok) ? 'ok' : 'fail',
+        );
+        return results;
     }
 
     /**

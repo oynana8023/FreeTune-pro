@@ -6,6 +6,7 @@
  */
 import { AppState, type AppStateStatus } from 'react-native';
 
+import { describeMedia, sessionLog } from '@/core/sessionLog';
 import { delay } from '@/infra/timer';
 import {
     audioEngine,
@@ -197,26 +198,51 @@ export class Player implements IPlayer {
     async play(item?: MusicItem, options?: PlayOptions): Promise<void> {
         // 所有命令先执行幂等的 setup，确保引擎就绪且会话恢复完成，避免用户命令与恢复过程竞态
         await this.setup();
-        if (item) {
-            if (!this.#queue.has(item)) {
-                this.#queue.append([item]);
-                this.#commitQueue();
+        const target = item ?? this.#currentMusic ?? this.#queue.at(0);
+        sessionLog.action('player', '播放', describeMedia(target));
+        try {
+            if (item) {
+                if (!this.#queue.has(item)) {
+                    this.#queue.append([item]);
+                    this.#commitQueue();
+                }
+                await this.#slots.play(item, options);
+                sessionLog.action(
+                    'player',
+                    '播放请求已下发',
+                    describeMedia(item),
+                    'ok',
+                );
+                return;
             }
-            await this.#slots.play(item, options);
-            return;
-        }
-        if (this.#currentMusic) {
-            await this.#slots.resume();
-            return;
-        }
-        const first = this.#queue.at(0);
-        if (first) {
-            await this.#slots.play(first);
+            if (this.#currentMusic) {
+                await this.#slots.resume();
+                sessionLog.action(
+                    'player',
+                    '继续播放',
+                    describeMedia(this.#currentMusic),
+                    'ok',
+                );
+                return;
+            }
+            if (target) {
+                await this.#slots.play(target);
+            }
+            sessionLog.action('player', '播放请求已下发', describeMedia(target), 'ok');
+        } catch (error) {
+            sessionLog.action(
+                'player',
+                '播放失败',
+                `${describeMedia(target)} · ${String((error as Error)?.message ?? error)}`,
+                'fail',
+            );
+            throw error;
         }
     }
 
     async pause(): Promise<void> {
         await this.setup();
+        sessionLog.action('player', '暂停', describeMedia(this.#currentMusic));
         return this.#slots.pause();
     }
 
@@ -229,16 +255,23 @@ export class Player implements IPlayer {
 
     async skipToNext(): Promise<void> {
         await this.setup();
+        sessionLog.action('player', '下一首', describeMedia(this.#currentMusic));
         return this.#slots.skipToNext();
     }
 
     async skipToPrevious(): Promise<void> {
         await this.setup();
+        sessionLog.action('player', '上一首', describeMedia(this.#currentMusic));
         return this.#slots.skipToPrevious();
     }
 
     async seekTo(seconds: number): Promise<void> {
         await this.setup();
+        sessionLog.action(
+            'player',
+            '拖动进度',
+            `${describeMedia(this.#currentMusic)} · ${String(Math.round(seconds))}s`,
+        );
         await this.#seekTo(seconds);
     }
 

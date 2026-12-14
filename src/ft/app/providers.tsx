@@ -22,6 +22,8 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { ReduceMotion, ReducedMotionConfig } from "react-native-reanimated";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { sessionLog } from "@/core/sessionLog";
+
 
 /** server-state 基线：推荐/榜单等易变结果由各自 useQuery 覆盖 staleTime */
 const queryClient = new QueryClient({
@@ -55,9 +57,12 @@ export function Providers({ children }: { children: ReactNode }) {
                         <NavigationContainer
                             ref={navigationRef}
                             theme={theme}
-                            onStateChange={state =>
-                                setCurrentRoute(focusedRouteName(state))
-                            }>
+                            onStateChange={state => {
+                                const route = focusedRouteName(state);
+                                setCurrentRoute(route);
+                                // 页面跳转也算一次「操作」，出问题时可回放用户点到了哪里
+                                sessionLog.action('ui', '进入页面', route);
+                            }}>
                             {children}
                         </NavigationContainer>
                         <BackGuard />

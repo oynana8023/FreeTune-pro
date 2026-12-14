@@ -219,6 +219,12 @@ export default function HomeBody() {
                         onRefreshDone={onSectionDone}
                     />
                 ) : null}
+                {showAlbum ? (
+                    <AlbumSection
+                        refreshToken={refreshToken}
+                        onRefreshDone={onSectionDone}
+                    />
+                ) : null}
                 {showSheets ? (
                     <SheetsSection
                         refreshToken={refreshToken}
@@ -227,12 +233,6 @@ export default function HomeBody() {
                 ) : null}
                 {showTop ? (
                     <TopListSection
-                        refreshToken={refreshToken}
-                        onRefreshDone={onSectionDone}
-                    />
-                ) : null}
-                {showAlbum ? (
-                    <AlbumSection
                         refreshToken={refreshToken}
                         onRefreshDone={onSectionDone}
                     />

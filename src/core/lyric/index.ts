@@ -3,7 +3,10 @@
  * 取词优先用户手动关联的歌词，否则走当前歌所属插件（本地歌经 localPlugin 同一条）；解析走 parser（纯计算）
  * 插件词经 fileStore 的文件缓存，命中即不联网——离线仍有词，插件失效后听过的歌也还留着
  */
-import { effectiveSourceItem, isApproximateSource } from '@/core/player/originAtom';
+import {
+    effectiveSourceItem,
+    isApproximateSource,
+} from '@/core/player/originAtom';
 import { sessionLog } from '@/core/sessionLog';
 import { withTimeout } from '@/infra/timer';
 import {
@@ -138,6 +141,22 @@ function searchMetadataChanged(
         normalizeMatchText(previous.artist) !==
             normalizeMatchText(current.artist)
     );
+}
+
+/** 日志用：歌名 - 歌手 · 平台:id(rawId) · 时长。取不到词时要能一眼看出是哪首 */
+function describeItem(item: MusicItem): string {
+    const parts = [
+        `${String(item.title ?? '未知曲名')} - ${String(item.artist ?? '未知歌手')}`,
+        `${String(item.platform ?? '?')}:${String(item.id ?? '?')}`,
+    ];
+    if (item.rawId) {
+        parts.push(`raw=${String(item.rawId)}`);
+    }
+    const duration = Number(item.duration);
+    if (Number.isFinite(duration) && duration > 0) {
+        parts.push(`${String(Math.round(duration))}s`);
+    }
+    return parts.join(' · ');
 }
 
 export class Lyric implements ILyric {
@@ -465,6 +484,10 @@ export class Lyric implements ILyric {
             return cached.text;
         }
         if (cached.kind === 'none') {
+            sessionLog.record(
+                'player',
+                `歌词：无 · 命中了「没词」缓存（24h 内不再请求）· ${describeItem(item)}`,
+            );
             return null;
         }
         const plugin = this.#pluginForLyric(item);
@@ -473,32 +496,43 @@ export class Lyric implements ILyric {
         if (!plugin?.supportedMethods.has('getLyric')) {
             sessionLog.record(
                 'player',
-                `歌词：无 · 没有能取词的插件（${String(item.platform)} / ${String(item.id)}）`,
+                `歌词：无 · 没有能取词的插件（${describeItem(item)}）· 已装插件里没有声明 getLyric 的`,
             );
             return null;
         }
+        const startedAt = Date.now();
         let raw: RawLyric | null;
         try {
             raw = await withTimeout(
                 plugin.methods.getLyric(item),
                 LYRIC_FETCH_TIMEOUT_MS,
             );
-        } catch {
+        } catch (error) {
             // 网络失败 / 插件出错 / 超时：暂时性的，不记负缓存
+            sessionLog.record(
+                'player',
+                `歌词：请求失败 · ${describeItem(item)} · 插件 ${String(plugin.platform)} · ${String(
+                    (error as Error)?.message ?? error,
+                )} · 用时 ${String(Date.now() - startedAt)}ms（这类失败会重试，不写没词缓存）`,
+            );
             return null;
         }
         const text = toStoredText(raw);
         if (!text) {
             sessionLog.record(
                 'player',
-                `歌词：无 · ${String(item.platform)} 上这首没有可解析的词（${String(item.title ?? '')} · id=${String(item.id)}）`,
+                `歌词：无 · ${describeItem(item)} · 插件 ${String(plugin.platform)} 返回 ${
+                    raw ? '空歌词（rawLrc 为空串/格式不可解析）' : 'null（该平台没有这首的词）'
+                } · 用时 ${String(Date.now() - startedAt)}ms`,
             );
             await writeCachedMiss(item);
             return null;
         }
         sessionLog.record(
             'player',
-            `歌词：命中 · ${String(item.platform)} · id=${String(item.id)} · ${String(item.title ?? '')}`,
+            `歌词：命中 · ${describeItem(item)} · 插件 ${String(plugin.platform)} · ${String(
+                ((text as { rawLrc?: string }).rawLrc ?? '').split('\n').length,
+            )} 行 · 用时 ${String(Date.now() - startedAt)}ms`,
         );
         // 写缓存失败不能连累这次取词——词已经拿到了，落不了盘只是下次再请求一遍
         await writeCachedLyric(item, text).catch(() => undefined);

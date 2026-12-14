@@ -68,7 +68,7 @@ export function sanitizeDisplayText<T>(input: T): T {
         !/[&\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff\u3000\u00a0]/.test(
             input,
         ) &&
-        !/  /.test(input)
+        !/ {2}/.test(input)
     ) {
         return input;
     }

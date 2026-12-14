@@ -3,6 +3,7 @@
  * #summaries/#starred 是命令侧的内存镜像；store atoms 是发布给 React 的响应式读模型
  * 写入经串行链、MMKV 成功才发布；setup 恒 resolve，迁移失败或 index 损坏都进 degraded 只读
  */
+import { describeMedia, sessionLog } from '@/core/sessionLog';
 import {
     getOrCreateMMKV,
     getStoreVersion,
@@ -626,10 +627,18 @@ export class Playlist
     }
 
     toggleFavorite(item: MusicItem): Promise<boolean> {
-        return this.#enqueue(() =>
+        return this.#enqueue(async () => {
             // 当前态在队列内读：放到入队前读会让连点两次拿到同一个旧值，只翻转一次
-            this.#applyFavorite(item, !this.#favorite.has(item)),
-        );
+            const next = !this.#favorite.has(item);
+            const done = await this.#applyFavorite(item, next);
+            sessionLog.action(
+                'playlist',
+                next ? '收藏' : '取消收藏',
+                describeMedia(item),
+                'ok',
+            );
+            return done;
+        });
     }
 
     /**
@@ -637,7 +646,16 @@ export class Playlist
      * 一次点击被投递多次也只会收敛到同一目标，不会来回翻
      */
     setFavorite(item: MusicItem, favorited: boolean): Promise<boolean> {
-        return this.#enqueue(() => this.#applyFavorite(item, favorited));
+        return this.#enqueue(async () => {
+            const done = await this.#applyFavorite(item, favorited);
+            sessionLog.action(
+                'playlist',
+                favorited ? '收藏' : '取消收藏',
+                `${describeMedia(item)} · 按指定态`,
+                'ok',
+            );
+            return done;
+        });
     }
 
     #applyFavorite(item: MusicItem, favorited: boolean): boolean {

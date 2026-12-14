@@ -36,6 +36,28 @@ export interface SessionLogReportMeta {
     platform?: string;
 }
 
+/** 曲目一句话描述：歌名 - 歌手 · 平台:id。日志里到处要用，统一口径 */
+export function describeMedia(
+    item?:
+        | {
+              title?: string;
+              artist?: string;
+              platform?: string;
+              id?: string | number;
+              rawId?: string;
+          }
+        | null,
+): string {
+    if (!item) {
+        return '无曲目';
+    }
+    const title = item.title ? String(item.title) : '未知曲名';
+    const artist = item.artist ? String(item.artist) : '未知歌手';
+    const platform = item.platform ? String(item.platform) : '未知平台';
+    const id = String(item.rawId ?? item.id ?? '');
+    return `${title} - ${artist} · ${platform}${id ? `:${id}` : ''}`;
+}
+
 /** 队列内容指纹：只认 platform+id，顺序也算（同一首重排要能看出来） */
 function queueSignature(queue: readonly MusicItem[]): string {
     return queue
@@ -172,6 +194,24 @@ export class SessionLog {
         );
         // 不再监听前后台：日志只活在进程里，切后台不清空（进程被杀后自然消失）
         this.#appStateSub = null;
+    }
+
+    /**
+     * 通用「操作」记录：谁点了什么、对哪首歌、结果如何。统一格式便于 grep：
+     *   操作：播放 · 稻香 - 周杰伦 · netease:1 → 成功
+     */
+    action(
+        category: string,
+        name: string,
+        detail?: string,
+        result?: 'ok' | 'fail',
+    ): void {
+        const tail =
+            result === 'ok' ? ' → 成功' : result === 'fail' ? ' → 失败' : '';
+        this.record(
+            category,
+            `操作：${name}${detail ? ` · ${detail}` : ''}${tail}`,
+        );
     }
 
     record(tag: string, message: string): void {
