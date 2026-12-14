@@ -52,6 +52,18 @@ export type CacheLookup =
     | { kind: 'none' }
     | { kind: 'absent' };
 
+/**
+ * 歌词缓存代次：缓存键里带这一版号，换了取词/匹配逻辑就 +1，
+ * 上一版存下来的错词（比如换源后被别首歌的词顶替过的）自然失效，
+ * 不会继续服务旧错误结果；旧文件由 LRU 淘汰清理。
+ */
+const CACHE_EPOCH = 'v2';
+
+/** 插件词缓存键：在原摘要上掺代次，逻辑升级后旧键自然查不到 */
+function cacheHash(ref: MediaRef): string {
+    return mediaHash({ platform: ref.platform, id: `${CACHE_EPOCH}:${ref.id}` } as MediaRef);
+}
+
 /** 正文文件名：64 位十六进制摘要 + .json */
 const TEXT_NAME = /^[0-9a-f]{64}\.json$/;
 /** 负缓存标记名：同名摘要 + .none，内容为空、只用 mtime 记时间 */
@@ -180,7 +192,7 @@ export function deleteCustomLyric(ref: MediaRef): Promise<void> {
  * 用写入时间排序会把「常听但很久以前缓存的歌」当成最冷的先淘汰
  */
 export async function readCachedLyric(ref: MediaRef): Promise<CacheLookup> {
-    const hash = mediaHash(ref);
+    const hash = cacheHash(ref);
     const textPath = `${CACHE_DIR}/${hash}.json`;
     const result = await readText(textPath);
     if (result.status === 'ok') {
@@ -211,7 +223,7 @@ export async function writeCachedLyric(
     ref: MediaRef,
     text: LyricText,
 ): Promise<void> {
-    const hash = mediaHash(ref);
+    const hash = cacheHash(ref);
     await writeText(CACHE_DIR, `${hash}.json`, text);
     await removeQuietly(`${CACHE_DIR}/${hash}.none`);
 }
@@ -224,7 +236,7 @@ export async function writeCachedLyric(
  * 整体 best-effort：记不上负缓存只是下次多请求一次，不值得打断取词
  */
 export async function writeCachedMiss(ref: MediaRef): Promise<void> {
-    const hash = mediaHash(ref);
+    const hash = cacheHash(ref);
     try {
         await ensureDir(CACHE_DIR);
         await writeFile(`${CACHE_DIR}/${hash}.none`, '', 'utf8');

@@ -435,8 +435,10 @@ class Diagnostics {
             `总计 ${s.total} 条，失败 ${s.failures} 条｜网络 ${s.byOwner.network}｜源站 ${s.byOwner.source}｜插件 ${s.byOwner.plugin}｜软件 ${s.byOwner.app}`,
         );
         if (s.byPlugin.length) {
+            // 「涉及」而不是「插件失败」：这些失败里多数是源站无源/版权（owner=source），
+            // 只是由哪个插件报出来的。写成「插件失败」会与上面「插件 0」自相矛盾。
             lines.push(
-                `插件失败：${s.byPlugin.map(p => `${p.plugin}(${p.count})`).join("、")}`,
+                `涉及插件：${s.byPlugin.map(p => `${p.plugin}(${p.count})`).join("、")}`,
             );
         }
         if (s.byVendor.length) {

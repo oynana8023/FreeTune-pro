@@ -7,6 +7,8 @@ import type { MediaRef, MusicItem, QualityKey } from '@/types';
 
 /** 相似曲目匹配：标题归一化编辑距离比例超过此值即拒绝，宁缺毋滥 */
 const SIMILAR_MATCH_DISTANCE_RATIO = 0.5;
+/** 歌词匹配允许的时长差（秒）：同曲不同源常见几秒误差，再大就当成别的版本 */
+const LYRIC_DURATION_TOLERANCE_SEC = 8;
 
 /** 编辑距离是 O(mn)，超过此长度的文本仅接受完整相等，避免不可信字段阻塞 JS */
 const MATCH_TEXT_MAX_LENGTH = 256;
@@ -225,6 +227,85 @@ export function pickSameSongStrict(
         }
     }
     return best;
+}
+
+/**
+ * 歌词用的严格匹配：**这首歌的歌词只能来自真的这首歌**。
+ *
+ * 用户明确说过：「没有歌词就是没有歌词，不要用别的歌的歌词来代替」。
+ * 以前歌词走的是 pickSimilarMusic，它的 tier 2 只比标题、不比歌手，于是
+ * 《风》（弦子）会被《风》（别人）的歌词顶替——同名不同人才是最常见的一类错词。
+ *
+ * 这里的门槛：
+ * 1) 标题必须整串相等（alias 与原名两者之一命中即可）；
+ * 2) 歌手必须对得上（本名全等 / 首个歌手相同 / 一方包含另一方且都不是一两个字）；
+ * 3) 双方时长都已知时差不超过 LYRIC_DURATION_TOLERANCE_SEC 秒。
+ * 任一条不满足就返回 null——宁可显示「暂无歌词」，也不显示别人的词。
+ */
+export function pickLyricSource(
+    target: MusicItem,
+    candidates: readonly MusicItem[],
+): MusicItem | null {
+    const targetTitle = normalizeMatchText(similarSearchTitle(target));
+    const targetRawTitle = normalizeMatchText(target.title);
+    const targetArtist = normalizeMatchText(target.artist);
+    if (!targetTitle || !targetArtist) {
+        return null;
+    }
+    const targetDuration = durationSeconds(target.duration);
+    let best: MusicItem | null = null;
+    let bestDelta = Infinity;
+    for (const candidate of candidates) {
+        const candidateTitle = normalizeMatchText(candidate.title);
+        if (candidateTitle !== targetTitle && candidateTitle !== targetRawTitle) {
+            continue;
+        }
+        if (!artistMatches(targetArtist, normalizeMatchText(candidate.artist))) {
+            continue;
+        }
+        const candidateDuration = durationSeconds(candidate.duration);
+        let delta = 0;
+        if (targetDuration > 0 && candidateDuration > 0) {
+            delta = Math.abs(targetDuration - candidateDuration);
+            if (delta > LYRIC_DURATION_TOLERANCE_SEC) {
+                continue;
+            }
+        }
+        if (delta < bestDelta) {
+            best = candidate;
+            bestDelta = delta;
+        }
+    }
+    return best;
+}
+
+/** 时长单位归一为秒：插件有的给秒、有的给毫秒，超过一小时的一律按毫秒折算 */
+function durationSeconds(value: unknown): number {
+    const raw = Number(value);
+    if (!Number.isFinite(raw) || raw <= 0) {
+        return 0;
+    }
+    return raw > 3600 ? raw / 1000 : raw;
+}
+
+ /** 歌手名是否指同一人：全等 / 首个歌手相同 / 一方包含另一方（短到两字以下不认包含，避免「风」匹配「风格」） */
+function artistMatches(a: string, b: string): boolean {
+    if (!a || !b) {
+        return false;
+    }
+    if (a === b) {
+        return true;
+    }
+    const first = (value: string) => value.split(/[、,，/&;；]/)[0] ?? '';
+    const fa = first(a);
+    const fb = first(b);
+    if (fa && fb && fa === fb) {
+        return true;
+    }
+    return (
+        (a.length >= 2 && b.length >= 2 && a.includes(b)) ||
+        (a.length >= 2 && b.length >= 2 && b.includes(a))
+    );
 }
 
 /**

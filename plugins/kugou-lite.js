@@ -1041,7 +1041,13 @@ function neSameSong(item, row) {
     const a = neArtistKey(item.artist);
     const singers = ((row.artists || row.ar || [])[0] || {}).name || row.artist || "";
     const b = neArtistKey(singers);
-    if (!a || !b) return true;
+    /*
+     * 两边歌手都要有：以前「有一边缺歌手就当同一首」放行了大量错配，
+     * 同名不同人的歌被认领成同一首，出来的歌词/音源是别人的——
+     * 用户原话是「没有就是没有，不要拿别的歌来替」。
+     * 缺歌手的一律不放行（微信/QQ 来路不明的条目本来就该谨慎）。
+     */
+    if (!a || !b) return false;
     return a === b || a.includes(b) || b.includes(a);
 }
 
@@ -1410,6 +1416,24 @@ async function neLyricFallback(musicItem) {
     return neLyricById(hit.id);
 }
 
+/** 匿名歌词候选是否就是这首歌：hash 相同最硬，否则标题+时长要对得上 */
+function kgLyricCandidateFits(candidate, musicItem) {
+    const c = candidate || {};
+    const hash = String(musicItem.rawId || "").toLowerCase();
+    if (c.hash && hash && String(c.hash).toLowerCase() === hash) return true;
+    const ct = neNorm(c.songname || c.title || "");
+    const tt = neNorm(musicItem.title || "");
+    if (!ct || !tt || ct !== tt) return false;
+    const cd = Number(c.duration || 0);
+    const td = Number(musicItem.duration || 0);
+    if (cd > 0 && td > 0) {
+        const cdSec = cd > 3600 ? cd / 1000 : cd;
+        const tdSec = td > 3600 ? td / 1000 : td;
+        if (Math.abs(cdSec - tdSec) > 8) return false;
+    }
+    return true;
+}
+
 async function getLyric(musicItem) {
     const hash = String(musicItem.rawId || "").toLowerCase();
     /*
@@ -1457,7 +1481,8 @@ async function getLyric(musicItem) {
             timeout: 10_000,
         });
         const list = (search.data && search.data.candidates) || [];
-        const pick = list[0];
+        // 匿名接口按 keyword="" 检索，候选里可能混进别的歌；只认 hash 相同或标题+时长对得上的
+        const pick = list.find(c => kgLyricCandidateFits(c, musicItem)) || null;
         if (!pick) {
             return neLyricFallback(musicItem);
         }
@@ -1516,6 +1541,13 @@ function qqCover(albumMid) {
     return `https://y.qq.com/music/photo_new/T002R300x300M000${albumMid}.jpg`;
 }
 
+/** QQ 榜单里没有歌曲列表的那几张（MV 榜）：只用于展示，不给「点进去听」的预期 */
+function isUnsupportedQqRank(top) {
+    const id = String((top && top.topId) || "");
+    const title = String((top && top.title) || "");
+    return id === "201" || /mv/i.test(title);
+}
+
 async function qqRankList() {
     const payload = {
         comm: { ct: 24, cv: 0 },
@@ -1541,8 +1573,14 @@ async function qqRankList() {
                 title: top.title || "QQ 榜单",
                 artist: group.groupName || "QQ音乐",
                 artwork: String(top.frontPicUrl || top.headPicUrl || "").replace(/^http:/, "https:"),
-                worksNum: Number(top.totalNum || 0),
-                description: top.updateType === 1 ? "每日更新" : "",
+                // MV 榜（topId=201）的歌单接口给不出歌曲列表，别声明 20 首再返回空，
+                // 那会被上层当成「插件出错」反复重试；这里直接标成不支持
+                worksNum: isUnsupportedQqRank(top) ? 0 : Number(top.totalNum || 0),
+                description: isUnsupportedQqRank(top)
+                    ? "MV 榜暂不支持（QQ 只提供 MV 数据）"
+                    : top.updateType === 1
+                      ? "每日更新"
+                      : "",
             });
         });
     });
@@ -2815,7 +2853,7 @@ let CHECKIN_CACHE = { date: "", ok: false, message: "", at: 0 };
 
 module.exports = {
     platform: "kugou-lite",
-    version: "3.3.5",
+    version: "3.3.6",
     author: "FreeTune",
     description: "夏风Pro 3.0（并行取数/快速失败）：酷狗概念版首选 + 网易云严格同名兜底；榜单/新碟/推荐歌单可三平台（酷狗·网易云·QQ）切换，播放只走酷狗→网易云",
     defaultSearchType: "music",

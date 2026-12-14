@@ -2,6 +2,7 @@ import {
     mediaHash,
     mediaKey,
     parseMediaKey,
+    pickLyricSource,
     pickSimilarMusic,
     similarSearchTitle,
 } from './media';
@@ -157,5 +158,64 @@ describe('pickSimilarMusic', () => {
 
         expect(pickSimilarMusic(song(long), [nearly])).toBeNull();
         expect(pickSimilarMusic(song(long), [nearly, exact])).toBe(exact);
+    });
+});
+
+describe('pickLyricSource（歌词严格匹配）', () => {
+    const song = (
+        title: string,
+        artist = '歌手',
+        duration = 240,
+        alias?: string,
+    ): MusicItem => ({ platform: 'demo', id: title, title, artist, album: '', artwork: '', duration, alias });
+
+    it('同名不同歌手一律不认：这是「唱别人的词」的主要来源', () => {
+        const target = song('风', '弦子');
+        const other = song('风', '别人');
+
+        expect(pickLyricSource(target, [other])).toBeNull();
+    });
+
+    it('标题+歌手都对才算命中', () => {
+        const target = song('年轮', '张碧晨');
+        const hit = song('年轮', '张碧晨');
+
+        expect(pickLyricSource(target, [hit])).toBe(hit);
+    });
+
+    it('歌手名单差异（A、B vs A）仍认', () => {
+        const target = song('年轮', '张碧晨');
+        const hit = song('年轮', '张碧晨、李荣浩');
+
+        expect(pickLyricSource(target, [hit])).toBe(hit);
+    });
+
+    it('标题只为近似（差一个字）不接受', () => {
+        const target = song('小半', '陈粒');
+        const near = song('小半夜', '陈粒');
+
+        expect(pickLyricSource(target, [near])).toBeNull();
+    });
+
+    it('时长差太远视为别的版本（现场/翻唱）', () => {
+        const target = song('年轮', '张碧晨', 240);
+        const live = song('年轮', '张碧晨', 310);
+
+        expect(pickLyricSource(target, [live])).toBeNull();
+    });
+
+    it('同名不同人同时出现时挑歌手对得上的那条', () => {
+        const target = song('风', '弦子');
+        const other = song('风', '别人');
+        const right = song('风', '弦子');
+
+        expect(pickLyricSource(target, [other, right])).toBe(right);
+    });
+
+    it('插件给毫秒时长也能比对', () => {
+        const target = song('年轮', '张碧晨', 240);
+        const hit = song('年轮', '张碧晨', 240_000);
+
+        expect(pickLyricSource(target, [hit])).toBe(hit);
     });
 });

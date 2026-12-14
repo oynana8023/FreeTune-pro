@@ -51,8 +51,11 @@ const mockWriteFile = jest.mocked(writeFile);
 
 const REF: MediaRef = { platform: 'demo', id: '1' };
 const OTHER: MediaRef = { platform: 'demo', id: '2' };
-/** 与 utils/media 的 golden test 同源；此处只需一个确定的文件名 */
+/** 与 utils/media 的 golden test 同源；此处只需一个确定的文件名（插件词缓存键带代次 v2） */
 const REF_NAME =
+    '3208c50f9bc082f437cc7fbd0021a125d5df52ecc4bfbe6309e9dc0a7967b8a5.json';
+/** 自定义词走原始摘要（不带代次），文件名与持久化契约一致 */
+const CUSTOM_REF_NAME =
     '921f41020d8f180a755310cf2b26b151c8f473d315e0caaf9342e83baafe58b6.json';
 
 /** 取第 call 次调用的第 index 个参数并字符串化；越界回空串，让断言失败而不是类型报错 */
@@ -179,7 +182,7 @@ const flushPromises = () => new Promise(resolve => setTimeout(resolve, 0));
  * 断言看的是落盘结果，而不是调用了哪些函数
  */
 describe('自定义歌词覆盖保存（内存文件系统）', () => {
-    const DEST = `${CUSTOM_DIR}/${REF_NAME}`;
+    const DEST = `${CUSTOM_DIR}/${CUSTOM_REF_NAME}`;
     const BAK = `${DEST}.bak`;
     const lrc = (rawLrc: string) => JSON.stringify({ rawLrc });
     let files: Map<string, string>;
@@ -268,7 +271,7 @@ describe('自定义歌词覆盖保存（内存文件系统）', () => {
         await writeCustomLyric(REF, { rawLrc: 'new' });
 
         expect(await readCustomLyric(REF)).toEqual({ rawLrc: 'new' });
-        expect(names()).toEqual([REF_NAME]);
+        expect(names()).toEqual([CUSTOM_REF_NAME]);
     });
 
     it('首次保存（没有旧正文）', async () => {
@@ -296,7 +299,7 @@ describe('自定义歌词覆盖保存（内存文件系统）', () => {
             'boom',
         );
 
-        expect(names()).toEqual([REF_NAME]);
+        expect(names()).toEqual([CUSTOM_REF_NAME]);
         expect(files.get(DEST)).toBe(lrc('old'));
     });
 
@@ -308,7 +311,7 @@ describe('自定义歌词覆盖保存（内存文件系统）', () => {
         ).rejects.toThrow();
 
         expect(await readCustomLyric(REF)).toEqual({ rawLrc: 'old' });
-        expect(names()).toEqual([REF_NAME]);
+        expect(names()).toEqual([CUSTOM_REF_NAME]);
     });
 
     it('新稿就位失败：读取返回备份内容但不自动写回，下次保存照常替换', async () => {
@@ -361,7 +364,7 @@ describe('自定义歌词覆盖保存（内存文件系统）', () => {
 
         await writeCustomLyric(REF, { rawLrc: 'new' });
 
-        expect(names()).toEqual([REF_NAME]);
+        expect(names()).toEqual([CUSTOM_REF_NAME]);
         expect(await readCustomLyric(REF)).toEqual({ rawLrc: 'new' });
     });
 
@@ -412,7 +415,7 @@ describe('自定义歌词覆盖保存（内存文件系统）', () => {
             writeCustomLyric(REF, { rawLrc: 'new' }),
         ).rejects.toThrow();
 
-        expect(names()).toEqual([`${REF_NAME}`, `${REF_NAME}.bak`]);
+        expect(names()).toEqual([CUSTOM_REF_NAME, `${CUSTOM_REF_NAME}.bak`]);
         expect(files.get(DEST)).toBe(lrc('old'));
         expect(mockMoveFile).not.toHaveBeenCalled();
     });
@@ -498,7 +501,7 @@ describe('自定义歌词覆盖保存（内存文件系统）', () => {
         ]);
 
         expect(await readCustomLyric(REF)).toEqual({ rawLrc: 'second' });
-        expect(names()).toEqual([REF_NAME]);
+        expect(names()).toEqual([CUSTOM_REF_NAME]);
     });
 
     it('前一次保存失败不阻塞后一次', async () => {

@@ -8,7 +8,7 @@ import { withTimeout } from '@/infra/timer';
 import {
     isSameMediaRef,
     normalizeMatchText,
-    pickSimilarMusic,
+    pickLyricSource,
     similarSearchTitle,
 } from '@/utils/media';
 import { clampToMaxLength } from '@/utils/text';
@@ -54,8 +54,12 @@ import type { MusicItem, LyricOverride, ParsedLyric, RawLyric } from '@/types';
 /** 没有用户指定时的来源；常量复用，避免每次取词造新对象 */
 const PLUGIN_ORIGIN: LyricOrigin = { kind: 'plugin' };
 
-/** 每个歌词源只看搜索结果最靠前的候选，避免为弱相关结果发大量取词请求 */
-const SIMILAR_CANDIDATES = 2;
+/**
+ * 每个歌词源看搜索结果的前若干条再严格比对：
+ * 单看前两条的话，搜索把「同名的别人那首」排在前面时就会直接认领错词，
+ * 多给几条才有机会命中真正的这一首（严格门槛在 pickLyricSource 里）
+ */
+const SIMILAR_CANDIDATES = 6;
 
 /** 单次插件搜索 / 取词的最长等待时间 */
 const AUTO_SEARCH_STEP_TIMEOUT_MS = 5000;
@@ -341,7 +345,8 @@ export class Lyric implements ILyric {
             if (!this.#canContinueAutoSearch(generation)) {
                 return null;
             }
-            const match = pickSimilarMusic(item, candidates);
+            // 严格匹配：标题整串一致 + 歌手对得上 + 时长接近；不满足就当这首没词
+            const match = pickLyricSource(item, candidates);
             if (!match) {
                 continue;
             }

@@ -14,6 +14,8 @@ export default function useTopListDetail(
         );
 
     const pageRef = useRef(1);
+    /** 并发闸：空结果/报错后页面会重试，没有这道闸同一次失败会被连打十几次（日志里刷成一片） */
+    const busyRef = useRef(false);
 
     const [requestState, setRequestState] = useState(RequestStateCode.IDLE);
 
@@ -21,6 +23,10 @@ export default function useTopListDetail(
         if (!topListItem) {
             return;
         }
+        if (busyRef.current) {
+            return;
+        }
+        busyRef.current = true;
         try {
             if (
                 requestState === RequestStateCode.PENDING_FIRST_PAGE ||
@@ -96,6 +102,8 @@ export default function useTopListDetail(
             pageRef.current++;
         } catch {
             setRequestState(RequestStateCode.ERROR);
+        } finally {
+            busyRef.current = false;
         }
     }
 
