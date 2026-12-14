@@ -1246,5 +1246,8 @@
   "empty.title.plugin": "插件没有返回",
   "empty.hint.plugin": "检查插件是否已启用、版本是否最新，可在「插件管理」里更新。",
   "empty.title.app": "App 这边出错了",
-  "empty.hint.app": "已经记进运行日志，可到诊断页看具体哪一步。"
+  "empty.hint.app": "已经记进运行日志，可到诊断页看具体哪一步。",
+  "feedback.playback.hint.vipOnly": "网易云有这首歌，但要会员或单独购买才能播，换源也没用，先换首或换平台",
+  "feedback.playback.hint.notFound": "两家源都没收录这首歌的完整音源，换一首歌试试",
+  "feedback.playback.hint.region": "这首歌在两家源都有地区或版权限制，换音质或换源可能有用"
 }

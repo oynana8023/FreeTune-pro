@@ -154,10 +154,33 @@ export async function bootstrap(): Promise<void> {
                     return;
                 }
             }
-            const codeHint =
-                lastFailure?.errorCode === 'COPYRIGHT'
-                    ? 'feedback.playback.hint.copyright'
+            /*
+             * 再往下细分一次：同样是「版权受限」，用户能做的事并不一样——
+             * 没收录就得换歌；有这歌但要会员/无版权，换源也没用；地区限制有时换音质能绕。
+             * 依据是插件失败时写进诊断 detail 的原文（`explainNoSource` 拼的那句）。
+             * 只在最近 3 分钟内找，太久以前的原因不该拿来解释这次失败。
+             */
+            const recentFailText = diagnostics
+                .getRecentFailures(6)
+                .filter(
+                    s =>
+                        s.stage === 'plugin.getMediaSource' &&
+                        Date.now() - s.at < 3 * 60 * 1000,
+                )
+                .map(s => s.detail ?? '')
+                .join(' | ');
+            const detailedHint = /会员|vip|付费/i.test(recentFailText)
+                ? 'feedback.playback.hint.vipOnly'
+                : /未收录|没搜到|都没找到|没找到/i.test(recentFailText)
+                  ? 'feedback.playback.hint.notFound'
+                  : /地区|region/i.test(recentFailText)
+                    ? 'feedback.playback.hint.region'
                     : null;
+            const codeHint =
+                detailedHint ??
+                (lastFailure?.errorCode === 'COPYRIGHT'
+                    ? 'feedback.playback.hint.copyright'
+                    : null);
             const hint = codeHint
                 ? t(codeHint as never)
                 : hintOwner

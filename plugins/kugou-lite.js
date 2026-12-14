@@ -611,7 +611,31 @@ async function getMediaSource(musicItem, quality) {
     return result;
 }
 
+/**
+ * 把「为什么取不到」拼成一句人话给上层。
+ * 三种情况用户能做的事完全不同：
+ *  - 两家都搜不到同一首 → 这歌就没有，换歌；
+ *  - 网易云有这歌但要会员/无版权 → 换源没用，得换歌或换平台；
+ *  - 酷狗回版权/地区码 → 换音质或换源都可能救。
+ */
+function explainNoSource(state) {
+    const parts = [];
+    const s = state || {};
+    if (s.kgErr) parts.push(`酷狗回「${String(s.kgErr).slice(0, 60)}」`);
+    if (s.reason === "locked") parts.push("网易云有这首但要会员或无版权");
+    else if (s.reason === "notfound") parts.push("网易云没搜到同一首（未收录）");
+    else if (s.reason === "error") parts.push("网易云接口异常");
+    return parts.length ? parts.join(" · ") : "两家都没有原声";
+}
+
 async function resolveMediaSource(musicItem, quality) {
+    // 失败原因收集器：一进来就带着，各个兜底分支往里面填，最后拼成一句可读原因
+    const state = {};
+    const fail = msg => {
+        const err = new Error(`[夏风Pro] ${msg}（${explainNoSource(state)}）`);
+        err.code = "EMPTY_DATA";
+        return err;
+    };
     /*
      * 先看 id 前缀：网易云来的曲目 id 形如 `netease:3460493895`，
      * 以前一律先走「酷狗按歌名搜索」再回落网易云，实测这一跳白吃掉 2s（2560ms → 525ms）。
@@ -619,21 +643,25 @@ async function resolveMediaSource(musicItem, quality) {
      */
     const idPrefixHit = /^netease:(\d+)$/.exec(String((musicItem && musicItem.id) || ""));
     if (idPrefixHit) {
-        const ne = await neUrlById(idPrefixHit[1], quality);
+        const ne = await neUrlById(idPrefixHit[1], quality, undefined, state);
         if (ne) return ne;
+        throw fail("这首歌网易云没给原声");
     }
     if (musicItem && musicItem.neId) {
-        const ne = await neUrlById(String(musicItem.neId), quality);
+        const ne = await neUrlById(String(musicItem.neId), quality, undefined, state);
         if (ne) return ne;
+        throw fail("这首歌网易云没给原声");
     }
     const rawHash = musicItem.rawId || musicItem.khash || "";
     if (!rawHash) {
         const kg = await kgPlaybackBySearch(musicItem, quality);
         if (kg) return kg;
-        return await neFallbackSource(musicItem, quality);
+        const alt0 = await neFallbackSource(musicItem, quality, state);
+        if (alt0) return alt0;
+        throw fail("这首歌在酷狗和网易云都没找到");
     }
     if (!userCookie().token) {
-        const alt = await neFallbackSource(musicItem, quality);
+        const alt = await neFallbackSource(musicItem, quality, state);
         if (alt) {
             return alt;
         }
@@ -705,11 +733,12 @@ async function resolveMediaSource(musicItem, quality) {
         (results.find(r => r.status === "rejected")?.reason?.message) ||
         lastError ||
         "errcode=unknown";
-    const alt = await neFallbackSource(musicItem, quality);
+    state.kgErr = lastError;
+    const alt = await neFallbackSource(musicItem, quality, state);
     if (alt) {
         return alt;
     }
-    throw new Error(`[夏风Pro] 这首歌在酷狗概念版和网易云都没有原声（${lastError}）`);
+    throw fail("这首歌取不到原声");
 }
 
 /* ------------------------------ MV ------------------------------ */
@@ -1075,7 +1104,16 @@ async function neMetingUrl(id) {
     return "";
 }
 
-async function neUrlById(id, quality, artwork) {
+/**
+ * 取网易云直链。第三个之后的 `state` 用来回传「为什么取不到」：
+ * 上层要把「没收录」「有但要会员」「接口异常」三种情况说给用户听，
+ * 以前一律返回 null，用户只看到一句「没有原声」，其实该做的事完全不同。
+ */
+async function neUrlById(id, quality, artwork, state) {
+    const mark = r => {
+        if (state && !state.reason) state.reason = r;
+        return null;
+    };
     try {
         const hit = cacheGet(`neurl:${id}`, TTL.url);
         if (hit) return hit;
@@ -1127,18 +1165,24 @@ async function neUrlById(id, quality, artwork) {
          * 用户看到的是「能取到链却播放失败」。
          * 交不出真音频就不交：返回 null，让上层换源或如实报「该曲网易云要会员/无版权」。
          */
-        return null;
+        return mark("locked");
     } catch (e) {
-        return null;
+        return mark("error");
     }
 }
 
-async function neFallbackSource(item, quality) {
+async function neFallbackSource(item, quality, state) {
+    if (state && !state.reason) state.reason = "notfound";
     try {
         const hit = await neSearchSongId(item);
-        if (!hit || !hit.id) return null;
-        return await neUrlById(hit.id, quality, neHitArtwork(hit));
+        if (!hit || !hit.id) {
+            if (state) state.reason = "notfound";
+            return null;
+        }
+        if (state) state.reason = undefined;
+        return await neUrlById(hit.id, quality, neHitArtwork(hit), state);
     } catch (e) {
+        if (state) state.reason = "error";
         return null;
     }
 }
@@ -2718,7 +2762,7 @@ let CHECKIN_CACHE = { date: "", ok: false, message: "", at: 0 };
 
 module.exports = {
     platform: "kugou-lite",
-    version: "3.3.1",
+    version: "3.3.2",
     author: "FreeTune",
     description: "夏风Pro 3.0（并行取数/快速失败）：酷狗概念版首选 + 网易云严格同名兜底；榜单/新碟/推荐歌单可三平台（酷狗·网易云·QQ）切换，播放只走酷狗→网易云",
     defaultSearchType: "music",

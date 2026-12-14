@@ -4,9 +4,9 @@
       "platform": "kugou-lite",
       "id": "kugou-lite",
       "name": "夏风Pro",
-      "version": "3.3.1",
+      "version": "3.3.2",
       "file": "kugou-lite.js",
-      "desc": "夏风Pro 3.3.1：修 QQ 封面地址（整片 404 变成可用）+ 网易云假链不再交给播放器（消掉 E_DECODE）+ 网易云歌词兜底 + 换源标注带封面；仍酷狗概念版首选、网易云兜底。",
+      "desc": "酷狗概念版音源聚合（含网易云/QQ 兜底、取链失败可解释）",
       "abilities": [
         "播放（酷狗→网易云）",
         "评论源",
@@ -69,9 +69,10 @@
           }
         }
       ],
-      "sha256": "246c992f39fd7152ad483cd9c35a3c169e62982a0040836d7bb8cd6db27a5c55"
+      "sha256": "bc10ece5f81f6e7f57de170a0125307c82fa4400c47034ceed9f17cb2e516874",
+      "size": 108297
     }
   ],
   "schema": 2,
-  "version": "3.3.1"
+  "version": "3.3.2"
 }

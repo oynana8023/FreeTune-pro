@@ -795,7 +795,7 @@ export class SourceResolver {
             }
             // 插件调用单独记一条：以后能一眼分清「慢在插件请求」还是「慢在原生解码」
             const callAt = Date.now();
-            const noteCall = (status: 'ok' | 'fail', code: string) => {
+            const noteCall = (status: 'ok' | 'fail', code: string, why?: string) => {
                 const ms = Date.now() - callAt;
                 diagnostics.record({
                     layer: 'L3',
@@ -806,7 +806,9 @@ export class SourceResolver {
                     attempts: attempt + 1,
                     vendor: upstreamSourceOf(item) || undefined,
                     errorCode: code,
-                    detail: `${quality} · ${plugin.platform}`,
+                    // 插件自报的失败原因要落进 detail：Toast 只能看到最终 outcome.reason='unavailable'，
+                    // 用户想知道「是没收录还是要会员」全靠这条原文
+                    detail: `${quality} · ${plugin.platform}${why ? ` · ${why}` : ''}`,
                 });
                 if (ms >= 800) {
                     sessionLog.record(
@@ -839,7 +841,7 @@ export class SourceResolver {
                 if (authRequired) {
                     this.#authBlockedAt.set(plugin.platform, Date.now());
                 }
-                noteCall('fail', authRequired ? 'AUTH_REQUIRED' : 'METHOD_FAIL');
+                noteCall('fail', authRequired ? 'AUTH_REQUIRED' : 'METHOD_FAIL', msg);
                 if (
                     retryOnError &&
                     !authRequired &&

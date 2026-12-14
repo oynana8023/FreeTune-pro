@@ -1081,6 +1081,9 @@ export interface ILanguageData {
     "feedback.playback.sourceSkipped": string;
     "feedback.playback.hint.network": string;
     "feedback.playback.hint.copyright": string;
+    "feedback.playback.hint.vipOnly": string;
+    "feedback.playback.hint.notFound": string;
+    "feedback.playback.hint.region": string;
     "feedback.playback.hint.login": string;
     "feedback.playback.hint.source": string;
     "feedback.playback.hint.plugin": string;
