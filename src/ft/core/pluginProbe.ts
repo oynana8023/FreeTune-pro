@@ -175,9 +175,18 @@ export async function runPluginProbe(platform?: string): Promise<ProbeReport | u
 
     steps.push(
         await step("search", "搜索", async () => {
-            const res = await methods.search("周杰伦", "music", 1);
+            /*
+             * 参数顺序是 (关键词, 页码, 类型)。以前写成 ("周杰伦", "music", 1)：
+             * 页码位塞了字符串，插件拼出来的请求 page=music，接口直接回空，
+             * 于是体检永远显示「✕ 搜索 86ms 返回空」——看着像搜索坏了，其实是我们自己调错。
+             */
+            const res = await methods.search("周杰伦", 1, "music");
             items = res?.data ?? [];
-            return items.length ? res : undefined;
+            if (!items.length) {
+                // 明确区分「搜索无结果」与「插件报错」：前者多半是关键词/风控，不是你装的包坏了
+                throw new Error("搜索无结果（关键词或风控），不代表插件坏了");
+            }
+            return res;
         }),
     );
 
