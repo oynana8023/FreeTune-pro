@@ -1,73 +1,98 @@
 /**
- * 账号桥的「插件优先、内置兜底」单测。
- * 只验证分流逻辑：插件方法存在就必须走插件；不存在必须回落，不能两边都调。
+ * 账号桥单测：只走插件。
+ *
+ * 旧的「插件优先、内置兜底」分流已经删掉（内置 api 那套 900 行实现同步删除），
+ * 所以这里要钉住的新契约是：插件没装/没方法时**明确报错**，绝不静默走别的路径。
  */
-const mockMethods: Record<string, any> = {};
+const mockMethods: Record<string, any> | undefined = {};
+
 jest.mock("@/compat/pluginManager", () => ({
     __esModule: true,
     default: {
-        getByPlatform: () => ({ methods: mockMethods }),
+        getByPlatform: () => (mockMethods ? { methods: mockMethods } : undefined),
     },
 }));
 
 jest.mock("./api", () => ({
     __esModule: true,
-    wxQrCreate: jest.fn(async () => ({ uuid: "legacy-uuid", content: "legacy-content" })),
-    wxQrPoll: jest.fn(async () => ({ code: 408 })),
-    wxLogin: jest.fn(async () => ({ token: "legacy-token", userid: "1" })),
-    fetchAccount: jest.fn(async () => ({ userid: "1", nickname: "legacy", vipType: 0, vipEndTime: 0 })),
-    dailyCheckIn: jest.fn(async () => ({ date: "2026-01-01", ok: true, message: "legacy", at: 1 })),
+    readCookie: jest.fn(() => null),
+    saveCheckIn: jest.fn(),
+    lastCheckIn: jest.fn(() => null),
 }));
 
-import { dailyCheckIn, fetchAccount, usingPluginAuth, wxLogin, wxQrCreate, wxQrPoll } from "./accountBridge";
-import * as legacy from "./api";
+import {
+    dailyCheckIn,
+    fetchAccount,
+    getAuthStatus,
+    usingPluginAuth,
+    wxLogin,
+    wxQrCreate,
+    wxQrPoll,
+} from "./accountBridge";
 
+const methods = mockMethods as Record<string, any>;
 
-describe("accountBridge", () => {
+describe("accountBridge（插件单实现）", () => {
     beforeEach(() => {
-        for (const key of Object.keys(mockMethods)) delete mockMethods[key];
+        for (const key of Object.keys(methods)) delete methods[key];
         jest.clearAllMocks();
     });
 
-    it("插件没有方法时全部回落内置实现", async () => {
+    it("插件方法不全时 usingPluginAuth 为 false", () => {
         expect(usingPluginAuth()).toBe(false);
-        expect(await wxQrCreate()).toEqual({ uuid: "legacy-uuid", content: "legacy-content" });
-        expect((await wxQrPoll("u")).code).toBe(408);
-        expect((await wxLogin("c")).token).toBe("legacy-token");
-        expect((await fetchAccount())?.nickname).toBe("legacy");
-        expect((await dailyCheckIn()).message).toBe("legacy");
+        methods.loginQrCreate = async () => ({});
+        methods.loginQrPoll = async () => ({});
+        expect(usingPluginAuth()).toBe(false);
+        methods.getAuthStatus = async () => ({ hasToken: true });
+        methods.logout = async () => {};
+        expect(usingPluginAuth()).toBe(true);
     });
 
-    it("插件方法存在时走插件，内置实现一次都不该被调", async () => {
-        mockMethods.loginWxCreate = async () => ({ uuid: "plugin-uuid", content: "plugin-content" });
-        mockMethods.loginWxPoll = async () => ({ code: 405, wxCode: "wxcode" });
-        mockMethods.loginByWx = async () => ({ token: "plugin-token", userid: 42 });
-        mockMethods.getAccountInfo = async () => ({
+    it("插件缺方法时明确报「版本过旧」，不是静默返回空", async () => {
+        await expect(wxQrCreate()).rejects.toThrow("插件版本过旧");
+        await expect(wxLogin("c")).rejects.toThrow("插件版本过旧");
+        await expect(dailyCheckIn()).rejects.toThrow("插件版本过旧");
+        await expect(getAuthStatus()).rejects.toThrow("插件版本过旧");
+    });
+
+    it("插件齐全时按插件返回，设备号一并带回", async () => {
+        methods.loginWxCreate = async () => ({ uuid: "u1", content: "c1" });
+        methods.loginWxPoll = async () => ({ code: 405, wxCode: "wxcode" });
+        methods.loginByWx = async () => ({
+            token: "plugin-token",
+            userid: 42,
+            dfid: "D1",
+            mid: "M1",
+        });
+        methods.getAccountInfo = async () => ({
             userid: "42",
             nickname: "plugin",
             vipType: 1,
             vipEndTime: 0,
         });
-        mockMethods.checkIn = async () => ({ date: "2026-01-01", ok: true, message: "plugin", at: 1 });
+        methods.checkIn = async () => ({ date: "2026-01-01", ok: true, message: "plugin", at: 1 });
+        methods.getAuthStatus = async () => ({ hasToken: true, tokenLength: 64, source: "session" });
 
-        expect(usingPluginAuth()).toBe(true);
-        expect(await wxQrCreate()).toEqual({ uuid: "plugin-uuid", content: "plugin-content" });
+        expect(await wxQrCreate()).toEqual({ uuid: "u1", content: "c1" });
         expect(await wxQrPoll("u")).toEqual({ code: 405, wxCode: "wxcode" });
-        expect((await wxLogin("c")).userid).toBe("42");
+        const login = await wxLogin("c");
+        expect(login.token).toBe("plugin-token");
+        expect(login.dfid).toBe("D1");
+        expect(login.mid).toBe("M1");
         expect((await fetchAccount())?.nickname).toBe("plugin");
         expect((await dailyCheckIn()).message).toBe("plugin");
-
-        expect(legacy.wxQrCreate).not.toHaveBeenCalled();
-        expect(legacy.wxQrPoll).not.toHaveBeenCalled();
-        expect(legacy.wxLogin).not.toHaveBeenCalled();
-        expect(legacy.fetchAccount).not.toHaveBeenCalled();
-        expect(legacy.dailyCheckIn).not.toHaveBeenCalled();
+        expect(await getAuthStatus()).toEqual({
+            hasToken: true,
+            tokenLength: 64,
+            source: "session",
+            dfid: undefined,
+        });
     });
 
     it("插件返回空值时明确报错，不静默返回空对象", async () => {
-        mockMethods.loginWxCreate = async () => ({});
+        methods.loginWxCreate = async () => ({});
         await expect(wxQrCreate()).rejects.toThrow("插件没有返回微信二维码");
-        mockMethods.loginByWx = async () => ({});
+        methods.loginByWx = async () => ({});
         await expect(wxLogin("c")).rejects.toThrow("插件没有返回登录 token");
     });
 });

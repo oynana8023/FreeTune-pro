@@ -19,13 +19,12 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "reac
 
 import pluginManager from "@/compat/pluginManager";
 import { pushCookieToPlugin } from "@/ft/extensions/kugouLite";
-import { dailyCheckIn, fetchAccount, wxLogin, wxQrCreate, wxQrPoll } from "@/ft/extensions/kugouLite/accountBridge";
+import { dailyCheckIn, fetchAccount, getAuthStatus, wxLogin, wxQrCreate, wxQrPoll } from "@/ft/extensions/kugouLite/accountBridge";
 import {
     clearCookie,
     lastCheckIn,
     readCookie,
     saveCookie,
-    selfCheck,
 } from "@/ft/extensions/kugouLite/api";
 
 
@@ -112,14 +111,17 @@ export default function KugouLiteAccount() {
             setQrPhase("idle");
             Toast.success(t("kugouLite.loginSuccess"));
             try {
-                const ok = await selfCheck();
-                if (!ok) {
-                    Toast.warn(t("kugouLite.selfCheckFail"));
+                // 自检换成「插件到底收到 token 没有」：内置那套取链自检已经删掉，
+                // 这里若失败就是推送链路的问题，提示也更有指向性
+                const status = await getAuthStatus();
+                if (!status.hasToken) {
+                    Toast.warn("插件还没收到登录态，请点一次「同步登录态」");
                 }
                 const info = await fetchAccount();
                 setAccount(info);
-            } catch {
-                // 详情拿不到不影响已登录状态
+            } catch (error) {
+                // 没装插件/版本过旧：这里给明确原因，不吞掉
+                Toast.warn((error as Error).message);
             }
             try {
                 const record = await dailyCheckIn();
@@ -138,7 +140,14 @@ export default function KugouLiteAccount() {
         async (key: string) => {
             try {
                 // 登录能力由桥决定：插件实现了协议四方法就走插件，否则回落内置实现
-                const state = await getAuthProvider("kugou-lite").qrPoll(key);
+                const provider = getAuthProvider("kugou-lite");
+                if (!provider) {
+                    Toast.warn("需要安装/更新「夏风Pro」插件才能扫码登录");
+                    stopPolling();
+                    setQrPhase("idle");
+                    return;
+                }
+                const state = await provider.qrPoll(key);
                 if (state.status === "success" && state.credential) {
                     stopPolling();
                     const credential = JSON.parse(state.credential) as {
@@ -178,9 +187,13 @@ export default function KugouLiteAccount() {
     const startQrLogin = useCallback(async () => {
         setQrPhase("loading");
         try {
-            const { key, content } = await getAuthProvider(
-                "kugou-lite",
-            ).qrCreate();
+            const provider = getAuthProvider("kugou-lite");
+            if (!provider) {
+                setQrPhase("idle");
+                Toast.warn("需要安装/更新「夏风Pro」插件才能扫码登录");
+                return;
+            }
+            const { key, content } = await provider.qrCreate();
             setQrKey(key);
             setQrContent(content ?? "");
             qrStartedAt.current = Date.now();

@@ -9,12 +9,6 @@
  *
  * 这样以后接网易云/QQ 登录时，只要插件补方法，App 不用发版。
  */
-import {
-    clearCookie as clearKugouCookie,
-    qrCreate as kugouQrCreate,
-    qrPoll as kugouQrPoll,
-} from "@ft/extensions/kugouLite/api";
-
 import PluginManager from "@/compat/pluginManager";
 
 
@@ -101,72 +95,22 @@ function pluginProvider(platform: string): AuthProvider {
     };
 }
 
-/** 内置过渡实现（酷狗概念版） */
-const builtinKugou: AuthProvider = {
-    id: "builtin:kugou",
-    async getStatus() {
-        return null; // 状态由账号页的 fetchAccount 负责，这里不重复请求
-    },
-    async qrCreate() {
-        const { key, content } = await kugouQrCreate();
-        return { key, content };
-    },
-    async qrPoll(key: string) {
-        const state = await kugouQrPoll(key);
-        if (state.status === 4 && state.token) {
-            return {
-                status: "success",
-                credential: JSON.stringify({
-                    token: state.token,
-                    userid: state.userid,
-                }),
-            };
-        }
-        const map: Record<number, QrPollResult["status"]> = {
-            0: "expired",
-            1: "waiting",
-            2: "scanned",
-        };
-        return { status: map[state.status] ?? "failed" };
-    },
-    async logout() {
-        clearKugouCookie();
-    },
-};
-
-/** 插件鉴权链路在本进程内失败过一次：后续一律回落内置实现，避免反复踩同一个坑 */
-let pluginAuthBroken = false;
-
 /**
  * 取当前平台的登录能力。
  * @param platform 插件 platform；不传则取第一个已装且声明了登录能力的插件
  */
-export function getAuthProvider(platform?: string): AuthProvider {
+export function getAuthProvider(platform?: string): AuthProvider | null {
     const candidates = platform
         ? [platform]
         : PluginManager.getSortedPlugins()
               .filter(p => p.enabled)
               .map(p => p.platform);
-    if (pluginAuthBroken) {
-        return builtinKugou;
-    }
     for (const candidate of candidates) {
         if (pluginSupportsAuth(candidate)) {
-            const provider = pluginProvider(candidate);
-            return {
-                ...provider,
-                async qrCreate() {
-                    try {
-                        return await provider.qrCreate();
-                    } catch {
-                        // 插件拿不到二维码（签名/版本不对）时退回内置实现，
-                        // 本轮起该进程不再尝试插件，登录不至于整条链路断掉
-                        pluginAuthBroken = true;
-                        return builtinKugou.qrCreate();
-                    }
-                },
-            };
+            return pluginProvider(candidate);
         }
     }
-    return builtinKugou;
+    // 没有插件就不再偷偷走内置实现：内置那套和插件是两套设备号/签名，
+    // 混着用只会让「登录成功但播不了」变成一团乱麻。交回页面提示用户装/更新插件。
+    return null;
 }

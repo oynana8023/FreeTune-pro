@@ -19,7 +19,7 @@ import Onboarding, { onboardingDone } from "@/ft/components/onboarding";
 import { showLoginNoticeOnce } from "@/ft/core/loginNotice";
 import { markHomeReady } from "@/ft/core/perfBaseline";
 import { pushCookieToPlugin, useExtensionInstalled } from "@/ft/extensions/kugouLite";
-import { cookieHealth } from "@/ft/extensions/kugouLite/api";
+import { cookieHealth } from "@/ft/extensions/kugouLite/accountBridge";
 
 import HomeDrawer from "./components/drawer";
 import HomeBody from "./components/homeBody";
@@ -50,7 +50,7 @@ function Home() {
         pushCookieToPlugin();
         // 空壳原则：不再自动检查/下载插件更新，安装与升级都由用户自己导入
         cookieHealth()
-            .then(result => {
+            .then((result: { valid: boolean; daysLeft: number }) => {
                 const needLogin = !result.valid;
                 const nearlyExpired = result.daysLeft >= 0 && result.daysLeft <= 7;
                 if (!needLogin && !nearlyExpired) {
