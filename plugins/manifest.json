@@ -4,9 +4,9 @@
       "platform": "kugou-lite",
       "id": "kugou-lite",
       "name": "夏风Pro",
-      "version": "3.3.2",
+      "version": "3.3.3",
       "file": "kugou-lite.js",
-      "desc": "酷狗概念版音源聚合（含网易云/QQ 兜底、取链失败可解释）",
+      "desc": "酷狗概念版音源聚合（稳定设备号，登录态不再因重启失效）",
       "abilities": [
         "播放（酷狗→网易云）",
         "评论源",
@@ -69,10 +69,10 @@
           }
         }
       ],
-      "sha256": "bc10ece5f81f6e7f57de170a0125307c82fa4400c47034ceed9f17cb2e516874",
-      "size": 108297
+      "sha256": "b1a4910548437a43461c0bb9cdccca1866d03763ec17f0bc55136ff388cbd3ca",
+      "size": 109709
     }
   ],
   "schema": 2,
-  "version": "3.3.2"
+  "version": "3.3.3"
 }

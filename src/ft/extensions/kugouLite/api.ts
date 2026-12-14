@@ -119,6 +119,9 @@ export function device(): Device {
 export interface KugouCookie {
     token: string;
     userid: string;
+    /** 登录时使用的设备号：token 与设备绑定，必须原样保存并重新推给插件 */
+    dfid?: string;
+    mid?: string;
     vipType?: string;
     vipToken?: string;
     nickname?: string;
@@ -146,7 +149,11 @@ export function cookieString(cookie: KugouCookie | null): string {
         return '';
     }
     const dev = device();
-    return `token=${cookie.token}; userid=${cookie.userid}; dfid=${dev.dfid}; mid=${dev.mid}`;
+    // 优先用「登录时的设备号」：酷狗会校验 token 与 dfid/mid 是否配套，
+    // 用本机号去顶登录号会让每次请求都被判成 51002（看起来像「登录态没同步」）
+    return `token=${cookie.token}; userid=${cookie.userid}; dfid=${
+        cookie.dfid || dev.dfid
+    }; mid=${cookie.mid || dev.mid}`;
 }
 
 /* ------------------------------ 签名 / 请求 ------------------------------ */
@@ -622,6 +629,8 @@ export async function wxLogin(code: string): Promise<LoginResult> {
 export interface LoginResult {
     token: string;
     userid: string;
+    dfid?: string;
+    mid?: string;
     vipType?: string;
     vipToken?: string;
 }
@@ -874,7 +883,7 @@ export async function dailyCheckIn(force = false): Promise<CheckInRecord> {
             ok = true;
             messages.push('今日已领取');
         } else if (Number(data?.error_code) === 51002) {
-            messages.push('登录态没同步到插件(51002)：请到账号页点「同步登录态」再签到');
+            messages.push('登录态被服务端拒绝(51002)：token 已失效或与设备号不匹配，请重新扫码登录');
         } else {
             messages.push(
                 data?.error_msg ||

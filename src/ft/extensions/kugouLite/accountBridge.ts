@@ -57,6 +57,9 @@ export async function wxLogin(code: string): Promise<legacy.LoginResult> {
         return {
             token: String(res.token),
             userid: String(res.userid ?? 0),
+            // 插件登录用的是插件自己的设备号，必须带回来存下，否则重启后 token 换了设备就 51002
+            dfid: res.dfid ? String(res.dfid) : undefined,
+            mid: res.mid ? String(res.mid) : undefined,
             vipType: res.vipType,
             vipToken: res.vipToken,
         };

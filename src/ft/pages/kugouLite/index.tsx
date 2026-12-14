@@ -70,14 +70,23 @@ export default function KugouLiteAccount() {
     const handleSyncAuth = useCallback(async () => {
         pushCookieToPlugin();
         const plugin = pluginManager.getByPlatform("kugou-lite");
+        // 旧插件（<3.3.0）没有 getAuthStatus：以前这里一律报「插件仍未收到登录态」，
+        // 用户于是反复重新扫码，而真正该做的是升级插件
+        if (typeof (plugin?.methods as any)?.getAuthStatus !== "function") {
+            Toast.warn("插件版本过旧（不支持登录态自检），请到「插件管理」更新到 3.3.0 以上");
+            return;
+        }
         try {
             const status = (await (plugin?.methods as any)?.getAuthStatus?.()) as
-                | { hasToken?: boolean; tokenLength?: number }
+                | { hasToken?: boolean; tokenLength?: number; source?: string }
                 | undefined;
             if (status?.hasToken) {
                 Toast.success(`登录态已同步到插件（token ${status.tokenLength} 位）`);
+            } else if (readCookie()?.token) {
+                // 本地有 token，插件却读不到：这是推送链路的问题，不是「没登录」
+                Toast.warn("本地有登录态但插件没读到，请重启 App 后再点同步；仍不行则重新扫码");
             } else {
-                Toast.warn("插件仍未收到登录态，请重新扫码登录");
+                Toast.warn("本地没有登录态，请先扫码登录");
             }
         } catch {
             Toast.warn("同步失败，请重试");
@@ -85,8 +94,19 @@ export default function KugouLiteAccount() {
     }, []);
 
     const finishLogin = useCallback(
-        async (token: string, userid: string) => {
-            saveCookie({ token, userid, expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000 });
+        async (
+            token: string,
+            userid: string,
+            device?: { dfid?: string; mid?: string },
+        ) => {
+            // dfid/mid 必须跟着 token 一起存：token 是绑设备的，换一套设备号就 51002
+            saveCookie({
+                token,
+                userid,
+                ...(device?.dfid ? { dfid: device.dfid } : {}),
+                ...(device?.mid ? { mid: device.mid } : {}),
+                expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000,
+            });
             pushCookieToPlugin();
             setCookie(readCookie());
             setQrPhase("idle");
@@ -124,8 +144,14 @@ export default function KugouLiteAccount() {
                     const credential = JSON.parse(state.credential) as {
                         token?: string;
                         userid?: string;
+                        dfid?: string;
+                        mid?: string;
                     };
-                    await finishLogin(credential.token ?? "", credential.userid || "0");
+                    await finishLogin(
+                        credential.token ?? "",
+                        credential.userid || "0",
+                        { dfid: credential.dfid, mid: credential.mid },
+                    );
                     return;
                 }
                 if (state.status === "expired") {
@@ -187,7 +213,10 @@ export default function KugouLiteAccount() {
                     setWxPhase("loading");
                     try {
                         const result = await wxLogin(state.wxCode);
-                        await finishLogin(result.token, result.userid);
+                        await finishLogin(result.token, result.userid, {
+                            dfid: result.dfid,
+                            mid: result.mid,
+                        });
                     } catch (error) {
                         Toast.warn((error as Error).message);
                     } finally {

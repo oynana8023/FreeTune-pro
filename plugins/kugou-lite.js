@@ -49,12 +49,21 @@ const randomStr = (len, chars) => {
     return out;
 };
 
-/** 设备三件套：进程内保持稳定，避免每次请求换设备被风控 */
-const DEVICE = {
-    guid: randomStr(32, "0123456789abcdef"),
-    mid: "",
-    dfid: randomStr(24),
-};
+/**
+ * 设备三件套必须是「跨进程固定」的常量，不能用 randomStr 生成。
+ *
+ * 理由不是风控，是 token 绑定：酷狗的登录 token 与登录时的 dfid/mid 绑定，
+ * 服务器会校验「token 属于这台设备」。以前 guid/dfid 每次插件编译（App 重启、插件更新）
+ * 都随机换一套，于是「昨天登录好的 token，今天签到回 51002、取链回 AUTH」，
+ * 用户只会看到「登录态没同步」这种莫名其妙的话。改成由固定种子派生的常量后，
+ * 登录一次就一直有效，直到用户主动退出。
+ */
+const DEVICE = (() => {
+    const seed = `freetune-kugou-lite-${APPID}-${CLIENTVER}`;
+    const guid = md5(seed).slice(0, 32);
+    const dfid = md5(`${seed}-dfid`).slice(0, 24);
+    return { guid, mid: "", dfid };
+})();
 DEVICE.mid = midOf(DEVICE.guid);
 
 /** 从 Cookie 串里取字段（App 登录后写入 "token=xxx; userid=xxx" 形式） */
@@ -2623,9 +2632,20 @@ async function wxLoginByCode(code) {
         }
     }
     if (!token) throw new Error("[kugou-lite] 微信登录没有返回 token");
-    const cookie = { token: String(token), userid: String(info.userid || 0) };
+    const cookie = {
+        token: String(token),
+        userid: String(info.userid || 0),
+        dfid: DEVICE.dfid,
+        mid: DEVICE.mid,
+    };
     sessionCookie = cookie;
-    return { token: cookie.token, userid: cookie.userid, credential: JSON.stringify(cookie) };
+    return {
+        token: cookie.token,
+        userid: cookie.userid,
+        dfid: cookie.dfid,
+        mid: cookie.mid,
+        credential: JSON.stringify(cookie),
+    };
 }
 
 /** 我的信息：未登录直接返回 null，让 App 显示「未登录」而不是报红 */
@@ -2762,7 +2782,7 @@ let CHECKIN_CACHE = { date: "", ok: false, message: "", at: 0 };
 
 module.exports = {
     platform: "kugou-lite",
-    version: "3.3.2",
+    version: "3.3.3",
     author: "FreeTune",
     description: "夏风Pro 3.0（并行取数/快速失败）：酷狗概念版首选 + 网易云严格同名兜底；榜单/新碟/推荐歌单可三平台（酷狗·网易云·QQ）切换，播放只走酷狗→网易云",
     defaultSearchType: "music",
@@ -2850,6 +2870,11 @@ module.exports = {
             hasToken: !!cookie.token,
             tokenLength: String(cookie.token || "").length,
             userid: cookie.userid || "",
+            // 诊断用：token 是从进程内扫码拿的，还是 App 推过来的 env 变量；
+            // 设备号是否一致（不一致就是「token 属于另一台设备」这类 51002 的根源）
+            source: sessionCookie ? "session" : "env",
+            dfid: DEVICE.dfid,
+            mid: String(cookie.mid || DEVICE.mid),
         };
     },
 
@@ -2880,9 +2905,13 @@ module.exports = {
         const d = data?.data || {};
         const status = Number(d.status) || 0;
         if (status === 4 && d.token) {
+            // 带上 dfid/mid：token 与设备绑定，App 落盘时要原样存下来，
+            // 下次启动推回插件的是同一台「设备」，否则服务器会判 token 不属于本机
             const cookie = {
                 token: String(d.token),
                 userid: String(d.userid || 0),
+                dfid: DEVICE.dfid,
+                mid: DEVICE.mid,
             };
             // 立即生效：后续取链/评论直接用这份 cookie，App 落盘后再回推也不冲突
             sessionCookie = cookie;
