@@ -1249,5 +1249,10 @@
   "empty.hint.app": "已經記進執行日誌，可到診斷頁看具體哪一步。",
   "feedback.playback.hint.vipOnly": "網易雲有這首歌，但要會員或單獨購買才能播，換源也沒用，先換首或換平台",
   "feedback.playback.hint.notFound": "兩家源都沒收錄這首歌的完整音源，換一首歌試試",
-  "feedback.playback.hint.region": "這首歌在兩家源都有地區或版權限制，換音質或換源可能有用"
+  "feedback.playback.hint.region": "這首歌在兩家源都有地區或版權限制，換音質或換源可能有用",
+  "settingGroup.play": "播放",
+  "settingGroup.source": "音源",
+  "settingGroup.appearance": "外觀",
+  "settingGroup.diagnostics": "診斷與權限",
+  "settingGroup.about": "備份與關於"
 }

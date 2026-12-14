@@ -1249,5 +1249,10 @@
   "empty.hint.app": "已经记进运行日志，可到诊断页看具体哪一步。",
   "feedback.playback.hint.vipOnly": "网易云有这首歌，但要会员或单独购买才能播，换源也没用，先换首或换平台",
   "feedback.playback.hint.notFound": "两家源都没收录这首歌的完整音源，换一首歌试试",
-  "feedback.playback.hint.region": "这首歌在两家源都有地区或版权限制，换音质或换源可能有用"
+  "feedback.playback.hint.region": "这首歌在两家源都有地区或版权限制，换音质或换源可能有用",
+  "settingGroup.play": "播放",
+  "settingGroup.source": "音源",
+  "settingGroup.appearance": "外观",
+  "settingGroup.diagnostics": "诊断与权限",
+  "settingGroup.about": "备份与关于"
 }

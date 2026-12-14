@@ -1084,6 +1084,11 @@ export interface ILanguageData {
     "feedback.playback.hint.vipOnly": string;
     "feedback.playback.hint.notFound": string;
     "feedback.playback.hint.region": string;
+    "settingGroup.play": string;
+    "settingGroup.source": string;
+    "settingGroup.appearance": string;
+    "settingGroup.diagnostics": string;
+    "settingGroup.about": string;
     "feedback.playback.hint.login": string;
     "feedback.playback.hint.source": string;
     "feedback.playback.hint.plugin": string;

@@ -1249,5 +1249,10 @@
   "empty.hint.app": "It has been written to the run log; open Diagnostics to see which step failed.",
   "feedback.playback.hint.vipOnly": "The song exists on NetEase but needs VIP or a separate purchase; switching sources won't help",
   "feedback.playback.hint.notFound": "Neither source has the full audio for this track; try another song",
-  "feedback.playback.hint.region": "Both sources restrict this track by region/licence; another quality or source may help"
+  "feedback.playback.hint.region": "Both sources restrict this track by region/licence; another quality or source may help",
+  "settingGroup.play": "Playback",
+  "settingGroup.source": "Sources",
+  "settingGroup.appearance": "Appearance",
+  "settingGroup.diagnostics": "Diagnostics",
+  "settingGroup.about": "Backup & About"
 }

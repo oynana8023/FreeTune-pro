@@ -40,29 +40,32 @@ export default function SettingHome() {
 
     const kugouInstalled = useExtensionInstalled();
 
-    const settingEntries: ISettingEntry[] = [
+    /*
+     * 分组按「用户此刻想改什么」排，不按代码模块排。
+     * 旧版是「基本 / 其它 / 软件」三组：插件、主题、账号混在一坨，
+     * 想换个音源要先猜它在「基本」还是「其它」。现在固定五组，
+     * 顺序即使用频率：播放 → 音源 → 外观 → 诊断 → 关于。
+     */
+    const playEntries: ISettingEntry[] = [
         {
             key: "basic",
             icon: "cog-8-tooth",
             title: t("sidebar.basicSettings"),
             onPress: () => goSetting("basic"),
         },
+    ];
+
+    const sourceEntries: ISettingEntry[] = [
         {
             key: "plugin",
             icon: "javascript",
             title: t("sidebar.pluginManagement"),
             onPress: () => goSetting("plugin"),
         },
-        {
-            key: "theme",
-            icon: "t-shirt-outline",
-            title: t("sidebar.themeSettings"),
-            onPress: () => goSetting("theme"),
-        },
     ];
 
     if (kugouInstalled) {
-        settingEntries.push({
+        sourceEntries.push({
             key: "kugou-account",
             icon: "musical-note",
             title: t("setting.kugouAccount"),
@@ -70,13 +73,53 @@ export default function SettingHome() {
         });
     }
 
-    const otherEntries: ISettingEntry[] = [
+    const appearanceEntries: ISettingEntry[] = [
+        {
+            key: "theme",
+            icon: "t-shirt-outline",
+            title: t("sidebar.themeSettings"),
+            onPress: () => goSetting("theme"),
+        },
+        {
+            key: "language",
+            icon: "language",
+            title: t("sidebar.languageSettings"),
+            rightText: getLanguage().name,
+            onPress: () => {
+                showDialog("RadioDialog", {
+                    title: t("sidebar.languageSettings"),
+                    content: getSupportedLanguages().map(item => ({
+                        label: item.name,
+                        value: item.locale,
+                    })),
+                    defaultSelected: getLanguage().locale,
+                    onOk(value) {
+                        setLanguage(value as string);
+                    },
+                });
+            },
+        },
+    ];
+
+    const diagEntries: ISettingEntry[] = [
         {
             key: "diagnostics",
             icon: "crosshair",
             title: t("errorLog.title"),
             onPress: () => navigate(ROUTE_PATH.ERROR_LOG),
         },
+    ];
+
+    if (Platform.OS === "android") {
+        diagEntries.push({
+            key: "permissions",
+            icon: "shield-keyhole-outline",
+            title: t("sidebar.permissionManagement"),
+            onPress: () => navigate(ROUTE_PATH.PERMISSIONS),
+        });
+    }
+
+    const aboutEntries: ISettingEntry[] = [
         {
             key: "backup",
             icon: "circle-stack",
@@ -89,44 +132,20 @@ export default function SettingHome() {
             title: t("privacy.title"),
             onPress: () => navigate(ROUTE_PATH.PRIVACY),
         },
-    ];
-
-    if (Platform.OS === "android") {
-        otherEntries.push({
-            key: "permissions",
-            icon: "shield-keyhole-outline",
-            title: t("sidebar.permissionManagement"),
-            onPress: () => navigate(ROUTE_PATH.PERMISSIONS),
-        });
-    }
-
-    otherEntries.push({
-        key: "language",
-        icon: "language",
-        title: t("sidebar.languageSettings"),
-        rightText: getLanguage().name,
-        onPress: () => {
-            showDialog("RadioDialog", {
-                title: t("sidebar.languageSettings"),
-                content: getSupportedLanguages().map(item => ({
-                    label: item.name,
-                    value: item.locale,
-                })),
-                defaultSelected: getLanguage().locale,
-                onOk(value) {
-                    setLanguage(value as string);
-                },
-            });
-        },
-    });
-
-    const aboutEntries: ISettingEntry[] = [
         {
             key: "about",
             icon: "information-circle",
             title: `${t("common.about")} ${deviceInfoModule.getApplicationName()}`,
             onPress: () => goSetting("about"),
         },
+    ];
+
+    const groups: { key: string; title: string; entries: ISettingEntry[] }[] = [
+        { key: "play", title: t("settingGroup.play"), entries: playEntries },
+        { key: "source", title: t("settingGroup.source"), entries: sourceEntries },
+        { key: "appearance", title: t("settingGroup.appearance"), entries: appearanceEntries },
+        { key: "diag", title: t("settingGroup.diagnostics"), entries: diagEntries },
+        { key: "about", title: t("settingGroup.about"), entries: aboutEntries },
     ];
 
     const renderEntry = (item: ISettingEntry) => (
@@ -155,12 +174,12 @@ export default function SettingHome() {
                 style={styles.scroll}
                 contentContainerStyle={styles.scrollContent}
                 showsVerticalScrollIndicator={false}>
-                <ListItemHeader>{t("common.setting")}</ListItemHeader>
-                {settingEntries.map(renderEntry)}
-                <ListItemHeader>{t("common.other")}</ListItemHeader>
-                {otherEntries.map(renderEntry)}
-                <ListItemHeader>{t("common.software")}</ListItemHeader>
-                {aboutEntries.map(renderEntry)}
+                {groups.map(group => (
+                    <React.Fragment key={group.key}>
+                        <ListItemHeader>{group.title}</ListItemHeader>
+                        {group.entries.map(renderEntry)}
+                    </React.Fragment>
+                ))}
             </ScrollView>
         </SafeAreaView>
     );
