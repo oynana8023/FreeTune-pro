@@ -102,7 +102,8 @@ export const conceptLight: IConceptPalette = {
     shadow: "rgba(150,105,70,0.12)",
     scrim: "rgba(44,29,20,0.50)",
     iconButtonBg: "rgba(255,255,255,0.82)",
-    tabBarBg: "rgba(255,255,255,0.92)",
+    /** 奶白半透，压在暖阳渐变上不割裂（纯白会显出一条硬色块） */
+    tabBarBg: "rgba(251,244,233,0.94)",
     accentGradient: ["#E8935F", "#DF7B45"],
     playerForeground: "#5A3A2E",
     veilTop: "rgba(251,246,239,0.42)",

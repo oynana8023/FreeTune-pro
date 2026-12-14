@@ -35,7 +35,8 @@ export const lightTheme = {
         listActive: "rgba(223,123,69,0.12)", // 在手机上表现是ripple
         mask: "rgba(59,46,37,0.42)",
         backdrop: "#FBF6EF",
-        tabBar: "rgba(255,255,255,0.92)",
+        // 奶白而非纯白：Tab 栏压在 #FBF6EF 页面上时不能出现硬色块
+        tabBar: "rgba(251,244,233,0.94)",
         placeholder: "#F7EDE1",
         success: "#5C8A4A",
         danger: "#D9603F",

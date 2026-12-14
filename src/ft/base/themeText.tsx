@@ -5,6 +5,8 @@ import { useFontScale } from "@ft/utils/textScale";
 import React from "react";
 import { Text, TextProps } from "react-native";
 
+import { sanitizeDisplayText } from "@/utils/displayText";
+
 type IThemeTextProps = TextProps & {
     color?: string;
     fontColor?: keyof CustomizedColors;
@@ -48,7 +50,9 @@ export default function ThemeText(props: IThemeTextProps) {
             // 上限定 1.2 倍，避免 1.3 倍以上把固定行高的列表行撑出截断。
             allowFontScaling={props.allowFontScaling ?? true}
             maxFontSizeMultiplier={props.maxFontSizeMultiplier ?? 1.2}>
-            {children}
+            {/* 显示层统一清洗：接口里的 &amp; / 零宽字符在这一处兜住，
+                业务数据（收藏/缓存/去重）仍用原值 */}
+            {typeof children === "string" ? sanitizeDisplayText(children) : children}
         </Text>
     );
 }

@@ -40,8 +40,18 @@ function ResultPanel() {
     const [index, setIndex] = useState(initialIndex);
     const colors = useColors();
     const { t } = useI18N();
-    // Tab 栏底色随主题变化，其余（透明阴影/边框、auto 宽度）是静态排版
-    const tabBarBg = useMemo(() => ({ backgroundColor: colors.tabBar }), [colors.tabBar]);
+    /*
+     * Tab 栏不再铺一块不透明底色：这一页背后是暖阳渐变，纯白/奶白块会切出一条横带。
+     * 改成透明 + 底部发丝分割线，层级靠「线」而不是「块」表达。
+     */
+    const tabBarBg = useMemo(
+        () => ({
+            backgroundColor: "transparent",
+            borderBottomColor: colors.divider,
+            borderBottomWidth: StyleSheet.hairlineWidth,
+        }),
+        [colors.divider],
+    );
     // 指示条高度是设计常量，只有颜色随主题变
     const indicatorStyle = useMemo(
         () => ({ backgroundColor: colors.primary }),
@@ -60,7 +70,8 @@ function ResultPanel() {
                     {...props}
                     scrollEnabled
                     style={[style.transparentBar, tabBarBg]}
-                    inactiveColor={colors.text}
+                    // 未选中用次级文字色：全强度正文色会让「未选中」看起来也是重点
+                    inactiveColor={colors.textSecondary}
                     activeColor={colors.primary}
                     tabStyle={style.autoTab}
                     options={buildTabBarOptions(
@@ -92,12 +103,17 @@ export default memo(ResultPanel);
 const style = StyleSheet.create({
     transparentBar: {
         shadowColor: "transparent",
+        shadowOpacity: 0,
+        elevation: 0,
         borderColor: "transparent",
     },
     autoTab: {
         width: "auto",
     },
     indicator: {
+        // 短横线而不是整条粗线：4rpx 高 + 圆角，和标签基线贴合
         height: rpx(4),
+        borderRadius: rpx(2),
+        bottom: rpx(2),
     },
 });
