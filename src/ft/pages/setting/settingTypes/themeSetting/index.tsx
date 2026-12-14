@@ -4,6 +4,7 @@ import { StyleSheet } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
 
 import Background from "./background";
+import FontSizeSetting from "./fontSize";
 import Mode from "./mode";
 
 
@@ -11,6 +12,7 @@ export default function ThemeSetting() {
     return (
         <ScrollView style={style.wrapper}>
             <Mode />
+            <FontSizeSetting />
             <Background />
         </ScrollView>
     );

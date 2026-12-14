@@ -1223,5 +1223,20 @@
   "login.notice.title": "Sign in to play more songs",
   "login.notice.body": "Most songs play without signing in. Some Kugou tracks only return a source when signed in; after signing in this prompt won't appear again.",
   "login.notice.go": "Sign in",
-  "login.notice.snooze": "Don't remind me today"
+  "login.notice.snooze": "Don't remind me today",
+  "themeSettings.fontSize": "Text size",
+  "themeSettings.fontSizeOption.small": "Small",
+  "themeSettings.fontSizeOption.normal": "Default",
+  "themeSettings.fontSizeOption.large": "Large",
+  "themeSettings.fontSizePreview": "Current {percent}%",
+  "onboarding.badge": "Step {current} of {total}",
+  "onboarding.step.source.title": "Install a source plugin first",
+  "onboarding.step.source.desc": "The app ships with no music source. Import an extension package (e.g. XiaFeng Pro) in Settings → Plugins before search and playback work.",
+  "onboarding.step.login.title": "Login is optional",
+  "onboarding.step.login.desc": "NetEase tracks play without login. Sign in to the Kugou account only if you need Kugou-side sources.",
+  "onboarding.step.permission.title": "Grant two permissions",
+  "onboarding.step.permission.desc": "Background keep-alive and notifications decide whether playback continues in background and whether lock-screen controls work.",
+  "onboarding.skip": "Skip",
+  "onboarding.go": "Open settings",
+  "onboarding.done": "Start"
 }

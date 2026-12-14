@@ -1,6 +1,7 @@
 import useColors, { CustomizedColors } from "@ft/hooks/useColors";
 import { APP_FONT_FAMILY } from "@ft/tokens/font";
 import { fontSizeConst, fontWeightConst } from "@ft/tokens/uiConst";
+import { useFontScale } from "@ft/utils/textScale";
 import React from "react";
 import { Text, TextProps } from "react-native";
 
@@ -14,6 +15,8 @@ type IThemeTextProps = TextProps & {
 
 export default function ThemeText(props: IThemeTextProps) {
     const colors = useColors();
+    // 订阅字号档位：切换后已挂载的文本立刻重排版，不必重启 App
+    useFontScale();
     const {
         style,
         color,

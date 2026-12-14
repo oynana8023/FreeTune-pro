@@ -1223,5 +1223,20 @@
   "login.notice.title": "需要登入才能聽更多歌",
   "login.notice.body": "沒登入也能放大部分歌。酷狗的部分歌曲要求先有登入狀態才給音源，登入後這類提示就不會再出現。",
   "login.notice.go": "去登入",
-  "login.notice.snooze": "今日不再提醒"
+  "login.notice.snooze": "今日不再提醒",
+  "themeSettings.fontSize": "字號大小",
+  "themeSettings.fontSizeOption.small": "小",
+  "themeSettings.fontSizeOption.normal": "標準",
+  "themeSettings.fontSizeOption.large": "大",
+  "themeSettings.fontSizePreview": "目前 {percent}%",
+  "onboarding.badge": "第 {current} / {total} 步",
+  "onboarding.step.source.title": "先裝一個音源外掛",
+  "onboarding.step.source.desc": "App 本體不帶任何音源。到「設定 → 外掛管理」匯入擴充包（如夏風Pro）後，才搜得到、放得出歌。",
+  "onboarding.step.login.title": "登入不是必要的",
+  "onboarding.step.login.desc": "不登入也能播網易雲的歌；登入酷狗概念版帳號後，酷狗那一側的曲目才有音源。隨時可在「設定 → 酷狗概念版帳號」登入。",
+  "onboarding.step.permission.title": "再開兩個權限",
+  "onboarding.step.permission.desc": "背景保活與通知權限決定「鎖屏能控制」「切到背景不斷歌」，在「設定 → 權限管理」裡一次開完。",
+  "onboarding.skip": "跳過",
+  "onboarding.go": "去設定",
+  "onboarding.done": "開始使用"
 }

@@ -15,6 +15,7 @@ import { StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 
+import Onboarding, { onboardingDone } from "@/ft/components/onboarding";
 import { showLoginNoticeOnce } from "@/ft/core/loginNotice";
 import { markHomeReady } from "@/ft/core/perfBaseline";
 import { pushCookieToPlugin, useExtensionInstalled } from "@/ft/extensions/kugouLite";
@@ -92,6 +93,8 @@ function Home() {
             {/* 桌面模式：右侧内容区不再放 MusicBar（左侧侧栏已有当前播放卡片，
                 避免重复且节省竖向空间）；竖屏保留原播放条。 */}
             {!inDesktop ? <MusicBar /> : null}
+            {/* 首次启动讲清「装源 → 登录 → 权限」，看过一次就不再出现 */}
+            {!onboardingDone() ? <Onboarding /> : null}
             {!inDesktop ? (
                 <ConceptTabBar
                     tab={tab}

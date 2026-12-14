@@ -1223,5 +1223,20 @@
   "login.notice.title": "需要登录才能听更多歌",
   "login.notice.body": "没登录也能放大部分歌。酷狗的部分歌曲要求先有登录态才给音源，登录后这类提示就不会再出现。",
   "login.notice.go": "去登录",
-  "login.notice.snooze": "今日不再提醒"
+  "login.notice.snooze": "今日不再提醒",
+  "themeSettings.fontSize": "字号大小",
+  "themeSettings.fontSizeOption.small": "小",
+  "themeSettings.fontSizeOption.normal": "标准",
+  "themeSettings.fontSizeOption.large": "大",
+  "themeSettings.fontSizePreview": "当前 {percent}%",
+  "onboarding.badge": "第 {current} / {total} 步",
+  "onboarding.step.source.title": "先装一个音源插件",
+  "onboarding.step.source.desc": "App 本体不带任何音源。到「设置 → 插件管理」导入扩展包（如夏风Pro）后，才搜得到、放得出歌。",
+  "onboarding.step.login.title": "登录不是必须的",
+  "onboarding.step.login.desc": "不登录也能播网易云的歌；登录酷狗概念版账号后，酷狗那一侧的曲目才有音源。随时可在「设置 → 酷狗概念版账号」登录。",
+  "onboarding.step.permission.title": "再开两个权限",
+  "onboarding.step.permission.desc": "后台保活与通知权限决定「锁屏能控制」「切到后台不断歌」，在「设置 → 权限管理」里一次性开完。",
+  "onboarding.skip": "跳过",
+  "onboarding.go": "去设置",
+  "onboarding.done": "开始使用"
 }

@@ -356,6 +356,21 @@ export interface ILanguageData {
     "themeSettings.lightMode": string; // 明亮模式
     "themeSettings.darkMode": string; // 黑暗模式
     "themeSettings.customMode": string; // 自定义模式
+    "themeSettings.fontSize": string; // 字号大小
+    "themeSettings.fontSizeOption.small": string; // 小
+    "themeSettings.fontSizeOption.normal": string; // 标准
+    "themeSettings.fontSizeOption.large": string; // 大
+    "themeSettings.fontSizePreview": string; // 当前比例
+    "onboarding.badge": string; // 第 N / M 步
+    "onboarding.step.source.title": string;
+    "onboarding.step.source.desc": string;
+    "onboarding.step.login.title": string;
+    "onboarding.step.login.desc": string;
+    "onboarding.step.permission.title": string;
+    "onboarding.step.permission.desc": string;
+    "onboarding.skip": string;
+    "onboarding.go": string;
+    "onboarding.done": string;
 
 
     // 自定义主题相关
