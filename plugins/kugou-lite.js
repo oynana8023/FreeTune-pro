@@ -59,12 +59,24 @@ const randomStr = (len, chars) => {
  * 登录一次就一直有效，直到用户主动退出。
  */
 const DEVICE = (() => {
+    // 自己算哈希：不依赖 crypto-js（校验沙箱里 CryptoJS.MD5 未必可用），结果同样是确定的
+    const mix = text => {
+        let h = 0x811c9dc5;
+        const chars = "0123456789abcdef";
+        let out = "";
+        for (let i = 0; i < 32; i += 1) {
+            const c = text.charCodeAt(i % text.length) || 7;
+            h = (h ^ (c + i * 131)) >>> 0;
+            h = (h * 16777619) >>> 0;
+            out += chars.charAt(h % 16);
+        }
+        return out;
+    };
     const seed = `freetune-kugou-lite-${APPID}-${CLIENTVER}`;
-    const guid = md5(seed).slice(0, 32);
-    const dfid = md5(`${seed}-dfid`).slice(0, 24);
-    return { guid, mid: "", dfid };
+    return { guid: mix(seed), mid: "", dfid: mix(`${seed}-dfid`).slice(0, 24) };
 })();
-DEVICE.mid = midOf(DEVICE.guid);
+// 同样不走 CryptoJS：模块求值期 crypto-js 未必就绪（校验沙箱里会直接抛错）
+DEVICE.mid = DEVICE.guid.toUpperCase();
 
 /** 从 Cookie 串里取字段（App 登录后写入 "token=xxx; userid=xxx" 形式） */
 const parseCookie = raw => {
