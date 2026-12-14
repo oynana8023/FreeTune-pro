@@ -23,6 +23,10 @@ export interface ResolvedSource {
     swapped?: boolean;
     /** 换源后实际出链方的封面（原平台封面挂了时用来顶替） */
     originArtwork?: string;
+    /** 换源后实际出声那首歌在实际出链平台的 id：歌词 / 评论按它直取，不再猜歌名 */
+    originId?: string;
+    /** 该 originId 是否与原曲严格同曲（相似歌兜底出来的为 false，不能拿去取词） */
+    originExact?: boolean;
 }
 
 /**
@@ -93,6 +97,9 @@ interface CacheEntry {
     swapped?: boolean;
     /** 换源后实际出链方的封面 */
     originArtwork?: string;
+    /** 换源后实际出声那个条目的 id（歌词 / 评论直取用） */
+    originId?: string;
+    originExact?: boolean;
 }
 
 /** 合法的 streamType 字符串（防落盘数据被篡改成非法枚举）；音质校验走 utils 的 isQualityKey */
@@ -179,6 +186,8 @@ export class SourceCache {
             ...(entry.originArtwork
                 ? { originArtwork: entry.originArtwork }
                 : {}),
+            ...(entry.originId ? { originId: entry.originId } : {}),
+            ...(entry.originExact === false ? { originExact: false } : {}),
         };
     }
 
@@ -304,6 +313,8 @@ export class SourceCache {
             ...(resolved.originArtwork
                 ? { originArtwork: resolved.originArtwork }
                 : {}),
+            ...(resolved.originId ? { originId: resolved.originId } : {}),
+            ...(resolved.originExact === false ? { originExact: false } : {}),
         };
         this.#entries.delete(cacheKey);
         this.#entries.set(cacheKey, entry);

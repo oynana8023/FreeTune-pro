@@ -22,6 +22,13 @@ export interface MediaSource {
     swapped?: boolean;
     /** 换源后实际出链那首歌的封面（原平台封面 404 时播放页用它顶上） */
     originArtwork?: string;
+    /**
+     * 换源后**实际出声那首歌**在该平台里的 id（netease 就是纯数字 id，kugou 是 hash）。
+     * 歌词 / 评论必须认它：拿原平台的歌名去搜只是猜，古典曲和冷门曲一律搜不准。
+     */
+    originId?: string;
+    /** 实际出声平台的条目 id 是否可直接用（相似歌兜底猜出来的不算，别拿去取词） */
+    originExact?: boolean;
 }
 
 /**

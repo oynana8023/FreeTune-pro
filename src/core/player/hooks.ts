@@ -89,6 +89,8 @@ export function useSourceOrigin(): {
     origin: string;
     swapped: boolean;
     artwork?: string;
+    itemId?: string;
+    exact?: boolean;
 } | null {
     return useAtomValue(sourceOriginAtom);
 }

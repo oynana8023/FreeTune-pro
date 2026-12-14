@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef } from "react";
 
 
 import PluginManager from "@/compat/pluginManager";
+import { effectiveSourceItem } from '@/core/player/originAtom';
 
 
 const commentsAtom = atom<{
@@ -77,6 +78,13 @@ export default function useComments(mediaItem: ICommon.IMediaBase) {
             return;
         }
 
+        /*
+         * 换源之后实际出声的是别家的同曲：评论必须按「实际出声那条」的 id 去要。
+         * 拿原平台歌名去搜（插件内部的兜底）只是猜，冷门曲和同名曲都搜不准，
+         * 用户就会看到「评论为空」却不知道为什么。这里只换请求身份，不改 UI 展示的条目。
+         */
+        const commentTarget = effectiveSourceItem(mediaItem as never) as typeof mediaItem;
+
         // 协议 v2：插件声明该平台没有评论能力时直接给明确原因，不再发出注定失败的请求
         if (!getDefaultStore().get(commentSourceAtom) && !canUseVendorAbility(mediaItem as any, "comment")) {
             getDefaultStore().set(
@@ -123,7 +131,7 @@ export default function useComments(mediaItem: ICommon.IMediaBase) {
             const reasons: string[] = [];
             for (const candidate of usable as any[]) {
                 try {
-                    const got = await candidate.methods.getMusicComments(mediaItem as any, nextPage);
+                    const got = await candidate.methods.getMusicComments(commentTarget as any, nextPage);
                     if (got && (got.data || []).length) {
                         result = got;
                         break;
@@ -147,7 +155,7 @@ export default function useComments(mediaItem: ICommon.IMediaBase) {
                 try {
                     const { pushCookieToPlugin } = require('@/ft/extensions/kugouLite');
                     pushCookieToPlugin();
-                    result = await (usable[0] as any).methods.getMusicComments(mediaItem as any, nextPage);
+                    result = await (usable[0] as any).methods.getMusicComments(commentTarget as any, nextPage);
                 } catch {
                     // 扩展包未安装等情况：保持空结果
                 }

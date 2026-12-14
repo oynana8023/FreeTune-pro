@@ -13,6 +13,8 @@ import { atom } from 'jotai';
 import { publishToUi, readLatest } from '@/infra/uiMirror';
 import { PlaybackState } from '@/native/audioEngine';
 
+export { effectiveSourceItem, setSourceOrigin, sourceOriginAtom } from './originAtom';
+
 import { RepeatMode } from './types';
 
 import type { Progress } from '@/native/audioEngine';
@@ -38,12 +40,7 @@ export const playbackIssueAtom = atom<{
 } | null>(null);
 
 /** 当前出链平台与是否换源（播放页标注用；切歌/停止时清空） */
-export const sourceOriginAtom = atom<{
-    origin: string;
-    swapped: boolean;
-    /** 换源后实际出链方的封面（原平台封面 404 时顶上） */
-    artwork?: string;
-} | null>(null);
+
 
 export function setCurrentMusic(item: MusicItem | null): void {
     publishToUi(currentMusicAtom, item);
@@ -77,11 +74,7 @@ export function getProgress(): Progress {
     return readLatest(progressAtom);
 }
 
-export function setSourceOrigin(
-    value: { origin: string; swapped: boolean; artwork?: string } | null,
-): void {
-    publishToUi(sourceOriginAtom, value);
-}
+
 
 export function setPlaybackRate(rate: number): void {
     publishToUi(playbackRateAtom, rate);

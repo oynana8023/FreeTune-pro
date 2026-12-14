@@ -1163,6 +1163,8 @@ async function neUrlById(id, quality, artwork, state) {
                     quality: "standard",
                     originSource: "netease",
                     swapped: true,
+                    // 把「这链是哪首曲子出的」交出去：歌词 / 评论按 id 直取，不再猜歌名
+                    originId: String(id),
                     ...(artwork ? { originArtwork: artwork } : {}),
                 };
             }
@@ -1177,6 +1179,7 @@ async function neUrlById(id, quality, artwork, state) {
                 quality: "standard",
                 originSource: "netease",
                 swapped: true,
+                originId: String(id),
                 ...(artwork ? { originArtwork: artwork } : {}),
             };
         }
@@ -1211,7 +1214,11 @@ async function neFallbackSource(item, quality, state) {
 async function neComments(item, page) {
     try {
         if (!item) return null;
-        const id = (await neSearchSongId(item))?.id;
+        // 换源后 App 会把「实际出声那条」的网易云 id 用 `netease:<id>` 前缀送进来：
+        // 那就不用再按歌名搜一次（冷门曲/同名曲搜错就是评论串台）
+        const direct = /^(?:netease|ne_song):(\d+)$/.exec(String((item && item.id) || ""))
+            || (String((item && item.neId) || "") ? [null, String(item.neId)] : null);
+        const id = (direct && direct[1]) || (await neSearchSongId(item))?.id;
         if (!id) return null;
         const limit = 20;
         const offset = ((page || 1) - 1) * limit;
@@ -2808,7 +2815,7 @@ let CHECKIN_CACHE = { date: "", ok: false, message: "", at: 0 };
 
 module.exports = {
     platform: "kugou-lite",
-    version: "3.3.4",
+    version: "3.3.5",
     author: "FreeTune",
     description: "夏风Pro 3.0（并行取数/快速失败）：酷狗概念版首选 + 网易云严格同名兜底；榜单/新碟/推荐歌单可三平台（酷狗·网易云·QQ）切换，播放只走酷狗→网易云",
     defaultSearchType: "music",

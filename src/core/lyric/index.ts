@@ -3,6 +3,7 @@
  * 取词优先用户手动关联的歌词，否则走当前歌所属插件（本地歌经 localPlugin 同一条）；解析走 parser（纯计算）
  * 插件词经 fileStore 的文件缓存，命中即不联网——离线仍有词，插件失效后听过的歌也还留着
  */
+import { effectiveSourceItem } from '@/core/player/originAtom';
 import { withTimeout } from '@/infra/timer';
 import {
     isSameMediaRef,
@@ -434,7 +435,13 @@ export class Lyric implements ILyric {
      * 插件不存在、插件不支持取词（装回或换个插件就有了）、getLyric 抛错或超时（网络抖动是暂时的）
      * 记错任何一种，都会把「此刻拿不到」变成「一整天都没有」
      */
-    async #resolvePluginLyric(item: MusicItem): Promise<LyricText | null> {
+    async #resolvePluginLyric(rawItem: MusicItem): Promise<LyricText | null> {
+        /*
+         * 换源之后用户听到的是别家的同曲，取词必须按「实际出声那条」的 id 去要，
+         * 否则只能拿原平台歌名去搜——古典曲 / 冷门曲 / 同名曲一律搜不准。
+         * 严格同曲才替换身份，相似歌兜底猜出来的 id 不用（会拿到别的版本的词）。
+         */
+        const item = effectiveSourceItem(rawItem);
         const cached = await readCachedLyric(item);
         if (cached.kind === 'hit') {
             return cached.text;

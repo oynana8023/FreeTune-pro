@@ -764,6 +764,8 @@ export class SourceResolver {
                         ...(ms.originArtwork
                             ? { originArtwork: ms.originArtwork }
                             : {}),
+                        // 插件若知道「这链是哪个 id 出的」（网易云兜底必知），交给上层去做取词/取评论
+                        ...(ms.originId ? { originId: String(ms.originId) } : {}),
                     },
                     maxAge:
                         ms.maxAge ??
@@ -1002,6 +1004,9 @@ export class SourceResolver {
                             originSource:
                                 upstreamSourceOf(match) || r.resolved.originSource,
                             swapped: true,
+                            // 严格同曲命中：match 的 id 就是实际出声那条，歌词 / 评论按它直取
+                            originId: String(match.id ?? ''),
+                            originExact: true,
                         },
                     };
                 }
@@ -1045,7 +1050,19 @@ export class SourceResolver {
         if (!match) {
             return null;
         }
-        return this.#tryPluginSource(plugin, match, quality, deadline);
+        const r = await this.#tryPluginSource(plugin, match, quality, deadline);
+        if (!r) {
+            return null;
+        }
+        // 相似歌是「猜」出来的同一首：id 不能当精确身份用于取词/取评论
+        return {
+            ...r,
+            resolved: {
+                ...r.resolved,
+                originId: String(match.id ?? ''),
+                originExact: false,
+            },
+        };
     }
 
     /**
@@ -1145,6 +1162,8 @@ export class SourceResolver {
                         ...resolved.resolved,
                         originSource: platform,
                         swapped: true,
+                        originId: String(match.id ?? ''),
+                        originExact: true,
                     },
                 };
             }

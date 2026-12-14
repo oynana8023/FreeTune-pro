@@ -4,9 +4,9 @@
       "platform": "kugou-lite",
       "id": "kugou-lite",
       "name": "夏风Pro",
-      "version": "3.3.4",
+      "version": "3.3.5",
       "file": "kugou-lite.js",
-      "desc": "酷狗概念版音源聚合（QQ 曲目歌词/评论改走网易云，换源后内容跟随）",
+      "desc": "酷狗概念版音源聚合（换源后歌词/评论按实际出声 id 直取）",
       "abilities": [
         "播放（酷狗→网易云）",
         "评论源",
@@ -69,10 +69,10 @@
           }
         }
       ],
-      "sha256": "237f549264a470acdca251e1507d06b2058067e5cf92fc797a4b94513f16faad",
-      "size": 111031
+      "sha256": "f206d141872dd4ef72165797589eac7056fd32201a7ed2aae919d53a17af58b8",
+      "size": 111635
     }
   ],
   "schema": 2,
-  "version": "3.3.4"
+  "version": "3.3.5"
 }

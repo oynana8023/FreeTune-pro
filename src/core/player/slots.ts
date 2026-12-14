@@ -617,6 +617,8 @@ export class SlotController {
             ...(resolved.originArtwork
                 ? { artwork: resolved.originArtwork }
                 : {}),
+            ...(resolved.originId ? { itemId: resolved.originId } : {}),
+            ...(resolved.originExact === false ? { exact: false } : {}),
         });
         if (resolved.swapped && resolved.originSource) {
             // 让诊断页能直接读到「这条是别人家兜的」，不必再翻链路卡
