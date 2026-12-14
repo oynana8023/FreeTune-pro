@@ -7,7 +7,12 @@
 
 import pluginManager, { useSortedPlugins } from '@/compat/pluginManager';
 
-import { EXTENSION_PLATFORM, cookieString, readCookie } from './api';
+import {
+    EXTENSION_PLATFORM,
+    EXTENSION_PLATFORM_ALIASES,
+    cookieString,
+    readCookie,
+} from './api';
 
 
 export { EXTENSION_PLATFORM };
@@ -16,7 +21,21 @@ export { EXTENSION_PLATFORM };
 export const EXTENSION_VERSION = "3.2.0";
 
 export function isExtensionInstalled(plugins: { platform?: string }[]): boolean {
-    return plugins.some(plugin => plugin.platform === EXTENSION_PLATFORM);
+    return plugins.some(plugin =>
+        (EXTENSION_PLATFORM_ALIASES as readonly string[]).includes(
+            plugin.platform ?? '',
+        ),
+    );
+}
+
+/** 账号页要往哪个已装插件写变量：先认标准名，再认别名 */
+function resolveInstalledPlatform(): string | null {
+    for (const platform of EXTENSION_PLATFORM_ALIASES) {
+        if (pluginManager.getByPlatform(platform)) {
+            return platform;
+        }
+    }
+    return null;
 }
 
 /** 挂在设置页上的响应式判断：插件列表变了立刻重渲染 */
@@ -29,7 +48,8 @@ export function useExtensionInstalled(): boolean {
 export function pushCookieToPlugin(): void {
     // 这里同样不能用字符串：setUserVariables("kugou-lite") 会被当成 hash 查，
     // 查不到就静默跳过 —— 登录成功了但插件一直拿不到 token，于是整片功能都是游客态。
-    const target = pluginManager.getByPlatform(EXTENSION_PLATFORM);
+    const platform = resolveInstalledPlatform();
+    const target = platform ? pluginManager.getByPlatform(platform) : null;
     if (!target) {
         return;
     }

@@ -14,6 +14,7 @@ import { StyleSheet } from "react-native";
 import { FlatList } from "react-native-gesture-handler";
 
 import Config, { useAppConfig } from "@/compat/appConfig";
+import { resolveRepoManifestUrl } from "@/ft/extensions/registry";
 
 
 interface ISubscribeItem {
@@ -53,15 +54,26 @@ export default function PluginSubscribe() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [urls]);
 
-    const onSubmit = (
+    const onSubmit = async (
         subscribeItem: ISubscribeItem,
         hideDialog: () => void,
         editingIndex?: number,
     ) => {
-        if (
-            subscribeItem.url.endsWith(".js") ||
-            subscribeItem.url.endsWith(".json")
-        ) {
+        // 仓库首页地址（gitee/github）先归一成 raw 清单地址，用户只管贴仓库
+        const isRepoHome =
+            /gitee\.com|github\.com/i.test(subscribeItem.url) &&
+            !/\.(js|json)([?#]|$)/i.test(subscribeItem.url);
+        let url = subscribeItem.url.trim();
+        if (isRepoHome) {
+            const resolved = await resolveRepoManifestUrl(url);
+            if (!resolved) {
+                Toast.warn(t("toast.subscriptionInvalid"));
+                return;
+            }
+            url = resolved;
+        }
+        if (url.endsWith(".js") || url.endsWith(".json")) {
+            subscribeItem = { ...subscribeItem, url };
             if (editingIndex !== undefined) {
                 Config.setConfig(
                     "plugin.subscribeUrl",

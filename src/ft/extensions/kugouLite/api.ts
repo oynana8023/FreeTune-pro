@@ -22,6 +22,13 @@ const KEY_CHECKIN = 'checkin';
 
 export const EXTENSION_PLATFORM = 'kugou-lite';
 
+/**
+ * 同一个酷狗概念版音源可能以不同 platform 名出现：
+ * 官方便捷包叫 kugou-lite，用户自己仓库里那份清单叫 kg-lite。
+ * 只认前者会让账号页在他装了后者时整块消失——所以按别名集合判定。
+ */
+export const EXTENSION_PLATFORM_ALIASES = ['kugou-lite', 'kg-lite'] as const;
+
 export interface KugouCookie {
     token: string;
     userid: string;

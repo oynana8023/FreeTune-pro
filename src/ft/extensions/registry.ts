@@ -176,6 +176,44 @@ export async function resolveRepoManifest(url: string): Promise<RemotePackage[]>
     return [];
 }
 
+
+/** 仓库地址 → 真正可用的清单地址：订阅框只收 .js/.json，仓库地址得先归一成 raw manifest */
+export async function resolveRepoManifestUrl(url: string): Promise<string | null> {
+    const trimmed = url.trim();
+    const gitee = giteeRepoToRaw(trimmed);
+    const repo = gitee ? null : gitHubRepoToRaw(trimmed);
+    if (!gitee && !repo) {
+        return null;
+    }
+    const owner = (gitee ?? repo)?.owner ?? '';
+    const name = (gitee ?? repo)?.repo ?? '';
+    const branchNames = gitee
+        ? [gitee.branch || 'master', 'master', 'main']
+        : [(repo?.branch || 'main')];
+    const candidates = gitee
+        ? branchNames.flatMap(b => [
+              `https://gitee.com/${owner}/${name}/raw/${b}/plugins/manifest.json`,
+              `https://gitee.com/${owner}/${name}/raw/${b}/manifest.json`,
+          ])
+        : [
+              `https://raw.githubusercontent.com/${owner}/${name}/${branchNames[0]}/plugins/manifest.json`,
+              `https://raw.githubusercontent.com/${owner}/${name}/${branchNames[0]}/manifest.json`,
+          ];
+    for (const candidate of candidates) {
+        try {
+            const res = await fetch(candidate);
+            if (!res.ok) continue;
+            const json = JSON.parse(await res.text());
+            const list = Array.isArray(json?.packages) ? json.packages : [];
+            if (!list.length) continue;
+            return candidate;
+        } catch {
+            // 试下一个
+        }
+    }
+    return null;
+}
+
 export function findPackage(id: string): ExtensionPackage | undefined {
     return EXTENSION_PACKAGES.find(item => item.id === id);
 }
