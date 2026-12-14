@@ -51,6 +51,15 @@ const KEY_ALIAS: Record<string, ConfigKey> = {
 /** 上游 schema 外的旧 key 落点（store id 是持久化契约，勿改） */
 const legacyStore = getOrCreateMMKV('FreeTune.legacyConfig');
 
+/**
+ * overlay key 的缺省值：没存过就等于这个值。
+ * theme.followSystem 默认 true —— 首次安装就跟随系统深浅色，深色模式下不再白屏刺眼；
+ * 用户在「主题设置」里关掉就落成 false（存了就优先生效）。
+ */
+const OVERLAY_DEFAULTS: Record<string, unknown> = {
+    "theme.followSystem": true,
+};
+
 /** overlay 变更的本地订阅者（上游 config.subscribe 只看得到自己的 store） */
 const overlayListeners = new Set<() => void>();
 
@@ -79,7 +88,9 @@ const appConfigCompat = {
     getConfig<T = unknown>(key: string): T | undefined {
         const k = resolveKey(key);
         if (k) return config.get(k) as T | undefined;
-        return getObject<T>(legacyStore, key);
+        const stored = getObject<T>(legacyStore, key);
+        if (stored !== undefined) return stored;
+        return OVERLAY_DEFAULTS[key] as T | undefined;
     },
 
     setConfig<K extends string>(key: K, value: unknown): void {

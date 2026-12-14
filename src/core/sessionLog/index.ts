@@ -36,6 +36,28 @@ export interface SessionLogReportMeta {
     platform?: string;
 }
 
+/** 队列内容指纹：只认 platform+id，顺序也算（同一首重排要能看出来） */
+function queueSignature(queue: readonly MusicItem[]): string {
+    return queue
+        .map(item => `${String(item.platform)}:${String(item.id)}`)
+        .join('|');
+}
+
+/** 队列相对上一版的增删摘要：只报数量与首尾几首，避免一条日志几 KB */
+function queueDelta(prev: readonly string[], next: readonly string[]): string {
+    const prevSet = new Set(prev);
+    const nextSet = new Set(next);
+    const added = next.filter(id => !prevSet.has(id));
+    const removed = prev.filter(id => !nextSet.has(id));
+    if (added.length === 0 && removed.length === 0) {
+        return '内容未变，仅重排';
+    }
+    const parts: string[] = [];
+    if (added.length > 0) parts.push(`新增 ${added.length} 首`);
+    if (removed.length > 0) parts.push(`移除 ${removed.length} 首`);
+    return parts.join('，');
+}
+
 export class SessionLog {
     #entries: SessionLogEntry[] = [];
     #seq = 0;
@@ -56,6 +78,10 @@ export class SessionLog {
         this.record('app', '会话开始');
         /** 上一次进入 buffering 的时刻；0 表示当前没在缓冲 */
         let bufferingAt = 0;
+        /** 上一次队列内容的指纹、id 表与当前序号：内容没变就不写日志 */
+        let lastQueueSignature = '';
+        let lastQueueIds: string[] = [];
+        let lastQueueIndex = 0;
         const { player, playlist, config } = deps;
         this.#unsubs.push(
             player.subscribeCurrentMusic(item => {
@@ -88,14 +114,34 @@ export class SessionLog {
                 }
                 this.record('player', `播放状态：${state}`);
             }),
-            player.subscribeQueue(queue =>
+            player.subscribeQueue(queue => {
+                /*
+                 * 播放器会在「换列表 / 插队 / 下一首预热重建」时反复推队列。
+                 * 内容完全没变就只更新内部快照、不写日志，否则一次切歌能刷四五条「50 首」，
+                 * 把真正的变化淹掉（用户就是这么对日志起疑的）。
+                 */
+                const signature = queueSignature(queue);
+                const index = player.getCurrentIndex() + 1;
+                if (
+                    signature === lastQueueSignature &&
+                    index === lastQueueIndex
+                ) {
+                    return;
+                }
+                const ids = queue.map(item =>
+                    `${String(item.platform)}:${String(item.id)}`,
+                );
+                const delta =
+                    lastQueueSignature === '' ? '' : queueDelta(lastQueueIds, ids);
+                lastQueueSignature = signature;
+                lastQueueIds = ids;
+                lastQueueIndex = index;
+                const grew = delta === '' ? '' : `（${delta}）`;
                 this.record(
                     'player',
-                    `队列变化：${queue.length} 首 · 当前第 ${String(
-                        player.getCurrentIndex() + 1,
-                    )} 首`,
-                ),
-            ),
+                    `队列变化：${queue.length} 首 · 当前第 ${String(index)} 首${grew}`,
+                );
+            }),
             player.subscribeError(error =>
                 this.record(
                     'error',

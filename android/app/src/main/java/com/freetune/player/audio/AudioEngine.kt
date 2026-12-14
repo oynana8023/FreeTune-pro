@@ -35,6 +35,7 @@ import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.hls.HlsMediaSource
@@ -339,8 +340,22 @@ object AudioEngine {
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
+        /*
+         * 起播快、又不中途卡：默认 5000ms 缓冲带太短，边播边断流时就会出现「出声 2~4 秒后 buffering」。
+         * 目标缓冲提到 15s（最大 30s）+ 起播/回缓冲都只要 2s，弱网下宁可多等一两秒起播也不中途断。
+         */
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                MIN_BUFFER_MS,
+                MAX_BUFFER_MS,
+                BUFFER_FOR_PLAYBACK_MS,
+                BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+            )
+            .setPrioritizeTimeOverSizeThresholds(true)
+            .build()
         val p = ExoPlayer.Builder(appCtx)
             .setAudioAttributes(attrs, true)
+            .setLoadControl(loadControl)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
@@ -1476,6 +1491,11 @@ object AudioEngine {
         if (Looper.myLooper() == Looper.getMainLooper()) block() else mainHandler.post(block)
     }
 
+    /* ExoPlayer 缓冲带：目标 15s / 上限 30s；起播与回缓冲都只要 2s（弱网也不中途断流） */
+    private const val MIN_BUFFER_MS = 15_000
+    private const val MAX_BUFFER_MS = 30_000
+    private const val BUFFER_FOR_PLAYBACK_MS = 2_000
+    private const val BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 2_000
     private const val DEFAULT_PROGRESS_MS = 500L
     private const val MIN_PROGRESS_MS = 100L
     private const val PROGRESS_TAIL_MS = 1000L

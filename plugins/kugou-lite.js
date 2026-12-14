@@ -2870,7 +2870,7 @@ let CHECKIN_CACHE = { date: "", ok: false, message: "", at: 0 };
 
 module.exports = {
     platform: "kugou-lite",
-    version: "3.4.0",
+    version: "3.4.1",
     author: "FreeTune",
     description: "夏风Pro 3.0（并行取数/快速失败）：酷狗概念版首选 + 网易云严格同名兜底；榜单/新碟/推荐歌单可三平台（酷狗·网易云·QQ）切换，播放只走酷狗→网易云",
     defaultSearchType: "music",
@@ -2894,7 +2894,7 @@ module.exports = {
             id: "qq",
             name: "QQ音乐",
             priority: 3,
-            abilities: { search: 1, play: 0, lyric: 1, comment: 0, mv: 0, rank: 1, sheet: 1, album: 1, artist: 0 },
+            abilities: { search: 1, play: 0, lyric: 0, comment: 0, mv: 0, rank: 1, sheet: 1, album: 1, artist: 0 },
         },
     ],
 

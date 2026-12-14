@@ -72,10 +72,10 @@ export const EXTENSION_PACKAGES: ExtensionPackage[] = [
                 id: 'qq',
                 name: 'QQ音乐',
                 priority: 3,
-                abilities: { search: 1, play: 0, lyric: 1, comment: 0, mv: 0, rank: 1, sheet: 1, album: 1, artist: 0 },
+                abilities: { search: 1, play: 0, lyric: 0, comment: 0, mv: 0, rank: 1, sheet: 1, album: 1, artist: 0 },
             },
         ],
-        version: "3.4.0",
+        version: "3.4.1",
         accountRoute: 'kugou-account',
     },
 ];

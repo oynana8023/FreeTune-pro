@@ -4,7 +4,7 @@
       "platform": "kugou-lite",
       "id": "kugou-lite",
       "name": "夏风Pro",
-      "version": "3.4.0",
+      "version": "3.4.1",
       "file": "kugou-lite.js",
       "desc": "酷狗概念版音源聚合（换源后歌词/评论按实际出声 id 直取）",
       "abilities": [
@@ -59,7 +59,7 @@
           "abilities": {
             "search": 1,
             "play": 0,
-            "lyric": 1,
+            "lyric": 0,
             "comment": 0,
             "mv": 0,
             "rank": 1,
@@ -69,10 +69,10 @@
           }
         }
       ],
-      "sha256": "0ca290b21f414df43949d4e2db9d1c93adad88070bd40360be794061729a51ba",
+      "sha256": "a1b816c30952c5d011a56c0103a87859fa18647495a80af1c055e6d7a2ed01c3",
       "size": 114107
     }
   ],
   "schema": 2,
-  "version": "3.4.0"
+  "version": "3.4.1"
 }

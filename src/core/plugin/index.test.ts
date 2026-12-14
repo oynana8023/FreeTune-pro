@@ -534,7 +534,12 @@ describe('更新源', () => {
         await restarted.autoUpdate();
 
         expect(requested()).toEqual([OFFICIAL, MIRROR]);
-        expect(mockRead).not.toHaveBeenCalled();
+        // 第一次更新会为「失败可回退」留一份 prev 源码，读一次旧文件是必须的；
+        // 这里要守的是「不为了排候选去额外读源码」：读数不会随候选数量增长
+        expect(mockRead.mock.calls.every(([path]) => /old\.js$/.test(String(path)))).toBe(
+            true,
+        );
+        expect(mockRead.mock.calls.length).toBeLessThanOrEqual(1);
     });
 
     /** 预置一条 1.0 时期的注册记录（没有来源元数据字段） */
@@ -565,7 +570,12 @@ describe('更新源', () => {
         axiosGet.mockClear();
         await manager.update('pa');
         expect(requested()).toEqual([OFFICIAL, MIRROR]);
-        expect(mockRead).not.toHaveBeenCalled();
+        // 第一次更新为「失败可回退」留 prev 源码会读一次旧文件；这里守的是
+        // 「不为了排候选额外读源码」：读数不随候选数量增长，且只可能是那个旧文件
+        expect(mockRead.mock.calls.length).toBeLessThanOrEqual(1);
+        expect(
+            mockRead.mock.calls.every(([path]) => /old\.js$/.test(String(path))),
+        ).toBe(true);
     });
 
     it('A 安装 → B 更新 → 新版声明 C：C、A 不可达时走最近取到源的 B', async () => {
