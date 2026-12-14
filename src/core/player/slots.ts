@@ -1482,8 +1482,14 @@ export class SlotController {
     }
 
     /**
-     * 出声后 1.5 秒把下一首的源先解析好塞进缓存。
-     * 熄屏 / 后台时曲终再拉源容易被 Doze 掐网（10s 超时 → E_RESOLVE → 停播），
+     * 出声后立刻把下一首的源先解析好塞进缓存。
+     *
+     * 早先是「出声 1.5 秒后再预热」，实测那 1.5 秒是纯浪费：跨源兜底本身要搜 1.5~2s，
+     * 用户常常在 3~5 秒内就点下一首，正好撞在「预热刚开始」上，于是又排进同一条
+     * in-flight 里干等，切歌出声的 p50 就一直卡在 1.7s 左右。
+     * 现在改成出声即刻预热（只让出首帧的几百毫秒，避免和第一帧渲染抢带宽）。
+     *
+     * 另一个作用：熄屏 / 后台时曲终再拉源容易被 Doze 掐网（10s 超时 → E_RESOLVE → 停播），
      * 提前拉一次就让切歌落在缓存命中上，不需要现场联网。
      */
     #scheduleWarmNext(): void {
@@ -1493,7 +1499,7 @@ export class SlotController {
         this.#warmTimer = setTimeout(() => {
             this.#warmTimer = null;
             void this.#warmNext();
-        }, 1500);
+        }, 300);
     }
 
     async #warmNext(): Promise<void> {
@@ -1504,6 +1510,7 @@ export class SlotController {
         if (!next || this.#intent === 'stopped') {
             return;
         }
+        const startedAt = Date.now();
         try {
             const outcome = await this.#resolver.resolve(next.item, next.quality, {
                 allowSimilarFallback: true,
@@ -1513,6 +1520,12 @@ export class SlotController {
                 sessionLog.record(
                     'player',
                     `预热次曲失败(${outcome.reason}) ${next.item.title} · id=${next.item.id}`,
+                );
+            } else {
+                // 成功也要留痕：否则「切歌仍然慢」时无法判断是预热没做、还是预热做了但没命中
+                sessionLog.record(
+                    'player',
+                    `预热次曲 成 ${String(Date.now() - startedAt)}ms${outcome.source?.originSource && outcome.source.swapped ? ` · 由 ${outcome.source.originSource} 兜底` : ''} · ${next.item.title}`,
                 );
             }
         } catch {
