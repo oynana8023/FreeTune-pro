@@ -14,7 +14,7 @@ import { StyleSheet } from "react-native";
 import { FlatList } from "react-native-gesture-handler";
 
 import Config, { useAppConfig } from "@/compat/appConfig";
-import { resolveRepoManifestUrl } from "@/ft/extensions/registry";
+import { repoResolveError, resolveRepoManifestUrl } from "@/ft/extensions/registry";
 
 
 interface ISubscribeItem {
@@ -67,7 +67,11 @@ export default function PluginSubscribe() {
         if (isRepoHome) {
             const resolved = await resolveRepoManifestUrl(url);
             if (!resolved) {
-                Toast.warn(t("toast.subscriptionInvalid"));
+                Toast.warn(
+                    `${t("toast.subscriptionInvalid")}${
+                        repoResolveError ? ` · ${repoResolveError}` : ""
+                    }`,
+                );
                 return;
             }
             url = resolved;

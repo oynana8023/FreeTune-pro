@@ -22,7 +22,7 @@ import { FlatList, StyleSheet, View } from "react-native";
 import Config from "@/compat/appConfig";
 import PluginManager, { useSortedPlugins } from "@/compat/pluginManager";
 import { formatDomainList, scanDomains } from "@/ft/extensions/domainScan";
-import { resolveRepoManifest } from "@/ft/extensions/registry";
+import { resolveRepoManifest, resolveRepoManifestUrl } from "@/ft/extensions/registry";
 import { showConfirm } from "@/ft/utils/confirm";
 import { readAsStringAsync } from "@/ft/utils/fileSystemShim";
 
@@ -514,8 +514,18 @@ async function installPluginFromUrl(
 ): Promise<IInstallPluginResult[]> {
     try {
         let urls: string[] = [];
-        const inputUrl = text.trim();
-        if (text.endsWith(".json")) {
+        let inputUrl = text.trim();
+        // 仓库首页地址：先归一成 raw 清单地址，「更新订阅」里存了仓库地址也能用
+        if (
+            /gitee\.com|github\.com/i.test(inputUrl) &&
+            !/\.(js|json)([?#]|$)/i.test(inputUrl)
+        ) {
+            const resolved = await resolveRepoManifestUrl(inputUrl);
+            if (resolved) {
+                inputUrl = resolved;
+            }
+        }
+        if (inputUrl.endsWith(".json")) {
             const jsonFile = (
                 await axios.get(inputUrl, {
                     headers: {

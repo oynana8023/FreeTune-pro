@@ -1,3 +1,7 @@
+import axios from "axios";
+
+import { sessionLog } from "@/core/sessionLog";
+
 /**
  * 扩展包元信息（仅用于界面展示与能力声明，主程序不内置任何源码/凭据）
  *
@@ -177,8 +181,13 @@ export async function resolveRepoManifest(url: string): Promise<RemotePackage[]>
 }
 
 
+/** 最近一次仓库→清单解析失败的原因，给 UI 提示和日志用 */
+export let repoResolveError = "";
+
 /** 仓库地址 → 真正可用的清单地址：订阅框只收 .js/.json，仓库地址得先归一成 raw manifest */
 export async function resolveRepoManifestUrl(url: string): Promise<string | null> {
+    repoResolveError = "";
+
     const trimmed = url.trim();
     const gitee = giteeRepoToRaw(trimmed);
     const repo = gitee ? null : gitHubRepoToRaw(trimmed);
@@ -199,18 +208,46 @@ export async function resolveRepoManifestUrl(url: string): Promise<string | null
               `https://raw.githubusercontent.com/${owner}/${name}/${branchNames[0]}/plugins/manifest.json`,
               `https://raw.githubusercontent.com/${owner}/${name}/${branchNames[0]}/manifest.json`,
           ];
+    const failures: string[] = [];
     for (const candidate of candidates) {
         try {
-            const res = await fetch(candidate);
-            if (!res.ok) continue;
-            const json = JSON.parse(await res.text());
-            const list = Array.isArray(json?.packages) ? json.packages : [];
-            if (!list.length) continue;
+            // 用 axios 而非 fetch：移动端 fetch 对 gitee 的 302/JSON 处理不稳，
+            // 且拿不到状态码细节，解析失败时无法告诉用户到底卡在哪一步
+            const res = await axios.get(candidate, {
+                timeout: 12_000,
+                responseType: "text",
+                headers: {
+                    Accept: "application/json, text/plain, */*",
+                    "Cache-Control": "no-cache",
+                },
+                validateStatus: () => true,
+            });
+            const text =
+                typeof res.data === "string" ? res.data : String(res.data ?? "");
+            if (res.status !== 200) {
+                failures.push(`${candidate} → HTTP ${String(res.status)}`);
+                continue;
+            }
+            const json = JSON.parse(text) as { packages?: unknown[]; plugins?: unknown[] };
+            const list = Array.isArray(json?.packages)
+                ? json.packages
+                : Array.isArray(json?.plugins)
+                  ? json.plugins
+                  : [];
+            if (!list.length) {
+                failures.push(`${candidate} → 清单里没有 packages/plugins`);
+                continue;
+            }
+            sessionLog.action("plugin", "订阅地址解析成功", `${url} → ${candidate}`);
             return candidate;
-        } catch {
-            // 试下一个
+        } catch (error) {
+            failures.push(
+                `${candidate} → ${String((error as Error)?.message ?? error)}`,
+            );
         }
     }
+    repoResolveError = failures.join("；");
+    sessionLog.action("plugin", "订阅地址解析失败", `${url} · ${repoResolveError}`, "fail");
     return null;
 }
 
