@@ -1238,5 +1238,13 @@
   "onboarding.step.permission.desc": "后台保活与通知权限决定「锁屏能控制」「切到后台不断歌」，在「设置 → 权限管理」里一次性开完。",
   "onboarding.skip": "跳过",
   "onboarding.go": "去设置",
-  "onboarding.done": "开始使用"
+  "onboarding.done": "开始使用",
+  "empty.title.network": "网络好像不通",
+  "empty.hint.network": "检查一下网络再重试；换 Wi-Fi 或流量也可能有用。",
+  "empty.title.source": "这家源没给数据",
+  "empty.hint.source": "可能没收录，也可能已下架；换一家源或稍后再试。",
+  "empty.title.plugin": "插件没有返回",
+  "empty.hint.plugin": "检查插件是否已启用、版本是否最新，可在「插件管理」里更新。",
+  "empty.title.app": "App 这边出错了",
+  "empty.hint.app": "已经记进运行日志，可到诊断页看具体哪一步。"
 }

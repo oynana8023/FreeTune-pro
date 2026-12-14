@@ -1238,5 +1238,13 @@
   "onboarding.step.permission.desc": "背景保活與通知權限決定「鎖屏能控制」「切到背景不斷歌」，在「設定 → 權限管理」裡一次開完。",
   "onboarding.skip": "跳過",
   "onboarding.go": "去設定",
-  "onboarding.done": "開始使用"
+  "onboarding.done": "開始使用",
+  "empty.title.network": "網路好像不通",
+  "empty.hint.network": "檢查一下網路再重試；換 Wi-Fi 或行動數據也可能有用。",
+  "empty.title.source": "這家源沒給資料",
+  "empty.hint.source": "可能沒收錄，也可能已下架；換一家源或稍後再試。",
+  "empty.title.plugin": "外掛沒有回傳",
+  "empty.hint.plugin": "檢查外掛是否已啟用、版本是否最新，可在「外掛管理」裡更新。",
+  "empty.title.app": "App 這邊出錯了",
+  "empty.hint.app": "已經記進執行日誌，可到診斷頁看具體哪一步。"
 }

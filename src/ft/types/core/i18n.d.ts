@@ -371,6 +371,14 @@ export interface ILanguageData {
     "onboarding.skip": string;
     "onboarding.go": string;
     "onboarding.done": string;
+    "empty.title.network": string;
+    "empty.hint.network": string;
+    "empty.title.source": string;
+    "empty.hint.source": string;
+    "empty.title.plugin": string;
+    "empty.hint.plugin": string;
+    "empty.title.app": string;
+    "empty.hint.app": string;
 
 
     // 自定义主题相关
