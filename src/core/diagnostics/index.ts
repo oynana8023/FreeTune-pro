@@ -124,7 +124,9 @@ const MAX_SPANS = 3000;
 const MAX_RECENT = 60;
 
 /** 版权/付费墙特征：源站明确说这首歌「放不了」，与「该登录」是两回事 */
-const COPYRIGHT_MARKERS = ["版权", "无版权", "copyri", "试听", "not free", "付费"];
+const COPYRIGHT_MARKERS = ["版权", "无版权", "copyri", "试听", "not free"];
+/** 会员 / 付费墙：歌存在，账号权限不够；修法是签到或换歌，不是换源 */
+const VIP_MARKERS = ["会员", "已付费", "需要付费", "单独购买", "vip", "付费歌曲", "试听结束"];
 /** 需要凭证特征：登录态缺失 / token 过期 / VIP 墙 */
 const AUTH_MARKERS = ["login", "登录", "token", "1001", "vip", "会员", "auth_expired"];
 /** 已知风控/鉴权特征：命中即判源站 */
@@ -201,7 +203,11 @@ export function classify(input: {
         if (matchAny(text, NETWORK_MARKERS)) {
             return { layer: "L1", owner: "network", code: "NET_TIMEOUT" };
         }
-        // 先分「放不了」与「没登录」：前者重试无意义，后者补登录就能救
+        // 会员 / 付费墙优先判：它也能被「会员」二字误判成「要登录」，但修法完全不同
+        if (matchAny(text, VIP_MARKERS)) {
+            return { layer: "L2", owner: "source", code: "VIP_REQUIRED" };
+        }
+        // 再分「放不了」与「没登录」：前者重试无意义，后者补登录就能救
         if (matchAny(text, COPYRIGHT_MARKERS)) {
             return { layer: "L2", owner: "source", code: "COPYRIGHT" };
         }
@@ -269,6 +275,13 @@ export function scrubVendors(text: string): string {
     for (const word of VENDOR_WORDS) {
         out = out.split(word).join("源站");
     }
+    // 引流话术不保留：日志只写原因，不写「去别家」「换平台」这种指路
+    out = out
+        .replace(/或换个?平台/g, "")
+        .replace(/换个?平台/g, "")
+        .replace(/去[^，。；|]{1,6}听/g, "")
+        .replace(/单独购买/g, "单独付费")
+        .replace(/[（(]\s*[)）]/g, "");
     return out;
 }
 
@@ -288,6 +301,11 @@ export function explainFailure(input: {
         detail,
     );
     switch (input.code) {
+        case "VIP_REQUIRED":
+            return {
+                why: "这首歌在源站属于会员 / 付费范围，当前账号没有可用会员时长",
+                fix: "到「账号」页签到领会员时长后再试；或换一首不需要会员的",
+            };
         case "COPYRIGHT":
             return {
                 why: "源站判定这首歌不在可播放范围（版权 / 付费墙）",

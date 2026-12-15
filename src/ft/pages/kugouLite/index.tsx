@@ -102,11 +102,21 @@ export default function KugouLiteAccount() {
                       tokenLength?: number;
                       source?: string;
                       userid?: string;
+                      useridMissing?: boolean;
                       mid?: string;
                   }
                 | undefined;
             const local = readCookie();
-            if (status?.hasToken) {
+            if (status?.hasToken && status.useridMissing) {
+                // token 到了插件，但 userid 是 0：网关按「token 与 userid 必须配对」校验，一律 51002
+                sessionLog.record(
+                    "auth",
+                    `同步登录态部分成功 · token=${String(status.tokenLength ?? 0)} 位，但 userid=0（插件缺 userid） · 本地 userid=${local?.userid ?? "-"} · 修法=退出登录后重新扫码；或把音源插件更新到 3.4.2（会用 token 补 userid）`,
+                );
+                Toast.warn(
+                    "token 已经送到插件，但缺 userid：服务端会判 51002。请点「退出登录」后重新扫码；或到插件管理把酷狗音源更新到 3.4.2",
+                );
+            } else if (status?.hasToken) {
                 sessionLog.record(
                     "auth",
                     `同步登录态成功 · 来源=${status.source ?? "env"} · token=${String(status.tokenLength ?? 0)} 位 · 本地 userid=${local?.userid ?? "-"} 插件 userid=${status.userid ?? "-"}`,
@@ -161,6 +171,23 @@ export default function KugouLiteAccount() {
                     Toast.warn("插件还没收到登录态，请点一次「同步登录态」");
                 }
                 const info = await fetchAccount();
+                // 扫码只回 token 时 userid 会落成 0，网关随即判 51002：拿账号信息里的真实 userid 补上再推一次
+                if (
+                    info?.userid &&
+                    String(info.userid) !== "0" &&
+                    String(readCookie()?.userid ?? "") === "0"
+                ) {
+                    saveCookie({
+                        ...(readCookie() as KugouCookie),
+                        userid: String(info.userid),
+                    });
+                    pushCookieToPlugin();
+                    setCookie(readCookie());
+                    sessionLog.record(
+                        "auth",
+                        `登录后补 userid 成功 · userid=${info.userid} · 已重新推给插件`,
+                    );
+                }
                 setAccount(info);
             } catch (error) {
                 // 没装插件/版本过旧：这里给明确原因，不吞掉
@@ -360,7 +387,7 @@ export default function KugouLiteAccount() {
                     `签到失败 · 原因=登录态没送达插件或设备号与登录时不一致（51002） · 插件原文=${record.message ?? ""} · 修法=账号页点「同步登录态」→ 重启 App → 重新扫码`,
                 );
                 Toast.warn(
-                    "签到失败：登录态没送到插件，或插件用的设备号与登录时不一致（51002）。请点「同步登录态」，重启 App 后再签；仍不行就重新扫码",
+                    "签到失败：登录态没送到插件，或插件用的设备号与登录时不一致（51002）。请点「同步登录态」，重启 App 后再签；仍不行就把音源插件更新到 3.4.2（会用 token 补 userid），再不行重新扫码",
                 );
             } else {
                 sessionLog.record(
