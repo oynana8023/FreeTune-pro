@@ -116,6 +116,11 @@ export interface PluginDefinition {
     description?: string;
     userVariables?: UserVariable[];
     hints?: Record<string, string[]>;
+    /**
+     * 声明「id 前缀 → 厂商」（如 `{ "kuwo": "kuwo", "xf_qq_song": "qq" }`）。
+     * App 只在缺省时用内置表兜底，不是必须项；声明后跨源换源/厂商熔断才认得出你的音源。
+     */
+    idPrefixes?: Record<string, string>;
 
     search?<T extends MediaType>(
         query: string,

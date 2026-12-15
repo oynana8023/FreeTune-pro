@@ -57,6 +57,12 @@ export interface PluginMetaRecord {
     defaultSearchType?: string;
     /** 插件支持的搜索类型（原样存，可含 'sheet'；归一化留调用边界） */
     supportedSearchTypes?: string[];
+    /**
+     * 插件声明的「id 前缀 → 厂商」：第三方音源的 id 前缀五花八门，
+     * 只有插件自己知道哪个前缀属于哪家；启动/安装后灌进 core 的厂商判定表，
+     * 换源、熔断、封面/歌词归属才有正确依据
+     */
+    idPrefixes?: Record<string, string>;
     /** 变量 schema（UI 变量编辑器免编译即可显示） */
     userVariables?: UserVariable[];
 }

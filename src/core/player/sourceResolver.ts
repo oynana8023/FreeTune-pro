@@ -46,42 +46,24 @@ function stripVersionSuffix(title: string): string {
 }
 
 /**
- * 曲目所属的上游音源名：id 形如 "qq:000yg6pd41Ysc5"、"kugou:…"、"netease:…"。
- * 插件的 platform 是插件名（如「夏风FreeTune」），真正决定取链走哪条分支的是这个前缀。
+ * 曲目所属的上游音源名（厂商名，如 qq / netease / kugou / 第三方自报的 kuwo）
+ *
+ * 以前这里自带一张写死的别名表，只认内置三家的几种写法：
+ * 第三方插件造 `kuwo:` 或 `xf_qq_song:` 这类前缀就落不进任何分支，快路径、熔断、换源全失效。
+ * 现在统一交给 core 的厂商判定（插件可声明 idPrefixes，内置表兜底）。
  */
 function upstreamSourceOf(item: MusicItem): string {
-    if (typeof item.qqSongId === 'string' && item.qqSongId) {
-        return 'qq';
+    if (typeof item.qqSongId === "string" && item.qqSongId) {
+        return "qq";
     }
-    const id = typeof item.id === 'string' ? item.id : '';
-    const idx = id.indexOf(':');
-    const prefix = idx > 0 ? id.slice(0, idx).toLowerCase() : '';
-    /*
-     * 前缀要归一到厂商名。
-     * 插件造出来的 id 形如 `qq_song:004D…` / `ne_song:3319…` / `netease_album:…`，
-     * 直接拿前缀当厂商名会让 `upstream === 'qq'` 这种判断永远不成立 ——
-     * 真机上 QQ 曲目因此从来没走过 qqSwap 那条快路径，只能靠 sameVendorSwap 兜，
-     * 而播放页的「来自 XX（换源）」也匹配不上文案。
-     */
-    return UPSTREAM_ALIAS[prefix] ?? prefix;
+    const vendor = vendorOfItem(item as any);
+    if (vendor) {
+        return vendor;
+    }
+    const id = typeof item.id === "string" ? item.id : "";
+    const idx = id.indexOf(":");
+    return idx > 0 ? id.slice(0, idx).toLowerCase() : "";
 }
-
-/** id 前缀 → 厂商名（归一化用；未列出的前缀原样返回） */
-const UPSTREAM_ALIAS: Record<string, string> = {
-    qq: 'qq',
-    qq_song: 'qq',
-    qq_album: 'qq',
-    qq_sheet: 'qq',
-    ne: 'netease',
-    ne_song: 'netease',
-    ne_album: 'netease',
-    netease: 'netease',
-    netease_song: 'netease',
-    netease_album: 'netease',
-    kugou: 'kugou',
-    kugou_song: 'kugou',
-};
-
 
 /** 相似歌搜索时每个插件取前几条候选 */
 const SIMILAR_CANDIDATES = 2;
@@ -123,6 +105,9 @@ const AUTH_BLOCK_MEMORY_MS = 90 * 1000;
 
 /** 本地文件存在性探测的上限（毫秒）：本地盘应瞬回，超过就当不可用、别拖垮整次解析 */
 const LOCAL_PROBE_TIMEOUT_MS = 1500;
+
+/** 跨源「这个插件的这家不行」记多久（毫秒）：同厂商多包时避免重复搜同一首 */
+const CROSS_FAIL_MEMORY_MS = 90 * 1000;
 
 /** 网络归类补查的上限（毫秒）：桥挂死不能把整次解析拖到原生兜底才失败 */
 const NETWORK_PROBE_TIMEOUT_MS = 1500;
@@ -333,6 +318,14 @@ export class SourceResolver {
      * 记下来就能让跨源搜索与它并发跑，而不是等它失败完再串行开始。
      */
     #authBlockedAt = new Map<string, number>();
+    /**
+     * 「插件#目标厂商」→ 最近一次跨源尝试失败的时间戳。
+     *
+     * 装了两个都做同一家的包（比如两个网易云音源）时，跨源那一级会对同一首要搜两遍，
+     * 第二遍注定复制第一遍的失败。90 秒内不再问同一个组合；全部组合都在冷却里就退回全量，
+     * 宁可慢也不把唯一能出声音的那家锁死。
+     */
+    #crossFailAt = new Map<string, number>();
 
     async resolve(
         item: MusicItem,
@@ -1104,7 +1097,13 @@ export class SourceResolver {
                 .filter((p): p is NonNullable<typeof p> => !!p),
             ...usable.filter(p => !preferred.includes(p.platform)),
         ];
-        for (const plugin of ordered) {
+        // 同厂商多包去重：最近在这家失败过的组合先绕开；全都冷却中才退回全量（不锁死）
+        const cooled = (p: { platform: string }) =>
+            Date.now() - (this.#crossFailAt.get(`${p.platform}#${originVendor}`) ?? 0) <
+            CROSS_FAIL_MEMORY_MS;
+        const fresh = ordered.filter(p => !cooled(p));
+        const queue = fresh.length ? fresh : ordered;
+        for (const plugin of queue) {
             if (Date.now() >= deadline) {
                 continue;
             }
@@ -1126,6 +1125,7 @@ export class SourceResolver {
                 );
                 candidates = (result?.data ?? []).slice(0, 10);
             } catch {
+                this.#crossFailAt.set(`${plugin.platform}#${originVendor}`, Date.now());
                 continue;
             }
             // 熔断：窗口内该厂商连续失败且 0 成功 → 先绕开，别让它把整次解析拖死；
@@ -1140,6 +1140,8 @@ export class SourceResolver {
             const pool = healthy.length ? healthy : pool0;
             const match = pickSameSongStrict(item, pool);
             if (!match) {
+                // 搜到货但没有严格同曲：这个组合对「这首歌」没解，冷却一段再重试（下一首不受影响）
+                this.#crossFailAt.set(`${plugin.platform}#${originVendor}`, Date.now());
                 continue;
             }
             const resolved = await this.#tryPluginSource(
@@ -1149,6 +1151,7 @@ export class SourceResolver {
                 deadline,
             );
             if (resolved) {
+                this.#crossFailAt.delete(`${plugin.platform}#${originVendor}`);
                 // 该厂商取链成功：记一次健康，解除熔断计数
                 diagnostics.noteResolve({
                     ok: true,
@@ -1167,6 +1170,7 @@ export class SourceResolver {
                     },
                 };
             }
+            this.#crossFailAt.set(`${plugin.platform}#${originVendor}`, Date.now());
             // 取链失败也按厂商记一次，连续失败才能触发熔断
             diagnostics.noteResolve({
                 ok: false,

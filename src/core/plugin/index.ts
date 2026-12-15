@@ -7,6 +7,7 @@ import axios from 'axios';
 import { compareVersions, satisfies } from 'compare-versions';
 import CryptoJS from 'crypto-js';
 
+import { setDeclaredVendorPrefixes } from '@/core/player/vendor';
 import { sessionLog } from '@/core/sessionLog';
 import { pluginEngineVersion } from '@/infra/device';
 import { delay } from '@/infra/timer';
@@ -52,6 +53,27 @@ const FETCH_CONCURRENCY = 6;
 
 /** 单次插件源码或订阅清单请求的超时时间（ms），避免单个请求阻塞整批任务并长期保持 busy 状态 */
 const FETCH_TIMEOUT_MS = 15000;
+
+/**
+ * 清洗插件声明的 id 前缀表：只收「合法前缀 → 非空厂商名」，其余丢弃
+ * 不可信插件数据（对象/数组/数字）一律不进注册表，避免别人写坏 App 的厂商判定
+ */
+function sanitizeIdPrefixes(
+    value: unknown,
+): Record<string, string> | undefined {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        return undefined;
+    }
+    const out: Record<string, string> = {};
+    for (const [prefix, vendor] of Object.entries(value as Record<string, unknown>)) {
+        const p = String(prefix ?? '').trim().toLowerCase();
+        const v = typeof vendor === 'string' ? vendor.trim().toLowerCase() : '';
+        if (!p || !v) continue;
+        if (p.length > 32 || v.length > 32) continue;
+        out[p] = v;
+    }
+    return Object.keys(out).length ? out : undefined;
+}
 
 /** 自动更新的最小间隔：每天最多一轮 */
 const AUTO_UPDATE_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -502,6 +524,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
         next.delete(platform);
         setPlugins(next);
         this.#meta.removeMeta(platform);
+        this.#syncVendorPrefixes();
         if (record?.file) {
             await this.#deleteTombstoned([record.file]);
         }
@@ -529,6 +552,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
             this.#meta.removeMeta(platform);
         }
         setPlugins(next);
+        this.#syncVendorPrefixes();
         await this.#deleteTombstoned(files);
     }
 
@@ -669,6 +693,8 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
         try {
             await this.#reconcile();
             this.#reconcileOk = true;
+            // 对账把插件装配进 live 列表后，立刻把各家声明的前缀表灌进厂商判定
+            this.#syncVendorPrefixes();
         } finally {
             this.#markReady();
             this.#watchAppVersionGate();
@@ -1257,6 +1283,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
             defaultSearchType: definition.defaultSearchType,
             supportedSearchTypes: definition.supportedSearchType,
             userVariables: definition.userVariables,
+            idPrefixes: sanitizeIdPrefixes(definition.idPrefixes),
         };
     }
 
@@ -1614,6 +1641,21 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
         const next = new Map(getPlugins());
         next.set(platform, plugin);
         setPlugins(next);
+        this.#syncVendorPrefixes();
+    }
+
+    /**
+     * 把「已装插件声明的 id 前缀」汇总灌给 core 的厂商判定表
+     *
+     * 只在有变化时重算：安装/卸载/更新/启动对账后调一次。
+     * 插件没声明就什么都不写，内置前缀表照旧生效，行为与以前一致。
+     */
+    #syncVendorPrefixes(): void {
+        const merged: Record<string, string> = {};
+        for (const record of this.#meta.getAllMeta().values()) {
+            Object.assign(merged, record.idPrefixes ?? {});
+        }
+        setDeclaredVendorPrefixes(merged);
     }
 }
 
