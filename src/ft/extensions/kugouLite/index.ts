@@ -28,8 +28,8 @@ export function isExtensionInstalled(plugins: { platform?: string }[]): boolean 
     );
 }
 
-/** 账号页要往哪个已装插件写变量：先认标准名，再认别名 */
-function resolveInstalledPlatform(): string | null {
+/** 账号页要往哪个已装插件写变量：先认标准名，再认别名（账号页「同步登录态」也走这条，别再写死 kugou-lite） */
+export function resolveInstalledPlatform(): string | null {
     for (const platform of EXTENSION_PLATFORM_ALIASES) {
         if (pluginManager.getByPlatform(platform)) {
             return platform;

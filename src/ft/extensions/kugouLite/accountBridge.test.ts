@@ -28,6 +28,10 @@ import {
     dailyCheckIn,
     fetchAccount,
     getAuthStatus,
+    qrCapability,
+    qrCreate,
+    qrPoll,
+    qrUnavailableText,
     usingPluginAuth,
     wxLogin,
     wxQrCreate,
@@ -51,6 +55,9 @@ describe("accountBridge（插件单实现）", () => {
     });
 
     it("插件缺能力时明确报「未提供」，不再按版本号拦", async () => {
+        // 一个方法都没有：先报「没有已启用的酷狗插件」，不说成「插件缺某个方法」
+        await expect(wxQrCreate()).rejects.toThrow("没有已启用的酷狗插件");
+        methods.getAuthStatus = async () => ({ hasToken: false });
         await expect(wxQrCreate()).rejects.toThrow("未提供微信扫码");
         await expect(wxLogin("c")).rejects.toThrow("未提供微信登录");
         await expect(dailyCheckIn()).rejects.toThrow("未提供签到");
@@ -100,5 +107,64 @@ describe("accountBridge（插件单实现）", () => {
         await expect(wxQrCreate()).rejects.toThrow("插件没有返回微信二维码");
         methods.loginByWx = async () => ({});
         await expect(wxLogin("c")).rejects.toThrow("插件没有返回登录 token");
+    });
+    it("扫码能力分层：缺 create / 缺 poll 各自报错，不再统一说「没装插件」", async () => {
+        expect(qrCapability()).toEqual({ state: "no-plugin", platform: null });
+        methods.getAuthStatus = async () => ({ hasToken: false });
+        expect(qrCapability()).toEqual({
+            state: "no-create",
+            platform: "kugou-lite",
+        });
+        await expect(qrCreate()).rejects.toThrow("缺 loginQrCreate");
+
+        methods.loginQrCreate = async () => ({ key: "k1", qrUrl: "https://qr" });
+        expect(qrCapability()).toEqual({
+            state: "no-poll",
+            platform: "kugou-lite",
+        });
+        await expect(qrCreate()).rejects.toThrow("缺 loginQrPoll");
+
+        methods.loginQrPoll = async () => ({ status: "waiting" });
+        expect(qrCapability()).toEqual({
+            state: "ready",
+            platform: "kugou-lite",
+        });
+        expect(qrUnavailableText("no-poll", "kg-lite")).toContain("loginQrPoll");
+        expect(qrUnavailableText("no-plugin")).toContain("先装");
+    });
+
+    it("扫码创建兼容文本链接与图片二维码两种票据", async () => {
+        methods.loginQrCreate = async () => ({
+            key: "k1",
+            qrUrl: "https://qr.example/x",
+            qrImage: "data:image/png;base64,AAA",
+        });
+        methods.loginQrPoll = async () => ({ status: "waiting" });
+        const ticket = await qrCreate();
+        expect(ticket).toEqual({
+            key: "k1",
+            content: "https://qr.example/x",
+            image: "data:image/png;base64,AAA",
+        });
+
+        methods.loginQrPoll = async () => ({
+            status: "success",
+            credential: '{"token":"t","userid":"1"}',
+        });
+        expect(await qrPoll("k1")).toEqual({
+            status: "success",
+            credential: '{"token":"t","userid":"1"}',
+        });
+    });
+
+    it("插件只给 qrImage 时不返回空 content", async () => {
+        methods.loginQrCreate = async () => ({
+            key: "k2",
+            qrImage: "https://img.example/qr.png",
+        });
+        methods.loginQrPoll = async () => ({ status: "waiting" });
+        const ticket = await qrCreate();
+        expect(ticket.content).toBe("");
+        expect(ticket.image).toBe("https://img.example/qr.png");
     });
 });

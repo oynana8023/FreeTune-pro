@@ -21,30 +21,129 @@ import type { AccountInfo, CheckInRecord, LoginResult, WxQr, WxState } from "./a
  */
 const PREFERRED = ["kugou-lite", "kg-lite"];
 
+/** 酷狗家族判定：标准名 / 仓库习惯名 / 名字里带 kugou（如 kugou-source） */
+function isKugouFamily(platform: string): boolean {
+    const name = String(platform ?? "").toLowerCase();
+    return PREFERRED.includes(platform) || name.startsWith("kg-") || name.includes("kugou");
+}
+
+/**
+ * 解析本账号页该用哪个插件。
+ *
+ * 只认酷狗家族：以前这里有一条「任何有方法的插件」兜底，装了网易云/QQ 时
+ * 账号页会绑到它们身上——扫码出的是别家的码，签到写进别家的变量，
+ * 报出来的错还叫「酷狗插件版本过旧」。宁可明确说「没装酷狗插件」。
+ */
 function authPlugin(): { platform: string; methods: Record<string, any> } | null {
     const all = PluginManager.getSortedPlugins().filter(p => p.enabled);
     const ordered = [
         ...all.filter(p => PREFERRED.includes(p.platform)),
-        ...all.filter(p => !PREFERRED.includes(p.platform)),
+        ...all.filter(p => !PREFERRED.includes(p.platform) && isKugouFamily(p.platform ?? "")),
     ];
     for (const plugin of ordered) {
         const methods = plugin.methods as Record<string, any> | undefined;
         if (
             methods &&
             (typeof methods.loginQrCreate === "function" ||
-                typeof methods.getAuthStatus === "function")
+                typeof methods.getAuthStatus === "function" ||
+                typeof methods.loginWxCreate === "function" ||
+                typeof methods.checkIn === "function")
         ) {
             return { platform: plugin.platform, methods };
         }
     }
-    // 兜底：没有声明扫码方法的插件也给一条路（可能是只支持微信登录/签到的实现）
-    for (const plugin of ordered) {
-        const methods = plugin.methods as Record<string, any> | undefined;
-        if (methods) {
-            return { platform: plugin.platform, methods };
-        }
-    }
     return null;
+}
+
+/**
+ * 扫码能力分层：缺哪个方法就说哪个，不再把所有情况都盖成「没有支持登录的插件」。
+ *
+ * 真机上的典型错案：插件写了 loginQrCreate 但漏了 loginQrPoll，
+ * 于是扫码按钮说「没装插件」、微信按钮却能认出插件，两个提示自相矛盾。
+ */
+export type QrCapabilityState = "ready" | "no-plugin" | "no-create" | "no-poll";
+
+export interface IQrCapability {
+    state: QrCapabilityState;
+    platform: string | null;
+}
+
+export function qrCapability(): IQrCapability {
+    const plugin = authPlugin();
+    if (!plugin) {
+        return { state: "no-plugin", platform: null };
+    }
+    const methods = plugin.methods;
+    if (typeof methods.loginQrCreate !== "function") {
+        return { state: "no-create", platform: plugin.platform };
+    }
+    if (typeof methods.loginQrPoll !== "function") {
+        return { state: "no-poll", platform: plugin.platform };
+    }
+    return { state: "ready", platform: plugin.platform };
+}
+
+/** 能力缺失时的可读文案（区分「没装」「缺创建」「缺轮询」） */
+export function qrUnavailableText(state: QrCapabilityState, platform?: string | null): string {
+    const name = platform ? `「${platform}」` : "";
+    switch (state) {
+        case "no-create":
+            return `插件${name}没有提供扫码登录（缺 loginQrCreate），可试微信登录，或在账号页粘贴 Cookie`;
+        case "no-poll":
+            return `插件${name}只实现了 loginQrCreate、缺 loginQrPoll（协议 v2 不完整），扫码后无法确认登录，请更新插件`;
+        case "ready":
+            return "";
+        default:
+            return "当前没有支持登录的插件，先装一个带登录能力的音源（设置 → 音源 → 插件管理）";
+    }
+}
+
+/** 酷狗扫码：创建（返回文本链接或图片二维码，二者都可能有） */
+export async function qrCreate(): Promise<{ key: string; content: string; image: string }> {
+    const capability = qrCapability();
+    if (capability.state !== "ready") {
+        throw new Error(qrUnavailableText(capability.state, capability.platform));
+    }
+    const methods = authPlugin()?.methods;
+    if (!methods) {
+        throw new Error(qrUnavailableText("no-plugin"));
+    }
+    const res = (await methods.loginQrCreate()) ?? {};
+    if (!res?.key) {
+        throw new Error("插件没有返回二维码 key");
+    }
+    return {
+        key: String(res.key),
+        content: res.qrUrl ? String(res.qrUrl) : res.content ? String(res.content) : "",
+        image: res.qrImage ? String(res.qrImage) : "",
+    };
+}
+
+/** 酷狗扫码：轮询（成功时 credential 由插件给，形如 {token,userid,dfid,mid} 的 JSON 串） */
+export async function qrPoll(key: string): Promise<{
+    status: "waiting" | "scanned" | "success" | "failed" | "expired";
+    credential?: string;
+}> {
+    const capability = qrCapability();
+    if (capability.state !== "ready") {
+        throw new Error(qrUnavailableText(capability.state, capability.platform));
+    }
+    const methods = authPlugin()?.methods;
+    if (!methods) {
+        throw new Error(qrUnavailableText("no-plugin"));
+    }
+    const res = (await methods.loginQrPoll(key)) ?? {};
+    const map: Record<string, "waiting" | "scanned" | "success" | "failed" | "expired"> = {
+        waiting: "waiting",
+        scanned: "scanned",
+        success: "success",
+        failed: "failed",
+        expired: "expired",
+    };
+    return {
+        status: map[String(res.status)] ?? "failed",
+        credential: res.credential ? String(res.credential) : undefined,
+    };
 }
 
 function pluginMethods(): Record<string, any> | undefined {
@@ -63,7 +162,7 @@ function has(name: string): boolean {
 function requirePlugin(): Record<string, any> {
     const methods = pluginMethods();
     if (!methods) {
-        throw new Error("当前没有支持登录的插件，先装一个带登录能力的音源（设置 → 音源 → 插件管理）");
+        throw new Error("当前没有已启用的酷狗插件：先装（或启用）一个带登录能力的酷狗音源（设置 → 音源 → 插件管理）");
     }
     return methods;
 }

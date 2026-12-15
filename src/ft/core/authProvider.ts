@@ -98,13 +98,19 @@ function pluginProvider(platform: string): AuthProvider {
     };
 }
 
+/** 同一音源的不同 platform 写法（装了 kg-lite、路由却传 kugou-lite 时也要认得上） */
+const PLATFORM_ALIASES: Record<string, string[]> = {
+    "kugou-lite": ["kg-lite"],
+    "kg-lite": ["kugou-lite"],
+};
+
 /**
  * 取当前平台的登录能力。
  * @param platform 插件 platform；不传则取第一个已装且声明了登录能力的插件
  */
 export function getAuthProvider(platform?: string): AuthProvider | null {
     const candidates = platform
-        ? [platform]
+        ? [platform, ...(PLATFORM_ALIASES[platform] ?? [])]
         : PluginManager.getSortedPlugins()
               .filter(p => p.enabled)
               .map(p => p.platform);

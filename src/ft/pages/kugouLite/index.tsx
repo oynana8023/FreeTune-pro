@@ -9,7 +9,6 @@ import ConceptBackground from "@ft/base/conceptBackground";
 import StatusBar from "@ft/base/statusBar";
 import ThemeText from "@ft/base/themeText";
 import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
-import { getAuthProvider } from "@ft/core/authProvider";
 import { useI18N } from "@ft/i18n";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
@@ -18,8 +17,9 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import pluginManager from "@/compat/pluginManager";
-import { pushCookieToPlugin } from "@/ft/extensions/kugouLite";
-import { dailyCheckIn, fetchAccount, getAuthStatus, wxLogin, wxQrCreate, wxQrPoll } from "@/ft/extensions/kugouLite/accountBridge";
+import PluginLoginQr from "@/ft/components/pluginLoginQr";
+import { pushCookieToPlugin, resolveInstalledPlatform } from "@/ft/extensions/kugouLite";
+import { dailyCheckIn, fetchAccount, getAuthStatus, qrCapability, qrCreate, qrPoll, qrUnavailableText, wxLogin, wxQrCreate, wxQrPoll } from "@/ft/extensions/kugouLite/accountBridge";
 import {
     clearCookie,
     lastCheckIn,
@@ -28,7 +28,6 @@ import {
 } from "@/ft/extensions/kugouLite/api";
 
 
-import QRCode from "./components/QRCode";
 
 import type { AccountInfo, KugouCookie } from "@/ft/extensions/kugouLite/api";
 
@@ -48,6 +47,7 @@ export default function KugouLiteAccount() {
     const [qrPhase, setQrPhase] = useState<QrPhase>("idle");
     const [_qrKey, setQrKey] = useState("");
     const [qrContent, setQrContent] = useState("");
+    const [qrImage, setQrImage] = useState("");
     const qrStartedAt = useRef(0);
     const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -68,11 +68,16 @@ export default function KugouLiteAccount() {
 
     const handleSyncAuth = useCallback(async () => {
         pushCookieToPlugin();
-        const plugin = pluginManager.getByPlatform("kugou-lite");
-        // 旧插件（<3.3.0）没有 getAuthStatus：以前这里一律报「插件仍未收到登录态」，
-        // 用户于是反复重新扫码，而真正该做的是升级插件
+        // 平台名走别名解析：装了 kg-lite 的用户以前在这里被误判成「插件版本过旧」
+        const platform = resolveInstalledPlatform();
+        const plugin = platform ? pluginManager.getByPlatform(platform) : null;
+        if (!plugin) {
+            Toast.warn("没找到已启用的酷狗插件，请到「插件管理」安装或启用");
+            return;
+        }
+        // 旧插件没有 getAuthStatus：这里明确要升级，而不是让用户反复重扫
         if (typeof (plugin?.methods as any)?.getAuthStatus !== "function") {
-            Toast.warn("插件版本过旧（不支持登录态自检），请到「插件管理」更新到 3.3.0 以上");
+            Toast.warn("插件不支持登录态自检（协议 v2 不完整），请更新插件");
             return;
         }
         try {
@@ -109,6 +114,8 @@ export default function KugouLiteAccount() {
             pushCookieToPlugin();
             setCookie(readCookie());
             setQrPhase("idle");
+            setQrContent("");
+            setQrImage("");
             Toast.success(t("kugouLite.loginSuccess"));
             try {
                 // 自检换成「插件到底收到 token 没有」：内置那套取链自检已经删掉，
@@ -139,15 +146,8 @@ export default function KugouLiteAccount() {
     const pollQr = useCallback(
         async (key: string) => {
             try {
-                // 登录能力由桥决定：插件实现了协议四方法就走插件，否则回落内置实现
-                const provider = getAuthProvider();
-                if (!provider) {
-                    Toast.warn("当前没有支持登录的插件，先装一个带登录能力的音源");
-                    stopPolling();
-                    setQrPhase("idle");
-                    return;
-                }
-                const state = await provider.qrPoll(key);
+                // 能力判定与扫码创建走同一条解析（酷狗家族限定），不再用「任意登录插件」兜底
+                const state = await qrPoll(key);
                 if (state.status === "success" && state.credential) {
                     stopPolling();
                     const credential = JSON.parse(state.credential) as {
@@ -187,18 +187,19 @@ export default function KugouLiteAccount() {
     const startQrLogin = useCallback(async () => {
         setQrPhase("loading");
         try {
-            const provider = getAuthProvider();
-            if (!provider) {
+            const capability = qrCapability();
+            if (capability.state !== "ready") {
                 setQrPhase("idle");
-                Toast.warn("当前没有支持登录的插件，先装一个带登录能力的音源");
+                Toast.warn(qrUnavailableText(capability.state, capability.platform));
                 return;
             }
-            const { key, content } = await provider.qrCreate();
-            setQrKey(key);
-            setQrContent(content ?? "");
+            const ticket = await qrCreate();
+            setQrKey(ticket.key);
+            setQrContent(ticket.content);
+            setQrImage(ticket.image);
             qrStartedAt.current = Date.now();
             setQrPhase("waiting");
-            pollQr(key);
+            pollQr(ticket.key);
         } catch (error) {
             setQrPhase("idle");
             Toast.warn((error as Error).message);
@@ -438,7 +439,12 @@ export default function KugouLiteAccount() {
                             ) : null}
                             {qrPhase !== "idle" && qrPhase !== "loading" && qrPhase !== "expired" ? (
                                 <View style={styles.qrBox}>
-                                    <QRCode content={qrContent} size={Math.min(220, rpx(420))} />
+                                    <PluginLoginQr
+                                        content={qrContent}
+                                        image={qrImage}
+                                        size={Math.min(220, rpx(420))}
+                                        color={palette.text}
+                                    />
                                     <ThemeText style={[styles.qrHint, { color: palette.textSecondary }]}>
                                         {qrPhase === "scan-confirm"
                                             ? t("kugouLite.qrConfirm")
@@ -479,7 +485,7 @@ export default function KugouLiteAccount() {
                             ) : null}
                             {wxPhase !== "idle" && wxPhase !== "loading" && wxPhase !== "expired" ? (
                                 <View style={styles.qrBox}>
-                                    <QRCode content={wxContent} size={Math.min(220, rpx(420))} />
+                                    <PluginLoginQr content={wxContent} size={Math.min(220, rpx(420))} />
                                     <ThemeText style={[styles.qrHint, { color: palette.textSecondary }]}>
                                         {wxPhase === "scan-confirm"
                                             ? t("kugouLite.wxConfirm")
