@@ -17,8 +17,9 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import pluginManager from "@/compat/pluginManager";
+import AccountLinkPanel from "@/ft/components/accountLinkPanel";
 import PluginLoginQr from "@/ft/components/pluginLoginQr";
-import { pushCookieToPlugin, resolveInstalledPlatform } from "@/ft/extensions/kugouLite";
+import { EXTENSION_PLATFORM, pushCookieToPlugin, resolveInstalledPlatform } from "@/ft/extensions/kugouLite";
 import { dailyCheckIn, fetchAccount, getAuthStatus, qrCapability, qrCreate, qrPoll, qrUnavailableText, wxLogin, wxQrCreate, wxQrPoll } from "@/ft/extensions/kugouLite/accountBridge";
 import {
     clearCookie,
@@ -490,6 +491,13 @@ export default function KugouLiteAccount() {
                             </Pressable>
                         ) : null}
                     </View>
+                    {/* 同平台装了多份插件时，让用户决定这份登录态还给谁 */}
+                    <AccountLinkPanel
+                        platform={resolveInstalledPlatform() ?? EXTENSION_PLATFORM}
+                        onChanged={() => {
+                            pushCookieToPlugin();
+                        }}
+                    />
                 </View>
 
                 {!loggedIn ? (

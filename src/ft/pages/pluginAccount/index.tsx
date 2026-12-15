@@ -26,6 +26,10 @@ import {
 } from "react-native";
 
 import pluginManager, { useSortedPlugins } from "@/compat/pluginManager";
+import AccountLinkPanel from "@/ft/components/accountLinkPanel";
+import { sessionLog } from "@/core/sessionLog";
+import { pushCredential } from "@/ft/core/accountLink";
+import { pushCredentialToPlugin } from "@/ft/core/pluginAccountStore";
 import PluginLoginQr from "@/ft/components/pluginLoginQr";
 import {
     clearAccount,
@@ -171,10 +175,22 @@ export default function PluginAccount() {
                 if (result.status === "success" && result.credential) {
                     stopPolling();
                     saveAccount(platform, result.credential);
+                    // 登录凭据必须回到「发起登录的这个插件」；同平台手动勾选过的插件一并写
+                    const extra = pushCredential(platform, result.credential);
+                    pushCredentialToPlugin(platform);
+                    const written = [platform, ...extra];
+                    sessionLog.record(
+                        "auth",
+                        `登录成功 · 凭据已写入 ${written.join("、")} · 来源=${platform}`,
+                    );
                     setAccount(readAccount(platform));
                     setPhase("idle");
                     setContent("");
-                    Toast.success("登录成功");
+                    Toast.success(
+                        written.length > 1
+                            ? `登录成功，已写入 ${written.length} 个插件`
+                            : "登录成功",
+                    );
                     await refreshStatus();
                     return;
                 }
@@ -287,11 +303,22 @@ export default function PluginAccount() {
                         const credential =
                             result.credential ?? JSON.stringify(result);
                         saveAccount(platform, String(credential));
+                        const extra = pushCredential(platform, String(credential));
+                        pushCredentialToPlugin(platform);
+                        const written = [platform, ...extra];
+                        sessionLog.record(
+                            "auth",
+                            `微信登录成功 · 凭据已写入 ${written.join("、")} · 来源=${platform}`,
+                        );
                         setAccount(readAccount(platform));
                         setWxPhase("idle");
                         setWxContent("");
                         setWxQrImage("");
-                        Toast.success("登录成功");
+                        Toast.success(
+                            written.length > 1
+                                ? `登录成功，已写入 ${written.length} 个插件`
+                                : "登录成功",
+                        );
                         await refreshStatus();
                     } catch (error) {
                         Toast.warn(
@@ -519,6 +546,17 @@ export default function PluginAccount() {
                         </Pressable>
                     </View>
                 ) : null}
+
+                <AccountLinkPanel
+                    platform={platform}
+                    onChanged={() => {
+                        const saved = readAccount(platform);
+                        if (saved) {
+                            pushCredential(platform, saved.credential);
+                            pushCredentialToPlugin(platform);
+                        }
+                    }}
+                />
 
                 <ThemeText style={style.footer}>
                     {
