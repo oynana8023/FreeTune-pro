@@ -159,8 +159,9 @@ function WidePlayerLayout() {
     const { width, height } = useWindowSize();
 
     const [stage, setStage] = useState({ width, height });
-    const [controlH, setControlH] = useState(0);
     const [leftW, setLeftW] = useState(width / 2);
+    /* 封面容器实测尺寸：宽高都给到才敢定直径，避免「算大了一点 → 底栏被顶出屏幕」 */
+    const [coverBox, setCoverBox] = useState({ width: 0, height: 0 });
 
     useEffect(() => {
         setStage(prev =>
@@ -172,33 +173,28 @@ function WidePlayerLayout() {
 
     /*
      * 【顶部空间用满】旧版顶栏是一条独立的 44dp 横条（返回键 + 标题），
-     * 左栏从横条下方才开始，于是屏幕上沿留出一条永远空着的带子。
+     * 左栏从横条下方才开始，屏幕上沿因此留出一条永远空着的带子。
      * 现在返回键改成浮在上层的圆形按钮，左右两栏都从 PAD_TOP 起排：
      * 歌名与返回键同一水平线，歌词也直接顶到屏幕上沿。
      */
     const PAD_TOP = 4;
-    const PAD_BOTTOM = 8;
+    const PAD_BOTTOM = 12;
     const GAP_CONTROL = 10;
-    const CONTROL_FALLBACK = 104;
-    // 封面绝对封顶放宽：矮横屏可用高度有限，够大就让它吃满
+    const GAP_TITLE = 12;
+    // 封面绝对封顶：矮横屏根本碰不到，高屏（平板/折叠内屏）才起约束
     const DISC_MAX = 560;
 
-    const controlReal = controlH || CONTROL_FALLBACK;
-    const reserved = PAD_TOP + PAD_BOTTOM + controlReal + GAP_CONTROL;
-    const availH = Math.max(120, stage.height - reserved);
     /*
-     * 歌名块（歌名 + 歌手）本身占高度，先扣掉再算封面：
-     * 顶栏消失后省下的那 40dp 全部转给封面，所以这一版封面比 0.1.9 又大一档。
+     * 【封面尺寸改为实测】旧实现拿「屏幕高度 − 顶栏/控制区常量」倒推直径，
+     * 控制区一旦比预留值高一点，左栏整体就溢出，最底下那排图标直接被顶到屏幕外。
+     * 现在封面容器自己 flex:1 吃掉「歌名」和「控制区」之间的全部剩余高度，
+     * 再把它实测到的宽高反过来定直径：布局不溢出，封面也拿到了能拿的最大尺寸。
      */
-    const TITLE_BLOCK_H = 46;
-    const GAP_TITLE = 12;
     const discDiameter = Math.max(
         120,
-        Math.min(
-            leftW * 0.98,
-            availH - TITLE_BLOCK_H - GAP_TITLE,
-            DISC_MAX,
-        ),
+        coverBox.height > 40
+            ? Math.min(coverBox.width * 0.98, coverBox.height, DISC_MAX)
+            : leftW * 0.9,
     );
 
     const title = typeof musicItem?.title === "string" ? musicItem.title : "";
@@ -254,10 +250,18 @@ function WidePlayerLayout() {
                         ) : null}
                     </View>
                     <View
-                        style={[
-                            styles.wideCoverStage,
-                            { height: discDiameter, marginTop: GAP_TITLE },
-                        ]}>
+                        style={[styles.wideCoverStage, { marginTop: GAP_TITLE }]}
+                        onLayout={e => {
+                            const { width: w, height: h } =
+                                e.nativeEvent.layout;
+                            if (
+                                w > 0 &&
+                                h > 0 &&
+                                (w !== coverBox.width || h !== coverBox.height)
+                            ) {
+                                setCoverBox({ width: w, height: h });
+                            }
+                        }}>
                         <RoundCover
                             diameter={discDiameter}
                             onPress={() => navigate(ROUTE_PATH.LYRIC_DETAIL)}
@@ -267,11 +271,7 @@ function WidePlayerLayout() {
                         style={[
                             styles.wideControlBlock,
                             { marginTop: GAP_CONTROL },
-                        ]}
-                        onLayout={e => {
-                            const h = e.nativeEvent.layout.height;
-                            if (h > 0) setControlH(h);
-                        }}>
+                        ]}>
                         <PlayerBottom compact />
                     </View>
                 </View>
@@ -436,10 +436,10 @@ const styles = responsiveStyles(() =>
     },
     wideCoverStage: {
         width: "100%",
-        // 高度由 JS 算出后直接写死（见 discDiameter）：不再用 flex 抢剩余高度，
-        // 否则矮屏上它会把下面的控制区挤没
-        flexGrow: 0,
-        flexShrink: 0,
+        // 吃掉「歌名」与「控制区」之间的剩余高度，实测后再定封面直径：
+        // 高度可控，绝不会把下面那排图标顶出屏幕
+        flexGrow: 1,
+        flexShrink: 1,
         alignItems: "center",
         justifyContent: "center",
     },
