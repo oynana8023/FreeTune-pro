@@ -4,6 +4,7 @@ import { IIconName } from "@ft/base/icon";
 import ListItem, { ListItemHeader } from "@ft/base/listItem";
 import StatusBar from "@ft/base/statusBar";
 import { showDialog } from "@ft/components/dialogs/useDialog";
+import { pluginSupportsAuth } from "@ft/core/authProvider";
 import { useI18N } from "@ft/i18n";
 import { ROUTE_PATH, useNavigate } from "@ft/router";
 import { MAX_CONTENT_WIDTH } from "@ft/tokens/uiTokens";
@@ -13,6 +14,8 @@ import { Platform, ScrollView, StyleSheet } from "react-native";
 import deviceInfoModule from "react-native-device-info";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+
+import { useSortedPlugins } from "@/compat/pluginManager";
 import { useExtensionInstalled } from "@/ft/extensions/kugouLite";
 
 /**
@@ -39,6 +42,15 @@ export default function SettingHome() {
     };
 
     const kugouInstalled = useExtensionInstalled();
+    const sortedPlugins = useSortedPlugins();
+    // 每个「声明了扫码登录」的已启用插件各给一个账号入口：QQ 登 QQ、网易登网易，互不覆盖
+    const accountPlugins = sortedPlugins.filter(
+        item =>
+            item.enabled &&
+            pluginSupportsAuth(item.platform) &&
+            item.platform !== "kugou-lite" &&
+            item.platform !== "kg-lite",
+    );
 
     /*
      * 分组按「用户此刻想改什么」排，不按代码模块排。
@@ -70,6 +82,18 @@ export default function SettingHome() {
             icon: "musical-note",
             title: t("setting.kugouAccount"),
             onPress: () => navigate(ROUTE_PATH.KUGOU_ACCOUNT),
+        });
+    }
+    for (const item of accountPlugins) {
+        const label = `账号 · ${item.name}`;
+        sourceEntries.push({
+            key: `account-${item.platform}`,
+            icon: "user",
+            title: label,
+            onPress: () =>
+                navigate(ROUTE_PATH.PLUGIN_ACCOUNT, {
+                    platform: item.platform,
+                }),
         });
     }
 

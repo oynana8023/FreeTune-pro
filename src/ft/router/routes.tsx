@@ -18,6 +18,7 @@ import MvDetail from "@ft/pages/mvDetail";
 import MySheets from "@ft/pages/mySheets";
 import NewAlbumList from "@ft/pages/newAlbumList";
 import Permissions from "@ft/pages/permissions";
+import PluginAccount from "@ft/pages/pluginAccount";
 import PluginSheetDetail from "@ft/pages/pluginSheetDetail";
 import PosterEditor from "@ft/pages/posterEditor";
 import PosterImagePicker from "@ft/pages/posterImagePicker";
@@ -122,6 +123,10 @@ export const routes: Array<IRoutes> = [
     {
         path: ROUTE_PATH.KUGOU_ACCOUNT,
         component: KugouLiteAccount,
+    },
+    {
+        path: ROUTE_PATH.PLUGIN_ACCOUNT,
+        component: PluginAccount,
     },
     {
         path: ROUTE_PATH.PRIVACY,

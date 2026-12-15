@@ -78,6 +78,8 @@ export const ROUTE_PATH = {
     SETTING: "setting",
     /** 酷狗概念版账号 */
     KUGOU_ACCOUNT: "kugou-account",
+    /** 通用插件账号页（按 platform 进，各插件一份账号） */
+    PLUGIN_ACCOUNT: "plugin-account",
     /** 隐私与数据 */
     PRIVACY: "privacy",
     /** 本地音乐 */
