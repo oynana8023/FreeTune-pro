@@ -14,12 +14,45 @@ import { readCookie, saveCheckIn, lastCheckIn } from "./api";
 
 import type { AccountInfo, CheckInRecord, LoginResult, WxQr, WxState } from "./api";
 
-const PLATFORM = "kugou-lite";
+/**
+ * 登录能力不再绑死某个 platform 名 / 版本号：
+ * 只要已装、已启用，且实现了登录相关方法（qr 或状态自检），谁先声明用谁。
+ * 标准名 kugou-lite 与仓库习惯名 kg-lite 优先，其余插件按排序兜底。
+ */
+const PREFERRED = ["kugou-lite", "kg-lite"];
+
+function authPlugin(): { platform: string; methods: Record<string, any> } | null {
+    const all = PluginManager.getSortedPlugins().filter(p => p.enabled);
+    const ordered = [
+        ...all.filter(p => PREFERRED.includes(p.platform)),
+        ...all.filter(p => !PREFERRED.includes(p.platform)),
+    ];
+    for (const plugin of ordered) {
+        const methods = plugin.methods as Record<string, any> | undefined;
+        if (
+            methods &&
+            (typeof methods.loginQrCreate === "function" ||
+                typeof methods.getAuthStatus === "function")
+        ) {
+            return { platform: plugin.platform, methods };
+        }
+    }
+    // 兜底：没有声明扫码方法的插件也给一条路（可能是只支持微信登录/签到的实现）
+    for (const plugin of ordered) {
+        const methods = plugin.methods as Record<string, any> | undefined;
+        if (methods) {
+            return { platform: plugin.platform, methods };
+        }
+    }
+    return null;
+}
 
 function pluginMethods(): Record<string, any> | undefined {
-    return (PluginManager.getByPlatform(PLATFORM)?.methods ?? undefined) as
-        | Record<string, any>
-        | undefined;
+    return authPlugin()?.methods;
+}
+
+export function authPluginPlatform(): string | null {
+    return authPlugin()?.platform ?? null;
 }
 
 function has(name: string): boolean {
@@ -30,16 +63,15 @@ function has(name: string): boolean {
 function requirePlugin(): Record<string, any> {
     const methods = pluginMethods();
     if (!methods) {
-        throw new Error(
-            "还没安装「夏风Pro」插件，装好后再登录（设置 → 音源 → 插件管理）",
-        );
+        throw new Error("当前没有支持登录的插件，先装一个带登录能力的音源（设置 → 音源 → 插件管理）");
     }
     return methods;
 }
 
 /** 该平台是否具备登录能力（协议 v2 四方法齐全） */
 export function usingPluginAuth(): boolean {
-    return ["loginQrCreate", "loginQrPoll", "getAuthStatus", "logout"].every(has);
+    // 有扫码创建 + 轮询就算能登录；自检/退出只是增强项，不参与门槛
+    return has("loginQrCreate") && has("loginQrPoll");
 }
 
 export interface AuthStatus {
@@ -53,7 +85,8 @@ export interface AuthStatus {
 export async function getAuthStatus(): Promise<AuthStatus> {
     const methods = requirePlugin();
     if (typeof methods.getAuthStatus !== "function") {
-        throw new Error("插件版本过旧（不支持登录态自检），请更新到 3.3.0 以上");
+        // 插件没实现自检不算错误：按「未知」返回，不拦登录
+        return { hasToken: false, tokenLength: 0 };
     }
     const status = (await methods.getAuthStatus()) ?? {};
     return {
@@ -67,7 +100,7 @@ export async function getAuthStatus(): Promise<AuthStatus> {
 export async function wxQrCreate(): Promise<WxQr> {
     const methods = requirePlugin();
     if (!has("loginWxCreate")) {
-        throw new Error("插件版本过旧（不支持微信扫码），请更新到 3.3.0 以上");
+        throw new Error("当前插件未提供微信扫码");
     }
     const res = await methods.loginWxCreate();
     if (!res?.uuid || !res?.content) {
@@ -79,7 +112,7 @@ export async function wxQrCreate(): Promise<WxQr> {
 export async function wxQrPoll(uuid: string): Promise<WxState> {
     const methods = requirePlugin();
     if (!has("loginWxPoll")) {
-        throw new Error("插件版本过旧（不支持微信扫码），请更新到 3.3.0 以上");
+        throw new Error("当前插件未提供微信扫码");
     }
     const res = await methods.loginWxPoll(uuid);
     return { code: Number(res?.code) || 0, wxCode: res?.wxCode || "" };
@@ -88,7 +121,7 @@ export async function wxQrPoll(uuid: string): Promise<WxState> {
 export async function wxLogin(code: string): Promise<LoginResult> {
     const methods = requirePlugin();
     if (!has("loginByWx")) {
-        throw new Error("插件版本过旧（不支持微信登录），请更新到 3.3.0 以上");
+        throw new Error("当前插件未提供微信登录");
     }
     const res = await methods.loginByWx(code);
     if (!res?.token) {
@@ -117,7 +150,7 @@ export async function fetchAccount(): Promise<AccountInfo | null> {
 export async function dailyCheckIn(force = false): Promise<CheckInRecord> {
     const methods = requirePlugin();
     if (!has("checkIn")) {
-        throw new Error("插件版本过旧（不支持签到），请更新到 3.3.0 以上");
+        throw new Error("当前插件未提供签到");
     }
     // 同一天已签到成功就不重复请求（插件内部也有缓存，这里省一次网络）
     const last = lastCheckIn();

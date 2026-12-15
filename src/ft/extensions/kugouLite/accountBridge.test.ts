@@ -10,6 +10,10 @@ jest.mock("@/compat/pluginManager", () => ({
     __esModule: true,
     default: {
         getByPlatform: () => (mockMethods ? { methods: mockMethods } : undefined),
+        getSortedPlugins: () =>
+            mockMethods
+                ? [{ platform: "kugou-lite", enabled: true, methods: mockMethods }]
+                : [],
     },
 }));
 
@@ -38,21 +42,23 @@ describe("accountBridge（插件单实现）", () => {
         jest.clearAllMocks();
     });
 
-    it("插件方法不全时 usingPluginAuth 为 false", () => {
+    it("只要能扫码（创建+轮询）就算支持登录，不再要求自检/退出", () => {
         expect(usingPluginAuth()).toBe(false);
         methods.loginQrCreate = async () => ({});
-        methods.loginQrPoll = async () => ({});
         expect(usingPluginAuth()).toBe(false);
-        methods.getAuthStatus = async () => ({ hasToken: true });
-        methods.logout = async () => {};
+        methods.loginQrPoll = async () => ({});
         expect(usingPluginAuth()).toBe(true);
     });
 
-    it("插件缺方法时明确报「版本过旧」，不是静默返回空", async () => {
-        await expect(wxQrCreate()).rejects.toThrow("插件版本过旧");
-        await expect(wxLogin("c")).rejects.toThrow("插件版本过旧");
-        await expect(dailyCheckIn()).rejects.toThrow("插件版本过旧");
-        await expect(getAuthStatus()).rejects.toThrow("插件版本过旧");
+    it("插件缺能力时明确报「未提供」，不再按版本号拦", async () => {
+        await expect(wxQrCreate()).rejects.toThrow("未提供微信扫码");
+        await expect(wxLogin("c")).rejects.toThrow("未提供微信登录");
+        await expect(dailyCheckIn()).rejects.toThrow("未提供签到");
+        // 没有 getAuthStatus 时按「未知」返回，不抛错
+        await expect(getAuthStatus()).resolves.toEqual({
+            hasToken: false,
+            tokenLength: 0,
+        });
     });
 
     it("插件齐全时按插件返回，设备号一并带回", async () => {

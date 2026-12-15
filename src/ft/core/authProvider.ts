@@ -41,16 +41,14 @@ export interface AuthProvider {
     logout(): Promise<void>;
 }
 
-/** 插件方法存在性：协议 v2 四方法齐全才算支持 */
+/** 插件方法存在性：有扫码创建 + 轮询就能登录；自检/退出缺失只降级，不做门槛 */
 export function pluginSupportsAuth(platform: string): boolean {
     const plugin = PluginManager.getByPlatform(platform);
     const methods = plugin?.methods as any;
     return !!(
         methods &&
         typeof methods.loginQrCreate === "function" &&
-        typeof methods.loginQrPoll === "function" &&
-        typeof methods.getAuthStatus === "function" &&
-        typeof methods.logout === "function"
+        typeof methods.loginQrPoll === "function"
     );
 }
 
@@ -61,6 +59,9 @@ function pluginProvider(platform: string): AuthProvider {
     return {
         id: platform,
         async getStatus() {
+            if (typeof methods.getAuthStatus !== "function") {
+                return null;
+            }
             return (await methods.getAuthStatus()) ?? null;
         },
         async qrCreate() {
@@ -90,7 +91,9 @@ function pluginProvider(platform: string): AuthProvider {
             };
         },
         async logout() {
-            await methods.logout();
+            if (typeof methods.logout === "function") {
+                await methods.logout();
+            }
         },
     };
 }

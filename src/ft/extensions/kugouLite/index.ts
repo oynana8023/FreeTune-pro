@@ -35,6 +35,18 @@ function resolveInstalledPlatform(): string | null {
             return platform;
         }
     }
+    // 名字不受限：任何声明了 cookie 变量的插件都该收到登录态
+    const candidates = pluginManager
+        .getSortedPlugins()
+        .filter(plugin => plugin.enabled);
+    for (const plugin of candidates) {
+        const vars = (plugin.instance.userVariables ?? []) as Array<{
+            key: string;
+        }>;
+        if (vars.some(variable => variable.key === "cookie")) {
+            return plugin.instance.platform;
+        }
+    }
     return null;
 }
 

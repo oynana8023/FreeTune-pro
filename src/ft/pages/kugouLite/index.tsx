@@ -140,9 +140,9 @@ export default function KugouLiteAccount() {
         async (key: string) => {
             try {
                 // 登录能力由桥决定：插件实现了协议四方法就走插件，否则回落内置实现
-                const provider = getAuthProvider("kugou-lite");
+                const provider = getAuthProvider();
                 if (!provider) {
-                    Toast.warn("需要安装/更新「夏风Pro」插件才能扫码登录");
+                    Toast.warn("当前没有支持登录的插件，先装一个带登录能力的音源");
                     stopPolling();
                     setQrPhase("idle");
                     return;
@@ -187,10 +187,10 @@ export default function KugouLiteAccount() {
     const startQrLogin = useCallback(async () => {
         setQrPhase("loading");
         try {
-            const provider = getAuthProvider("kugou-lite");
+            const provider = getAuthProvider();
             if (!provider) {
                 setQrPhase("idle");
-                Toast.warn("需要安装/更新「夏风Pro」插件才能扫码登录");
+                Toast.warn("当前没有支持登录的插件，先装一个带登录能力的音源");
                 return;
             }
             const { key, content } = await provider.qrCreate();
