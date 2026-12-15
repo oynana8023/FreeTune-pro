@@ -160,7 +160,6 @@ function WidePlayerLayout() {
 
     const [stage, setStage] = useState({ width, height });
     const [controlH, setControlH] = useState(0);
-    const [headerH, setHeaderH] = useState(0);
     const [leftW, setLeftW] = useState(width / 2);
 
     useEffect(() => {
@@ -171,38 +170,32 @@ function WidePlayerLayout() {
         );
     }, [width, height]);
 
-    // 全部用 dp 常量：横屏高度本来就紧，再经 rpx（按短边缩放）会二次放大一圈
+    /*
+     * 【顶部空间用满】旧版顶栏是一条独立的 44dp 横条（返回键 + 标题），
+     * 左栏从横条下方才开始，于是屏幕上沿留出一条永远空着的带子。
+     * 现在返回键改成浮在上层的圆形按钮，左右两栏都从 PAD_TOP 起排：
+     * 歌名与返回键同一水平线，歌词也直接顶到屏幕上沿。
+     */
     const PAD_TOP = 4;
     const PAD_BOTTOM = 8;
-    const GAP_HEADER = 6;
     const GAP_CONTROL = 10;
-    const HEADER_FALLBACK = 44;
     const CONTROL_FALLBACK = 104;
-    // 封面绝对封顶放宽：矮横屏可用高度有限，够大就让它吃满；480dp 以上才封顶
-    const DISC_MAX = 520;
+    // 封面绝对封顶放宽：矮横屏可用高度有限，够大就让它吃满
+    const DISC_MAX = 560;
 
-    // 实测优先、测不到时用兜底值：首帧不会算出一个巨大的封面再跳小
-    const headerReal = headerH || HEADER_FALLBACK;
     const controlReal = controlH || CONTROL_FALLBACK;
-    const reserved =
-        PAD_TOP +
-        PAD_BOTTOM +
-        headerReal +
-        GAP_HEADER +
-        controlReal +
-        GAP_CONTROL;
+    const reserved = PAD_TOP + PAD_BOTTOM + controlReal + GAP_CONTROL;
     const availH = Math.max(120, stage.height - reserved);
     /*
-     * 歌名挪到左栏封面正上方后，标题块本身要占高度（标题 + 歌手 + 间距约 46dp），
-     * 先把它从可用高度里扣掉，再把剩下的全给封面——这样封面能比旧版大一圈，
-     * 又不至于把控制区挤出去。
+     * 歌名块（歌名 + 歌手）本身占高度，先扣掉再算封面：
+     * 顶栏消失后省下的那 40dp 全部转给封面，所以这一版封面比 0.1.9 又大一档。
      */
-    const TITLE_BLOCK_H = 44;
-    const GAP_TITLE = 6;
+    const TITLE_BLOCK_H = 46;
+    const GAP_TITLE = 12;
     const discDiameter = Math.max(
         120,
         Math.min(
-            leftW * 0.96,
+            leftW * 0.98,
             availH - TITLE_BLOCK_H - GAP_TITLE,
             DISC_MAX,
         ),
@@ -225,38 +218,12 @@ function WidePlayerLayout() {
                     );
                 }
             }}>
-            {/* 顶栏：返回键 + 歌名/歌手（与屏幕上沿留呼吸距） */}
-            <View
-                style={[styles.wideHeader, { paddingTop: PAD_TOP }]}
-                onLayout={e => {
-                    const h = e.nativeEvent.layout.height;
-                    if (h > 0) setHeaderH(h);
-                }}>
-                <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={i18n.t("common.back")}
-                    onPress={() => navigation.goBack()}
-                    style={({ pressed }) => [
-                        styles.wideBackBtn,
-                        {
-                            backgroundColor: palette.surfaceGlass,
-                            opacity: pressed ? 0.6 : 1,
-                        },
-                    ]}>
-                    <Icon
-                        name="arrow-left"
-                        size={20}
-                        color={palette.text}
-                    />
-                </Pressable>
-            </View>
-
             <View style={styles.wideRow}>
                 {/* 左栏：封面 + 底部控制区 */}
                 <View
                     style={[
                         styles.wideLeft,
-                        { paddingTop: GAP_HEADER, paddingBottom: PAD_BOTTOM },
+                        { paddingTop: PAD_TOP, paddingBottom: PAD_BOTTOM },
                     ]}
                     onLayout={e => {
                         const { width: w } = e.nativeEvent.layout;
@@ -287,7 +254,10 @@ function WidePlayerLayout() {
                         ) : null}
                     </View>
                     <View
-                        style={[styles.wideCoverStage, { height: discDiameter }]}>
+                        style={[
+                            styles.wideCoverStage,
+                            { height: discDiameter, marginTop: GAP_TITLE },
+                        ]}>
                         <RoundCover
                             diameter={discDiameter}
                             onPress={() => navigate(ROUTE_PATH.LYRIC_DETAIL)}
@@ -324,11 +294,29 @@ function WidePlayerLayout() {
                          * 歌词整体视觉重心随之上移，右栏顶部不再是一片空白。
                          */
                         anchorRatio={0.62}
+                        /* 双栏里歌词不该再留 48dp 上下外边距，否则顶部又空一条 */
+                        edgeMargin={0}
                         wideMaxWidth={Math.min(stage.width * 0.44, 560)}
                         onTurnPageClick={() => navigate(ROUTE_PATH.LYRIC_DETAIL)}
                     />
                 </View>
             </View>
+
+            {/* 返回键：浮在左上角，与歌名同一条水平线起排 */}
+            <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={i18n.t("common.back")}
+                onPress={() => navigation.goBack()}
+                style={({ pressed }) => [
+                    styles.wideBackBtn,
+                    {
+                        top: PAD_TOP,
+                        backgroundColor: palette.surfaceGlass,
+                        opacity: pressed ? 0.6 : 1,
+                    },
+                ]}>
+                <Icon name="arrow-left" size={20} color={palette.text} />
+            </Pressable>
         </View>
     );
 }
@@ -391,7 +379,11 @@ const styles = responsiveStyles(() =>
         paddingHorizontal: 12,
         columnGap: 8,
     },
+    // 浮层按钮：不占布局高度，两栏因此能直接顶到屏幕上沿
     wideBackBtn: {
+        position: "absolute",
+        left: 12,
+        zIndex: 2,
         width: 40,
         height: 40,
         borderRadius: 20,
@@ -408,10 +400,11 @@ const styles = responsiveStyles(() =>
     wideLeftTitleBlock: {
         width: "100%",
         alignItems: "center",
-        marginBottom: 6,
+        // 左右留出返回键的位置，长歌名不会被圆底压住
+        paddingHorizontal: 56,
     },
     wideLeftTitle: {
-        fontSize: 18,
+        fontSize: 17,
         fontWeight: "600",
         letterSpacing: 0.2,
         includeFontPadding: false,
@@ -419,8 +412,8 @@ const styles = responsiveStyles(() =>
         maxWidth: "92%",
     },
     wideLeftArtist: {
-        fontSize: 12,
-        marginTop: 3,
+        fontSize: 11.5,
+        marginTop: 2,
         opacity: 0.85,
         includeFontPadding: false,
         textAlign: "center",

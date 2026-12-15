@@ -43,6 +43,8 @@ interface IProps {
     blankRatio?: number;
     /** 当前行在可视区里的停靠位置（0=顶部 0.5=居中 1=底部）。越大上方露出的已唱行越多 */
     anchorRatio?: number;
+    /** 列表上下外边距（dp）。全屏歌词页默认 48，双栏右栏传 0 才能顶到屏幕上沿 */
+    edgeMargin?: number;
 }
 
 export default function Lyric(props: IProps) {
@@ -52,6 +54,7 @@ export default function Lyric(props: IProps) {
         wideMaxWidth,
         blankRatio = 0.7,
         anchorRatio = 0.5,
+        edgeMargin = 48,
     } = props;
     const fg = usePlayerForeground();
 
@@ -333,6 +336,7 @@ export default function Lyric(props: IProps) {
                             scrollEventThrottle={32}
                             style={[
                                 styles.wrapper,
+                                { marginVertical: edgeMargin },
                                 // 宽屏（折叠内屏/平板/分屏）下限制歌词行宽并居中，
                                 // 避免单行过长导致阅读疲劳
                                 breakpoint !== "compact"
