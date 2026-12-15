@@ -21,7 +21,11 @@ import { FlatList, StyleSheet, View } from "react-native";
 
 import Config from "@/compat/appConfig";
 import PluginManager, { useSortedPlugins } from "@/compat/pluginManager";
-import { formatDomainList, scanDomains } from "@/ft/extensions/domainScan";
+import {
+    formatDomainList,
+    scanDomains,
+    type IDomainHit,
+} from "@/ft/extensions/domainScan";
 import { resolveRepoManifest, resolveRepoManifestUrl } from "@/ft/extensions/registry";
 import { showConfirm } from "@/ft/utils/confirm";
 import { readAsStringAsync } from "@/ft/utils/fileSystemShim";
@@ -75,6 +79,84 @@ async function fetchForScan(
         // 扫描拿不到源码不该挡住安装：退回原路径，让管理器自己下载并报错
         return null;
     }
+}
+
+
+/**
+ * 批量安装（订阅清单一次展开多个插件）
+ *
+ * 以前是 Promise.all(urls.map(单个安装))：每个文件各自弹一次「安装前检查」，
+ * 五个对话框同时压上来，后弹的会把先弹的顶掉当取消 → 结果全失败，用户只能一个个点。
+ * 现在：先把源码全抓下来、域名合并成一份清单、只确认一次，再串行安装。
+ */
+async function installBatchFromUrls(
+    urls: string[],
+    t: ReturnType<typeof useI18N>["t"],
+): Promise<IInstallPluginResult[]> {
+    const fetched = await Promise.all(
+        urls.map(async url => {
+            try {
+                const text = (await axios.get(url, { responseType: "text" }))
+                    .data;
+                return {
+                    url,
+                    text:
+                        typeof text === "string" && text.length ? text : null,
+                };
+            } catch {
+                return { url, text: null };
+            }
+        }),
+    );
+    // 按 host 合并（保留不安全标记），整批只确认一次
+    const domains = new Map<string, IDomainHit>();
+    fetched.forEach(item => {
+        if (!item.text) {
+            return;
+        }
+        scanDomains(item.text).forEach(hit => {
+            const seen = domains.get(hit.host);
+            if (!seen) {
+                domains.set(hit.host, hit);
+                return;
+            }
+            domains.set(hit.host, {
+                host: hit.host,
+                secure: seen.secure && hit.secure,
+                count: seen.count + hit.count,
+            });
+        });
+    });
+    if (domains.size) {
+        const ok = await showConfirm({
+            title: t("plugin.scan.title"),
+            message: t("plugin.scan.body", {
+                name: `${String(urls.length)} 个插件`,
+                list: formatDomainList(Array.from(domains.values())),
+            }),
+            cancelText: t("common.cancel"),
+        });
+        if (!ok) {
+            throw new Error(t("plugin.scan.cancelled"));
+        }
+    }
+    const results: IInstallPluginResult[] = [];
+    for (const item of fetched) {
+        if (item.text) {
+            results.push(
+                await PluginManager.installPluginFromSource(item.text, item.url),
+            );
+            continue;
+        }
+        results.push(
+            await PluginManager.installPluginFromUrl(item.url, {
+                notCheckVersion: Config.getConfig(
+                    "basic.notCheckPluginVersion",
+                ),
+            }),
+        );
+    }
+    return results;
 }
 
 export default function PluginList() {
@@ -577,6 +659,10 @@ async function installPluginFromUrl(
             }
         } else {
             urls = [inputUrl];
+        }
+        if (urls.length > 1 && t) {
+            // 多插件一次确认、串行装完，不再逐个弹「安装前检查」
+            return await installBatchFromUrls(urls, t);
         }
         return await Promise.all(
             urls.map(async url => {
