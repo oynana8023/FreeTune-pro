@@ -42,6 +42,8 @@ module.exports = {
   description: "…",
   defaultSearchType: "music",
   supportedSearchType: ["music","album","artist","sheet","mv"],
+  // 可选：声明「id 前缀 → 厂商」，不写也能用（内置表覆盖 qq/ne/netease/kugou 的历史写法）
+  idPrefixes: { kuwo: "kuwo", xf_qq_song: "qq" },
   userVariables: [{ key, name, hint }],   // 需要用户填的变量（Cookie 等）
   // ……方法见下
 };
