@@ -25,27 +25,29 @@ jobs:
             node scripts/check-plugin.mjs "$f"
           done
 
-      # 清单一致性：platform 与源码一致、版本/大小/sha256 与文件一致
+      # 清单一致性：platform 与源码一致（从校验器输出取，避免源码里 platform 是常量）、版本/大小/sha256 与文件一致
       - name: Manifest consistency
         run: |
           node - <<'NODE'
           const fs = require('fs');
           const crypto = require('crypto');
           const path = require('path');
+          const { execFileSync } = require('child_process');
           const m = JSON.parse(fs.readFileSync('plugins/manifest.json', 'utf8'));
           let bad = 0;
           m.packages.forEach(p => {
             const file = path.join('plugins', p.file);
-            if (!fs.existsSync(file)) { console.error(`✖ ${p.platform} 文件不存在: ${file}`); bad++; return; }
+            if (!fs.existsSync(file)) { console.error(`\u2716 ${p.platform} 文件不存在: ${file}`); bad++; return; }
             const buf = fs.readFileSync(file);
             const sha = crypto.createHash('sha256').update(buf).digest('hex');
-            if (p.size !== buf.length) { console.error(`✖ ${p.platform} size 不一致（清单 ${p.size} / 实际 ${buf.length}）`); bad++; }
-            if (p.sha256 !== sha) { console.error(`✖ ${p.platform} sha256 不一致，请重算后写回清单`); bad++; }
-            const src = buf.toString('utf8');
-            if (!new RegExp(`platform\\s*:\\s*["']${p.platform}["']`).test(src)) {
-              console.error(`✖ ${p.platform} 与源码里的 platform 不一致`); bad++;
+            if (p.size !== buf.length) { console.error(`\u2716 ${p.platform} size 不一致（清单 ${p.size} / 实际 ${buf.length}）`); bad++; }
+            if (p.sha256 !== sha) { console.error(`\u2716 ${p.platform} sha256 不一致，请重算后写回清单`); bad++; }
+            const out = execFileSync('node', ['scripts/check-plugin.mjs', file], { encoding: 'utf8' });
+            const hit = out.match(/platform = ([a-z0-9-]+)/i);
+            if (!hit || hit[1] !== p.platform) {
+              console.error(`\u2716 ${p.platform} 与源码 platform(${hit ? hit[1] : '未识别'}) 不一致`); bad++;
             } else {
-              console.log(`✔ ${p.platform} ${p.version} ${p.file}`);
+              console.log(`\u2714 ${p.platform} ${p.version} ${p.file}`);
             }
           });
           if (bad) process.exit(1);
