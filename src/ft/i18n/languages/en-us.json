@@ -1254,5 +1254,10 @@
   "settingGroup.source": "Sources",
   "settingGroup.appearance": "Appearance",
   "settingGroup.diagnostics": "Diagnostics",
-  "settingGroup.about": "Backup & About"
+  "settingGroup.about": "Backup & About",
+  "plugin.installSkippedSame": "Same version already installed, not overwritten",
+  "plugin.installAlready": "Already the current version from this source",
+  "checkUpdate.found": "New version v{version} available",
+  "checkUpdate.failed": "Update check failed: network unreachable — tap to open the Releases page",
+  "checkUpdate.openPage": "Download"
 }

@@ -1,3 +1,4 @@
+import PersistStatus from "@ft/utils/persistStatus";
 import axios from "axios";
 
 /**
@@ -104,6 +105,81 @@ export function githubMirrorCandidates(url: string, version?: string): string[] 
     return list.filter((item, index) => list.indexOf(item) === index);
 }
 
+/**
+ * 镜像主机记忆
+ *
+ * 以前每次订阅都要 6 路并发竞速：同一台机器上「直连必挂、只有 gh-proxy 通」的网络，
+ * 每次都得白等直连失败 + jsDelivr 宽限，订阅五个插件能卡十几秒。
+ * 现在按「owner/repo/branch」记住上一次真正拿到内容的主机，下次先单独试它（1.2s 起步），
+ * 成功就直接返回；失败才回到完整竞速，并清掉这条记忆。
+ */
+const MEMORY_TTL = 7 * 24 * 60 * 60 * 1000;
+const MEMORY_MAX = 60;
+const MEMORY_HEAD_START_MS = 2500;
+
+function hostnameOf(url: string): string {
+    try {
+        return new URL(url).hostname;
+    } catch {
+        return "";
+    }
+}
+
+/** 记忆键：owner/repo/branch；非 GitHub 地址返回空串 */
+export function mirrorMemoryKey(url: string): string {
+    const ref = parseGithubFileUrl(url);
+    if (!ref || !ref.owner || !ref.repo || !ref.branch) {
+        return "";
+    }
+    return `${ref.owner}/${ref.repo}/${ref.branch}`;
+}
+
+/** 纯函数：从记忆表里取可用主机（过期视为没有） */
+export function readMirrorMemory(
+    map: Record<string, { host: string; ts: number }> | null | undefined,
+    key: string,
+    now: number = Date.now(),
+): string {
+    if (!map || !key) {
+        return "";
+    }
+    const entry = map[key];
+    if (!entry?.host) {
+        return "";
+    }
+    return now - (entry.ts ?? 0) <= MEMORY_TTL ? entry.host : "";
+}
+
+function rememberMirrorHost(key: string, host: string): void {
+    if (!key || !host) {
+        return;
+    }
+    const now = Date.now();
+    const map = { ...(PersistStatus.get("ext.mirrorHostMap") ?? {}) };
+    map[key] = { host, ts: now };
+    // 只留最近 60 条，避免无限增长
+    const keys = Object.keys(map);
+    if (keys.length > MEMORY_MAX) {
+        keys
+            .sort((a, b) => (map[a]?.ts ?? 0) - (map[b]?.ts ?? 0))
+            .slice(0, keys.length - MEMORY_MAX)
+            .forEach(dead => {
+                delete map[dead];
+            });
+    }
+    PersistStatus.set("ext.mirrorHostMap", map);
+}
+
+function forgetMirrorHost(key: string): void {
+    const map = PersistStatus.get("ext.mirrorHostMap");
+    if (!map || !key || !map[key]) {
+        return;
+    }
+    const next = { ...map };
+    delete next[key];
+    PersistStatus.set("ext.mirrorHostMap", next);
+}
+
 function asText(data: unknown): string {
     if (typeof data === "string") return data;
     if (data == null) return "";
@@ -200,5 +276,26 @@ export async function fetchTextWithMirrors(
             return null;
         }
     }
-    return await fetchTextAny(candidates, timeoutMs);
+    const key = mirrorMemoryKey(url);
+    const host = readMirrorMemory(
+        PersistStatus.get("ext.mirrorHostMap"),
+        key,
+    );
+    const head = host
+        ? candidates.find(item => hostnameOf(item) === host)
+        : undefined;
+    if (head) {
+        const quick = await fetchTextAny([head], Math.min(timeoutMs, MEMORY_HEAD_START_MS));
+        if (quick) {
+            rememberMirrorHost(key, host);
+            return quick;
+        }
+        // 记忆失效（代理挂了/换了网络）：清掉，回到完整竞速
+        forgetMirrorHost(key);
+    }
+    const hit = await fetchTextAny(candidates, timeoutMs);
+    if (hit) {
+        rememberMirrorHost(key, hostnameOf(hit.url));
+    }
+    return hit;
 }

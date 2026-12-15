@@ -37,9 +37,19 @@
 - 插件返回字段名必须与 `PROTOCOL.md` 完全一致，App 不做字段猜测
 - 跨源播放只接受「歌名+歌手严格一致」，避免同名不同曲串台
 
-## 来源判断铁律（2026-12-12）
+## 来源判断铁律（2026-12-15 更新）
 
-App 的 normalizer 会把每条的 `platform` 统一盖成插件标识（`kugou-lite`），所以**插件里不能拿 platform 判断来源**，只看 `id` 前缀和 `source`：`qq_*` → QQ，`ne_*`/`netease*` → 网易云，其余 → 酷狗。榜单详情、歌单详情、专辑详情、评论都按这条走；违反这条的现象是「点进 QQ/网易云榜单或专辑是空列表/出错啦」。
+App 的 normalizer 会把每条的 `platform` 统一盖成插件标识（`kugou-lite`），所以**插件里不能拿 platform 判断来源**，只看 `id` 前缀和 `source`。
+
+App 侧判定改成三层（`src/core/player/vendor.ts`），**不再「认不出就当酷狗」**：
+
+1. **插件声明的 `idPrefixes`**（`definition.idPrefixes = { "kuwo": "kuwo" }`）：安装/加载后由 PluginManager 汇总灌进判定表，优先级最高；
+2. **内置前缀表**：`qq/qq_song/qq_album` → QQ，`ne/ne_song/netease*/netease_album` → 网易云，`kugou/kugou_song/kugou-lite` → 酷狗，另有 `kuwo/migu/joox/baidu/spotify`；
+3. **前缀本身就是厂商名**（`kuwo:123` → kuwo）；都不匹配返回 `undefined`，交给调用方按「未知来源」处理。
+
+榜单详情、歌单详情、专辑详情、评论、跨源换源、厂商熔断都按这条走。违反这条的现象是「点进 QQ/网易云榜单或专辑是空列表/出错啦」「跨源时把真正的酷狗候选剔出候选池」。
+
+**插件作者注意**：如果你的 id 前缀是自定义的（`xf_qq_song:` 之类），必须在插件里声明 `idPrefixes`，否则 App 认不出它属于哪家，快路径与熔断全部失效。
 
 ## 诊断与异常（P0）
 

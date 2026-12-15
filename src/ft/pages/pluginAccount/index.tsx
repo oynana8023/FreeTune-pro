@@ -21,16 +21,17 @@ import {
     Pressable,
     ScrollView,
     StyleSheet,
+    TextInput,
     View,
 } from "react-native";
 
 import pluginManager, { useSortedPlugins } from "@/compat/pluginManager";
+import PluginLoginQr from "@/ft/components/pluginLoginQr";
 import {
     clearAccount,
     readAccount,
     saveAccount,
 } from "@/ft/core/pluginAccountStore";
-import QRCode from "@/ft/pages/kugouLite/components/QRCode";
 
 type QrPhase = "idle" | "loading" | "waiting" | "scanned" | "expired";
 
@@ -45,6 +46,7 @@ export default function PluginAccount() {
 
     const [phase, setPhase] = useState<QrPhase>("idle");
     const [content, setContent] = useState("");
+    const [qrImage, setQrImage] = useState("");
     const [account, setAccount] = useState(() =>
         platform ? readAccount(platform) : null,
     );
@@ -54,12 +56,42 @@ export default function PluginAccount() {
     const [checking, setChecking] = useState(false);
     const [wxPhase, setWxPhase] = useState<QrPhase>("idle");
     const [wxContent, setWxContent] = useState("");
+    const [wxQrImage, setWxQrImage] = useState("");
     const wxStart = useRef(0);
     const wxTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const qrStartedAt = useRef(0);
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const canQrLogin = pluginSupportsAuth(platform);
+
+    /** 插件声明的用户变量里，像「凭据」的那些（cookie / token / sessdata…）→ 可手工导入 */
+    const cookieVars = useMemo(() => {
+        const vars = (plugin?.instance as any)?.userVariables as
+            | Array<{ key?: string; name?: string; hint?: string }>
+            | undefined;
+        return (vars ?? []).filter(item =>
+            Boolean(item?.key) &&
+            /cookie|sessdata|token|auth|ticket|csrf/i.test(String(item!.key)),
+        );
+    }, [plugin]);
+
+    const [cookieDraft, setCookieDraft] = useState<Record<string, string>>({});
+    const [cookieLoaded, setCookieLoaded] = useState(false);
+
+    useEffect(() => {
+        if (!platform) {
+            return;
+        }
+        try {
+            const saved = pluginManager.getUserVariables(platform) ?? {};
+            setCookieDraft(saved);
+        } catch {
+            setCookieDraft({});
+        } finally {
+            setCookieLoaded(true);
+        }
+    }, [platform]);
+
 
     const stopPolling = useCallback(() => {
         if (timer.current) {
@@ -97,6 +129,34 @@ export default function PluginAccount() {
         void refreshStatus();
         return () => stopPolling();
     }, [refreshStatus, stopPolling]);
+
+    const saveCookies = useCallback(() => {
+        if (!cookieVars.length) {
+            return;
+        }
+        const trimmed: Record<string, string> = {};
+        for (const [key, value] of Object.entries(cookieDraft)) {
+            if (typeof value === "string" && value.trim()) {
+                trimmed[key] = value.trim();
+            }
+        }
+        try {
+            pluginManager.setUserVariables(platform, {
+                ...(pluginManager.getUserVariables(platform) ?? {}),
+                ...trimmed,
+            });
+            Toast.success(
+                trimmed[cookieVars[0]!.key!]
+                    ? "已保存，返回列表后生效"
+                    : "已清空该插件的凭据",
+            );
+            void refreshStatus();
+        } catch (error) {
+            Toast.warn(
+                `保存失败：${String((error as Error)?.message ?? error)}`,
+            );
+        }
+    }, [cookieDraft, cookieVars, platform, refreshStatus]);
 
     const poll = useCallback(
         async (key: string) => {
@@ -148,7 +208,9 @@ export default function PluginAccount() {
         setPhase("loading");
         try {
             const ticket = await provider.qrCreate();
-            setContent(ticket.content ?? ticket.qrImage ?? "");
+            // 文本链接与图片二维码分开存：图片形态交给 <Image> 渲染，不能再当文本编码
+            setContent(ticket.content ?? "");
+            setQrImage(ticket.qrImage ?? "");
             qrStartedAt.current = Date.now();
             setPhase("waiting");
             timer.current = setTimeout(() => poll(ticket.key), POLL_INTERVAL);
@@ -226,6 +288,7 @@ export default function PluginAccount() {
                         setAccount(readAccount(platform));
                         setWxPhase("idle");
                         setWxContent("");
+                        setWxQrImage("");
                         Toast.success("登录成功");
                         await refreshStatus();
                     } catch (error) {
@@ -261,10 +324,12 @@ export default function PluginAccount() {
         setWxPhase("loading");
         try {
             const ticket = (await raw.loginWxCreate()) ?? {};
-            if (!ticket.uuid || !ticket.content) {
+            // 文本二维码与图片二维码任一存在即可
+            if (!ticket.uuid || (!ticket.content && !ticket.qrImage)) {
                 throw new Error("插件没有返回微信二维码");
             }
-            setWxContent(String(ticket.content));
+            setWxContent(ticket.content ? String(ticket.content) : "");
+            setWxQrImage(ticket.qrImage ? String(ticket.qrImage) : "");
             wxStart.current = Date.now();
             setWxPhase("waiting");
             void pollWx(String(ticket.uuid));
@@ -312,13 +377,13 @@ export default function PluginAccount() {
                 ) : (
                     <View style={style.card}>
                         <ThemeText style={style.cardTitle}>扫码登录</ThemeText>
-                        {content ? (
+                        {content || qrImage ? (
                             <View style={style.qrBox}>
-                                <QRCode
+                                <PluginLoginQr
                                     content={content}
+                                    image={qrImage}
                                     size={rpx(360)}
                                     color={palette.text}
-                                    background="#FFFFFF"
                                 />
                             </View>
                         ) : null}
@@ -349,16 +414,58 @@ export default function PluginAccount() {
                     </View>
                 )}
 
+                {cookieVars.length ? (
+                    <View style={style.card}>
+                        <ThemeText style={style.cardTitle}>Cookie / 凭据导入</ThemeText>
+                        <ThemeText style={style.cardHint}>
+                            插件声明了凭据变量，可手工粘贴（适合扫码不稳的平台）。内容只存本机，按插件分开保存。
+                        </ThemeText>
+                        {cookieLoaded
+                            ? cookieVars.map(item => (
+                                  <TextInput
+                                      key={item.key}
+                                      style={[
+                                          style.input,
+                                          { color: palette.text },
+                                      ]}
+                                      value={cookieDraft[item.key!] ?? ""}
+                                      onChangeText={text =>
+                                          setCookieDraft(prev => ({
+                                              ...prev,
+                                              [item.key!]: text,
+                                          }))
+                                      }
+                                      placeholder={
+                                          item.name || item.hint || item.key
+                                      }
+                                      placeholderTextColor="rgba(0,0,0,0.35)"
+                                      multiline
+                                      autoCapitalize="none"
+                                      autoCorrect={false}
+                                      textAlignVertical="top"
+                                  />
+                              ))
+                            : null}
+                        <Pressable
+                            style={[style.button, style.ghostButton]}
+                            onPress={saveCookies}>
+                            <ThemeText style={style.ghostButtonText}>
+                                保存凭据
+                            </ThemeText>
+                        </Pressable>
+                    </View>
+                ) : null}
+
                 {canWxLogin ? (
                     <View style={style.card}>
                         <ThemeText style={style.cardTitle}>微信扫码登录</ThemeText>
-                        {wxContent ? (
+                        {wxContent || wxQrImage ? (
                             <View style={style.qrBox}>
-                                <QRCode
+                                <PluginLoginQr
                                     content={wxContent}
+                                    image={wxQrImage}
                                     size={rpx(360)}
                                     color={palette.text}
-                                    background="#FFFFFF"
                                 />
                             </View>
                         ) : null}
@@ -453,6 +560,15 @@ const style = responsiveStyles(() =>
             padding: rpx(16),
             backgroundColor: "#FFFFFF",
             borderRadius: rpx(12),
+        },
+        input: {
+            minHeight: rpx(120),
+            borderRadius: rpx(12),
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: "rgba(0,0,0,0.18)",
+            paddingHorizontal: rpx(16),
+            paddingVertical: rpx(12),
+            fontSize: rpx(24),
         },
         button: {
             height: rpx(88),

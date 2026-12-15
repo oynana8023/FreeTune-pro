@@ -290,7 +290,11 @@ export default function PluginList() {
                     .join("\n");
                 Toast.warn(t("plugin.installFailed", { reasons }), { type: "warn" });
             } else {
-                Toast.success(t("toast.installPluginSuccess"));
+                // 跳过 / 已是同源最新时，结果里带原因，别让用户以为换了新版本
+                const note = installResults[0]?.message;
+                Toast.success(
+                    t("toast.installPluginSuccess") + (note ? ` · ${note}` : ""),
+                );
             }
         } catch (e: any) {
             trace("插件安装失败", e?.message);

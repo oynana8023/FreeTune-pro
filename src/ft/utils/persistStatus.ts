@@ -36,6 +36,8 @@ interface IPersistStatus {
     "lyric.detailFontSize": number;
     /** 桌面/横屏侧栏是否折叠（折叠后只显示图标） */
     "ui.desktopSidebarCollapsed": boolean;
+    /** GitHub 镜像记忆：`owner/repo/branch` → { host, ts }（命中过的可用主机） */
+    "ext.mirrorHostMap": Record<string, { host: string; ts: number }>;
 }
 
 function set<K extends keyof IPersistStatus>(

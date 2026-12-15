@@ -1254,5 +1254,10 @@
   "settingGroup.source": "音源",
   "settingGroup.appearance": "外观",
   "settingGroup.diagnostics": "诊断与权限",
-  "settingGroup.about": "备份与关于"
+  "settingGroup.about": "备份与关于",
+  "plugin.installSkippedSame": "已有相同版本，未覆盖（先卸载旧版或改插件版本号）",
+  "plugin.installAlready": "同源已是当前版本，无需重复安装",
+  "checkUpdate.found": "发现新版本 v{version}",
+  "checkUpdate.failed": "检查更新失败：网络不通，可点这里去 Releases 页手动看",
+  "checkUpdate.openPage": "去下载"
 }

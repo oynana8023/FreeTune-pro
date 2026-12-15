@@ -1,5 +1,10 @@
 // 国际化语言数据接口定义
 export interface ILanguageData {
+    "checkUpdate.openPage": string;
+    "checkUpdate.found": string;
+    "checkUpdate.failed": string;
+    "plugin.installSkippedSame": string;
+    "plugin.installAlready": string;
     "diag.title": string;
     "diag.total": string;
     "diag.copy": string;

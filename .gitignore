@@ -96,3 +96,19 @@ cpp/**/.build-*/
 
 
 dist/
+
+# 构建产物与大文件：一律不入库（APK 走 Release / 交付链接）
+apk-out/
+release/*.apk
+*.apk
+*.aab
+!android/app/debug.keystore
+.imgs/
+ftsources_tmp/
+
+# 签名：keystore 与口令一律不入库（CI 从 secrets 还原）
+android/keystore.properties
+android/app/freetune-release.jks
+*.jks
+*.keystore
+!android/app/debug.keystore

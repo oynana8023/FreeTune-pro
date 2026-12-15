@@ -84,7 +84,32 @@ jobs:
 
       # 版本号漂移守卫：改了代码却没升 version 直接失败（真机上出现过十几个版本全叫 0.0.33）
       - name: Version drift guard
-        run: npm run check:version
+        run: |
+          npm run check:version
+          echo "APP_VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+
+      # 固定签名：把仓库 secrets 里的 keystore 还原成文件并写 keystore.properties。
+      # 没配 secret 时只告警、回退 debug 签名（保证任何环境都能出可安装包），
+      # 配了之后每一版都是同一张证书，覆盖安装不会丢数据。
+      - name: Inject release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::未配置 ANDROID_KEYSTORE_BASE64，本次产物回退 debug 签名（不可用于发版）"
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/freetune-release.jks
+          {
+            echo "RELEASE_STORE_FILE=app/freetune-release.jks"
+            echo "RELEASE_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "RELEASE_KEY_ALIAS=$KEY_ALIAS"
+            echo "RELEASE_KEY_PASSWORD=$KEY_PASSWORD"
+          } > android/keystore.properties
+          ls -l android/app/freetune-release.jks
 
       - name: Assemble release APK
         working-directory: android
@@ -99,6 +124,19 @@ jobs:
 
       # 交付规则：单架构构建只出一个包；多架构构建只带走 universal + arm64，
       # 其余分架构包（armeabi-v7a / x86 / x86_64）编完留在 build 目录不带走
+      # 签名身份校验：配了 secret 时必须是我们那张固定证书，否则发版会悄悄变成另一张证书
+      - name: Verify signing identity
+        run: |
+          if [ ! -f android/keystore.properties ]; then
+            echo "未配置签名 secret，跳过身份校验（本次为 debug 签名）"; exit 0
+          fi
+          BT=$(ls -d /usr/local/lib/android/sdk/build-tools/* | tail -1)
+          APK=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+          "$BT/apksigner" verify --print-certs "$APK" | tee /tmp/certs.txt
+          EXPECT="CE:0B:8E:CE:2C:65:AD:55:79:CE:DF:3D:10:84:3D:7F:F2:94:A5:8C:72:D0:88:C0:CC:C7:9F:35:C2:24:0A:05"
+          grep -qi "${EXPECT//:/}" /tmp/certs.txt && echo "签名证书匹配" || {
+            echo "::error::APK 签名证书与固定证书不一致"; exit 1; }
+
       - name: Collect APKs
         run: |
           mkdir -p out
@@ -113,6 +151,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: freetune-0.0.1-apk
+          name: freetune-${{ env.APP_VERSION }}-apk
           path: out/*.apk
           retention-days: 30

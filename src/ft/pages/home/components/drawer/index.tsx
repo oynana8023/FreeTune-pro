@@ -8,9 +8,9 @@ import { showPanel } from "@ft/components/panels/usePanel";
 import { useI18N } from "@ft/i18n";
 import NativeUtils from "@ft/native/utils";
 import { ROUTE_PATH, useNavigate } from "@ft/router";
+import promptAppUpdate from "@ft/utils/appUpdatePrompt";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import timeformat from "@ft/utils/timeformat";
-import Toast from "@ft/utils/toast";
 import { DrawerContentScrollView } from "@react-navigation/drawer";
 import React, { memo } from "react";
 import { BackHandler, Platform, StyleSheet, View } from "react-native";
@@ -188,18 +188,13 @@ function HomeDrawer(props: any) {
                         </ListItem.ListItemText>
                     </ListItem>
 
-                    {/* 版本号只展示、不再联网检查更新：本项目独立维护，
-                        不跟随任何外部仓库的发布节奏 */}
+                    {/* 版本号常驻展示；点击真的去查 GitHub Releases（失败/无新版都会给明确反馈） */}
                     <ListItem
                         withHorizontalPadding
                         key={"update"}
-                        onPress={() => {
-                            // 本软件独立维护，没有任何外部更新源：点击给出明确结果，
-                            // 而不是像以前那样点了毫无反馈
-                            Toast.success(
-                                `${t("checkUpdate.error.latestVersion")}（v${deviceInfoModule.getVersion()}）`,
-                            );
-                        }}>
+                        onPress={() =>
+                            void promptAppUpdate(deviceInfoModule.getVersion())
+                        }>
                         <ListItem.ListItemIcon
                             icon={"arrow-path"}
                             width={rpx(48)}

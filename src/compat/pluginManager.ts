@@ -372,10 +372,17 @@ function toLegacyInstallResult(
         return { success: false, message: '没有拿到安装结果', pluginUrl };
     }
     if (result.ok) {
+        // 跳过 / 已装也是「成功」，但必须把原因说出来：否则用户看到「安装成功」以为换了新版本
+        const note = result.skipped
+            ? i18n.t("plugin.installSkippedSame")
+            : result.alreadyInstalled
+              ? i18n.t("plugin.installAlready")
+              : undefined;
         return {
             success: true,
             pluginName: result.platform,
             pluginUrl,
+            ...(note ? { message: String(note) } : null),
         };
     }
     return {
