@@ -193,7 +193,9 @@ function checkPlugin(src, fileLabel) {
     const caps = [
         ['search', '搜索'],
         ['getTopLists', '榜单'],
-        ['getMusicSheetInfo', '歌单详情'],
+        // App 运行时调用的是 getPlaylistInfo（methods.ts buildMethods）；
+        // 早期校验脚本写了 getMusicSheetInfo，导致「有歌单详情却被报缺失」的假阴性
+        ['getPlaylistInfo', '歌单详情'],
         ['getAlbumInfo', '专辑'],
         ['getMusicComments', '评论'],
         ['getMusicMVs', 'MV'],
