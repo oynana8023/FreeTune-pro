@@ -3,7 +3,7 @@ name: check-sources
 # 音源仓库自检：只校验插件契约与清单一致性，不编译任何 App
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, sources]
   pull_request:
 
 jobs:
