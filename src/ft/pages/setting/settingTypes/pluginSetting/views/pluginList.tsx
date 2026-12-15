@@ -26,6 +26,7 @@ import {
     scanDomains,
     type IDomainHit,
 } from "@/ft/extensions/domainScan";
+import { fetchTextWithMirrors } from "@/ft/extensions/githubMirror";
 import { resolveRepoManifest, resolveRepoManifestUrl } from "@/ft/extensions/registry";
 import { showConfirm } from "@/ft/utils/confirm";
 import { readAsStringAsync } from "@/ft/utils/fileSystemShim";
@@ -608,15 +609,11 @@ async function installPluginFromUrl(
             }
         }
         if (inputUrl.endsWith(".json")) {
-            const jsonFile = (
-                await axios.get(inputUrl, {
-                    headers: {
-                        "Cache-Control": "no-cache",
-                        Pragma: "no-cache",
-                        Expires: "0",
-                    },
-                })
-            ).data;
+            const hit = await fetchTextWithMirrors(inputUrl);
+            if (!hit) {
+                throw new Error(`读取清单失败：${inputUrl}`);
+            }
+            const jsonFile = JSON.parse(hit.text);
             /**
              * {
              *     plugins: [{

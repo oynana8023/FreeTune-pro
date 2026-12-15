@@ -12,6 +12,7 @@ import {
 import i18n from '@ft/i18n';
 import { useEffect, useMemo, useReducer } from 'react';
 
+
 import { hasPluginAbility } from '@/compat/pluginAbility';
 import { pluginManager } from '@/core/plugin';
 import { PluginCapability } from '@/core/plugin/capabilities';
@@ -19,6 +20,7 @@ import {
     usePluginEnabled as useUpstreamPluginEnabled,
     usePlugins as useUpstreamPlugins,
 } from '@/core/plugin/hooks';
+import { fetchTextWithMirrors } from "@/ft/extensions/githubMirror";
 
 import type { InstallResult, Plugin } from '@/core/plugin/types';
 import type { MediaBase } from '@/types';
@@ -208,12 +210,14 @@ const pluginManagerCompat = {
         _config?: { notCheckVersion?: boolean; useExpoFs?: boolean },
     ): Promise<IInstallPluginResult> {
         try {
-            const res = await fetch(url);
-            if (!res.ok) {
+            // 国内直连 raw.githubusercontent.com 常常 Network Error，
+            // 这里统一走镜像竞速（直连 / 反代 / jsDelivr），拿到哪路都算成功
+            const hit = await fetchTextWithMirrors(url);
+            if (!hit) {
                 const results = await pluginManager.installFromUrl(url);
                 return toLegacyInstallResult(results[0], url);
             }
-            const text = await res.text();
+            const text = hit.text;
             const result = await pluginManager.installFromSource(text, url);
             const legacyResult = toLegacyInstallResult(result, url);
             if (legacyResult.success && result?.ok && !result.skipped) {

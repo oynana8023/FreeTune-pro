@@ -6,6 +6,9 @@
 
 ## [Unreleased]
 
+### 修复
+- 订阅/插件下载改走镜像竞速：直连 `raw.githubusercontent.com` 失败时自动改用 gh-proxy / ghfast 反代与 jsDelivr 三节点，国内不再报「订阅无效 · Network Error」；优先采纳不走缓存的那一路，避免拿到旧清单。
+
 ## [1.0.0] - 2026-12-02
 
 ### 新增

@@ -1,4 +1,10 @@
-import { gitHubRepoToRaw, resolveRepoManifest } from './registry';
+import axios from 'axios';
+
+import {
+    gitHubRepoToRaw,
+    resolveRepoManifest,
+    resolveRepoManifestUrl,
+} from './registry';
 
 describe('gitHubRepoToRaw（仓库地址 → owner/repo/branch）', () => {
     it('裸仓库地址默认 main', () => {
@@ -38,12 +44,11 @@ describe('gitHubRepoToRaw（仓库地址 → owner/repo/branch）', () => {
 });
 
 describe('resolveRepoManifest（订阅清单解析）', () => {
-    const originalFetch = global.fetch;
     afterEach(() => {
-        global.fetch = originalFetch;
+        jest.restoreAllMocks();
     });
 
-    it('从 /tree/<branch> 读 plugins/manifest.json，并把相对 file 拼成该分支下的绝对地址', async () => {
+    it('从 /tree/<branch> 读 plugins/manifest.json，并把 file 展开成该分支下的镜像地址组', async () => {
         const manifest = {
             schema: 2,
             packages: [
@@ -57,14 +62,15 @@ describe('resolveRepoManifest（订阅清单解析）', () => {
                 },
             ],
         };
+        // 只让直连 raw 那一路上报，其余镜像一律失败：模拟"只有一路通"的真实情况
         const calls: string[] = [];
-        global.fetch = ((url: string) => {
+        jest.spyOn(axios, 'get').mockImplementation((url: string) => {
             calls.push(String(url));
-            const body = String(url).endsWith('/plugins/manifest.json')
-                ? Promise.resolve({ ok: true, text: () => Promise.resolve(JSON.stringify(manifest)) })
-                : Promise.resolve({ ok: false, text: () => Promise.resolve('') });
-            return body;
-        }) as unknown as typeof fetch;
+            if (String(url).includes('raw.githubusercontent.com')) {
+                return Promise.resolve({ status: 200, data: JSON.stringify(manifest) });
+            }
+            return Promise.reject(new Error('Network Error'));
+        });
 
         const list = await resolveRepoManifest(
             'https://github.com/oynana8023/FreeTune-pro/tree/sources',
@@ -76,6 +82,28 @@ describe('resolveRepoManifest（订阅清单解析）', () => {
         expect(list).toHaveLength(1);
         expect(list[0]?.urls?.[0]).toBe(
             'https://raw.githubusercontent.com/oynana8023/FreeTune-pro/sources/plugins/netease/netease-source.js',
+        );
+        // 同一文件的镜像组要一起带上，下载时才能国内可用
+        expect(list[0]?.urls?.some(u => u.startsWith('https://cdn.jsdelivr.net/gh/'))).toBe(true);
+    });
+
+    it('只要镜像通（直连不通）也认这个仓库：订阅地址归一成功', async () => {
+        jest.spyOn(axios, 'get').mockImplementation((url: string) => {
+            if (String(url).startsWith('https://gh-proxy.com/')) {
+                return Promise.resolve({
+                    status: 200,
+                    data: JSON.stringify({ packages: [{ platform: 'kugou-lite', version: '3.4.1' }] }),
+                });
+            }
+            return Promise.reject(new Error('Network Error'));
+        });
+
+        const resolved = await resolveRepoManifestUrl(
+            'https://github.com/oynana8023/FreeTune-pro/tree/sources',
+        );
+
+        expect(resolved).toBe(
+            'https://raw.githubusercontent.com/oynana8023/FreeTune-pro/sources/plugins/manifest.json',
         );
     });
 });

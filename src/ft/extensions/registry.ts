@@ -1,6 +1,5 @@
-import axios from "axios";
-
 import { sessionLog } from "@/core/sessionLog";
+import { fetchTextWithMirrors, githubMirrorCandidates } from "@/ft/extensions/githubMirror";
 
 /**
  * 扩展包元信息（仅用于界面展示与能力声明，主程序不内置任何源码/凭据）
@@ -133,64 +132,65 @@ export async function resolveRepoManifest(url: string): Promise<RemotePackage[]>
     if (!gitee && !repo) {
         return [];
     }
-    const owner = (gitee ?? repo)?.owner ?? '';
-    const name = (gitee ?? repo)?.repo ?? '';
+    const owner = (gitee ?? repo)?.owner ?? "";
+    const name = (gitee ?? repo)?.repo ?? "";
     const branchNames = gitee
-        ? [gitee.branch || 'master', 'master', 'main']
-        : [(repo?.branch || 'main')];
-    const branch = branchNames[0] ?? 'master';
-    const candidates = gitee
-        ? branchNames.flatMap(b => [
-              `https://gitee.com/${owner}/${name}/raw/${b}/plugins/manifest.json`,
-              `https://gitee.com/${owner}/${name}/raw/${b}/manifest.json`,
-          ])
-        : [
-              `https://raw.githubusercontent.com/${owner}/${name}/${branchNames[0]}/plugins/manifest.json`,
-              `https://raw.githubusercontent.com/${owner}/${name}/${branchNames[0]}/manifest.json`,
-          ];
-    for (const candidate of candidates) {
-        try {
-            const res = await fetch(candidate);
-            if (!res.ok) continue;
-            const json = JSON.parse(await res.text());
+        ? [gitee.branch || "master", "master", "main"]
+        : [repo?.branch || "main"];
+    const base = (branch: string, file: string): string =>
+        gitee
+            ? `https://gitee.com/${owner}/${name}/raw/${branch}/${file}`
+            : `https://raw.githubusercontent.com/${owner}/${name}/${branch}/${file}`;
+    const paths = [["plugins/manifest.json", "plugins/"], ["manifest.json", ""]] as const;
+    for (const branch of branchNames) {
+        for (const [file, dir] of paths) {
+            const canonical = base(branch, file);
+            const hit = await fetchTextWithMirrors(canonical);
+            if (!hit) continue;
+            let json: any;
+            try {
+                json = JSON.parse(hit.text);
+            } catch {
+                continue;
+            }
             const list = Array.isArray(json?.packages) ? json.packages : [];
             if (!list.length) continue;
-            const dir = candidate.includes('/plugins/') ? 'plugins/' : '';
             return list
                 .filter((item: any) => item && item.platform && item.version)
-                .map((item: any) => ({
-                    id: String(item.id || item.platform),
-                    platform: String(item.platform),
-                    name: String(item.name || item.platform),
-                    desc: String(item.desc || ''),
-                    abilities: Array.isArray(item.abilities) ? item.abilities : [],
-                    version: String(item.version),
-                    urls: gitee
-                        ? [
-                              `https://gitee.com/${owner}/${name}/raw/${branch}/${dir}${item.file || item.platform + '.js'}`,
-                              `https://gitee.com/${owner}/${name}/raw/master/${dir}${item.file || item.platform + '.js'}`,
-                          ]
-                        : [
-                              `https://raw.githubusercontent.com/${owner}/${name}/${branch}/${dir}${item.file || item.platform + '.js'}`,
-                              `https://cdn.jsdelivr.net/gh/${owner}/${name}@${branch}/${dir}${item.file || item.platform + '.js'}?v=${item.version}`,
-                          ],
-                    accountRoute: item.accountRoute,
-                    vendors: Array.isArray(item.vendors) ? item.vendors : undefined,
-                    sha256: typeof item.sha256 === 'string' ? item.sha256 : undefined,
-                    file: item.file,
-                }));
-        } catch {
-            // next
+                .map((item: any) => {
+                    const pluginFile = String(item.file || `${item.platform}.js`);
+                    const canonicalFile = base(branch, `${dir}${pluginFile}`);
+                    return {
+                        id: String(item.id || item.platform),
+                        platform: String(item.platform),
+                        name: String(item.name || item.platform),
+                        desc: String(item.desc || ""),
+                        abilities: Array.isArray(item.abilities) ? item.abilities : [],
+                        version: String(item.version),
+                        urls: gitee
+                            ? [canonicalFile]
+                            : githubMirrorCandidates(canonicalFile, String(item.version)),
+                        accountRoute: item.accountRoute,
+                        vendors: Array.isArray(item.vendors) ? item.vendors : undefined,
+                        sha256: typeof item.sha256 === "string" ? item.sha256 : undefined,
+                        file: item.file,
+                    };
+                });
         }
     }
     return [];
 }
 
-
 /** 最近一次仓库→清单解析失败的原因，给 UI 提示和日志用 */
 export let repoResolveError = "";
 
-/** 仓库地址 → 真正可用的清单地址：订阅框只收 .js/.json，仓库地址得先归一成 raw manifest */
+/**
+ * 仓库地址 → 真正可用的清单地址：订阅框只收 .js/.json，仓库地址得先归一成 raw manifest。
+ *
+ * 返回的永远是**规范 raw 地址**（不是实际命中的镜像地址）：调用方要靠它拼同级插件文件路径，
+ * 下载时再由 githubMirrorCandidates 展开成镜像组。国内直连 raw 会 Network Error，
+ * 所以这里同时探测镜像，只要有一路通就认这个仓库可用。
+ */
 export async function resolveRepoManifestUrl(url: string): Promise<string | null> {
     repoResolveError = "";
 
@@ -200,56 +200,45 @@ export async function resolveRepoManifestUrl(url: string): Promise<string | null
     if (!gitee && !repo) {
         return null;
     }
-    const owner = (gitee ?? repo)?.owner ?? '';
-    const name = (gitee ?? repo)?.repo ?? '';
+    const owner = (gitee ?? repo)?.owner ?? "";
+    const name = (gitee ?? repo)?.repo ?? "";
     const branchNames = gitee
-        ? [gitee.branch || 'master', 'master', 'main']
-        : [(repo?.branch || 'main')];
-    const candidates = gitee
-        ? branchNames.flatMap(b => [
-              `https://gitee.com/${owner}/${name}/raw/${b}/plugins/manifest.json`,
-              `https://gitee.com/${owner}/${name}/raw/${b}/manifest.json`,
-          ])
-        : [
-              `https://raw.githubusercontent.com/${owner}/${name}/${branchNames[0]}/plugins/manifest.json`,
-              `https://raw.githubusercontent.com/${owner}/${name}/${branchNames[0]}/manifest.json`,
-          ];
+        ? [gitee.branch || "master", "master", "main"]
+        : [repo?.branch || "main"];
+    const base = (branch: string, file: string): string =>
+        gitee
+            ? `https://gitee.com/${owner}/${name}/raw/${branch}/${file}`
+            : `https://raw.githubusercontent.com/${owner}/${name}/${branch}/${file}`;
+
     const failures: string[] = [];
-    for (const candidate of candidates) {
-        try {
-            // 用 axios 而非 fetch：移动端 fetch 对 gitee 的 302/JSON 处理不稳，
-            // 且拿不到状态码细节，解析失败时无法告诉用户到底卡在哪一步
-            const res = await axios.get(candidate, {
-                timeout: 12_000,
-                responseType: "text",
-                headers: {
-                    Accept: "application/json, text/plain, */*",
-                    "Cache-Control": "no-cache",
-                },
-                validateStatus: () => true,
-            });
-            const text =
-                typeof res.data === "string" ? res.data : String(res.data ?? "");
-            if (res.status !== 200) {
-                failures.push(`${candidate} → HTTP ${String(res.status)}`);
+    for (const branch of branchNames) {
+        for (const file of ["plugins/manifest.json", "manifest.json"]) {
+            const canonical = base(branch, file);
+            const hit = await fetchTextWithMirrors(canonical);
+            if (!hit) {
+                failures.push(`${canonical} → 所有镜像均不可用`);
                 continue;
             }
-            const json = JSON.parse(text) as { packages?: unknown[]; plugins?: unknown[] };
-            const list = Array.isArray(json?.packages)
-                ? json.packages
-                : Array.isArray(json?.plugins)
-                  ? json.plugins
-                  : [];
-            if (!list.length) {
-                failures.push(`${candidate} → 清单里没有 packages/plugins`);
-                continue;
+            try {
+                const json = JSON.parse(hit.text) as { packages?: unknown[]; plugins?: unknown[] };
+                const list = Array.isArray(json?.packages)
+                    ? json.packages
+                    : Array.isArray(json?.plugins)
+                      ? json.plugins
+                      : [];
+                if (!list.length) {
+                    failures.push(`${canonical} → 清单里没有 packages/plugins`);
+                    continue;
+                }
+                sessionLog.action(
+                    "plugin",
+                    "订阅地址解析成功",
+                    `${url} → ${canonical}（实际经 ${hit.url}）`,
+                );
+                return canonical;
+            } catch (error) {
+                failures.push(`${hit.url} → ${String((error as Error)?.message ?? error)}`);
             }
-            sessionLog.action("plugin", "订阅地址解析成功", `${url} → ${candidate}`);
-            return candidate;
-        } catch (error) {
-            failures.push(
-                `${candidate} → ${String((error as Error)?.message ?? error)}`,
-            );
         }
     }
     repoResolveError = failures.join("；");
