@@ -200,9 +200,11 @@ export function useDesktopShell(): boolean {
     const { width, height } = useWindowDimensions();
     const hinge = useHinge();
     const tabletop = hinge?.status === "partiallyOpen" && hinge.angle < 160;
-    // 高度也要够：横屏手机常见 915×412，宽度过了 720 但高度只有 412，
-    // 硬塞 232dp 侧栏后内容区只剩 683dp 且纵向更挤，属于「矮窗」而非桌面。
-    // 矮窗统一退回「无侧栏 + 限宽单栏」，与 breakpoints.compactHeight 同一判据。
-    const tallEnough = height >= breakpoints.compactHeight;
-    return width >= DESKTOP_SHELL_MIN_WIDTH && tallEnough && !tabletop;
+    /*
+     * 只看宽度 + 姿态：手机横屏（915×412）宽度过了 720，就是要用横版外壳。
+     * 以前这里还要求 height >= compactHeight，结果横屏手机被退回「竖屏布局横过来」，
+     * 用户认定的横版 UI（左侧常驻导航 + 右侧内容）直接消失。
+     * 矮窗的纵向拥挤由侧栏自己的折叠态解决（高度不足时默认收成图标栏），不靠砍布局。
+     */
+    return width >= DESKTOP_SHELL_MIN_WIDTH && !tabletop;
 }

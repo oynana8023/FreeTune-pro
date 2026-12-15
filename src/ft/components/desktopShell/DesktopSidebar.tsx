@@ -1,4 +1,5 @@
 import Text from "@ft/base/appText";
+import { breakpoints } from "@/design/tokens/breakpoints";
 import FastImage from "@ft/base/fastImage";
 import Icon, { IIconName } from "@ft/base/icon";
 import { useI18N } from "@ft/i18n";
@@ -10,7 +11,13 @@ import rpx from "@ft/utils/rpx";
 import { musicIsPaused } from "@ft/utils/trackUtils";
 import { useAtom, useAtomValue } from "jotai";
 import React, { memo, useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import {
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    View,
+    useWindowDimensions,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 
@@ -174,6 +181,14 @@ function DesktopSidebar() {
     const { t } = useI18N();
     const insets = useSafeAreaInsets();
     const [collapsed, setCollapsed] = useAtom(sidebarCollapsedAtom);
+    // 矮窗（手机横屏 412dp 高）默认收成图标栏：宽度让给内容，导航仍常驻
+    const { height: viewportHeight } = useWindowDimensions();
+    const shortViewport = viewportHeight < breakpoints.compactHeight;
+    useEffect(() => {
+        if (shortViewport) {
+            setCollapsed(true);
+        }
+    }, [shortViewport, setCollapsed]);
     const musicItem = useCurrentMusic();
     const musicState = useMusicState();
     const paused = musicIsPaused(musicState);
