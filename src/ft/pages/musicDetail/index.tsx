@@ -178,7 +178,8 @@ function WidePlayerLayout() {
     const GAP_CONTROL = 10;
     const HEADER_FALLBACK = 44;
     const CONTROL_FALLBACK = 104;
-    const TITLE_MAX = 460;
+    // 封面绝对封顶放宽：矮横屏可用高度有限，够大就让它吃满；480dp 以上才封顶
+    const DISC_MAX = 520;
 
     // 实测优先、测不到时用兜底值：首帧不会算出一个巨大的封面再跳小
     const headerReal = headerH || HEADER_FALLBACK;
@@ -191,9 +192,20 @@ function WidePlayerLayout() {
         controlReal +
         GAP_CONTROL;
     const availH = Math.max(120, stage.height - reserved);
+    /*
+     * 歌名挪到左栏封面正上方后，标题块本身要占高度（标题 + 歌手 + 间距约 46dp），
+     * 先把它从可用高度里扣掉，再把剩下的全给封面——这样封面能比旧版大一圈，
+     * 又不至于把控制区挤出去。
+     */
+    const TITLE_BLOCK_H = 44;
+    const GAP_TITLE = 6;
     const discDiameter = Math.max(
         120,
-        Math.min(leftW * 0.92, availH, TITLE_MAX),
+        Math.min(
+            leftW * 0.96,
+            availH - TITLE_BLOCK_H - GAP_TITLE,
+            DISC_MAX,
+        ),
     );
 
     const title = typeof musicItem?.title === "string" ? musicItem.title : "";
@@ -237,22 +249,6 @@ function WidePlayerLayout() {
                         color={palette.text}
                     />
                 </Pressable>
-                <View style={styles.wideTitleBlock}>
-                    <Text
-                        numberOfLines={1}
-                        ellipsizeMode="tail"
-                        style={[styles.wideTitle, { color: fg.primary }]}>
-                        {title}
-                    </Text>
-                    {artist ? (
-                        <Text
-                            numberOfLines={1}
-                            ellipsizeMode="tail"
-                            style={[styles.wideArtist, { color: fg.secondary }]}>
-                            {artist}
-                        </Text>
-                    ) : null}
-                </View>
             </View>
 
             <View style={styles.wideRow}>
@@ -266,6 +262,30 @@ function WidePlayerLayout() {
                         const { width: w } = e.nativeEvent.layout;
                         if (w > 0 && w !== leftW) setLeftW(w);
                     }}>
+                    {/* 歌名/歌手：居中压在封面正上方。字号比旧顶栏的一行标题小一档，
+                        让眼睛先看到封面，而不是被一行大字抢先 */}
+                    <View style={styles.wideLeftTitleBlock}>
+                        <Text
+                            numberOfLines={1}
+                            ellipsizeMode="tail"
+                            style={[
+                                styles.wideLeftTitle,
+                                { color: fg.primary },
+                            ]}>
+                            {title}
+                        </Text>
+                        {artist ? (
+                            <Text
+                                numberOfLines={1}
+                                ellipsizeMode="tail"
+                                style={[
+                                    styles.wideLeftArtist,
+                                    { color: fg.secondary },
+                                ]}>
+                                {artist}
+                            </Text>
+                        ) : null}
+                    </View>
                     <View
                         style={[styles.wideCoverStage, { height: discDiameter }]}>
                         <RoundCover
@@ -379,15 +399,27 @@ const styles = responsiveStyles(() =>
         // 歌名与返回键之间留出间距，文字不被圆底压住
         paddingRight: 8,
     },
-    wideTitle: {
-        fontSize: 22,
-        fontWeight: "700",
-        includeFontPadding: false,
+    /* 左栏标题：封面正上方、水平居中，字号刻意小于旧顶栏的一行大字 */
+    wideLeftTitleBlock: {
+        width: "100%",
+        alignItems: "center",
+        marginBottom: 6,
     },
-    wideArtist: {
-        fontSize: 13,
-        marginTop: 2,
+    wideLeftTitle: {
+        fontSize: 18,
+        fontWeight: "600",
+        letterSpacing: 0.2,
         includeFontPadding: false,
+        textAlign: "center",
+        maxWidth: "92%",
+    },
+    wideLeftArtist: {
+        fontSize: 12,
+        marginTop: 3,
+        opacity: 0.85,
+        includeFontPadding: false,
+        textAlign: "center",
+        maxWidth: "92%",
     },
     wideRow: {
         flex: 1,
@@ -400,7 +432,7 @@ const styles = responsiveStyles(() =>
         // 关键：禁止内容固有宽度把这一栏撑开，保证两栏严格 50/50
         minWidth: 0,
         alignItems: "center",
-        // 封面在上、控制区贴底：把底部的富余空间全部还给封面
+        // 标题贴顶 → 封面居中偏上 → 控制区贴底：中间的弹性留在封面和控制区之间
         justifyContent: "space-between",
         paddingHorizontal: 10,
     },
