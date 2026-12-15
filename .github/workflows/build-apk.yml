@@ -104,7 +104,7 @@ jobs:
           fi
           echo "$KEYSTORE_BASE64" | base64 -d > android/app/freetune-release.jks
           {
-            echo "RELEASE_STORE_FILE=app/freetune-release.jks"
+            echo "RELEASE_STORE_FILE=freetune-release.jks"
             echo "RELEASE_STORE_PASSWORD=$STORE_PASSWORD"
             echo "RELEASE_KEY_ALIAS=$KEY_ALIAS"
             echo "RELEASE_KEY_PASSWORD=$KEY_PASSWORD"
