@@ -1,0 +1,52 @@
+name: check-sources
+
+# 音源仓库自检：只校验插件契约与清单一致性，不编译任何 App
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # 每个 .js 逐个过契约校验：某个包漏了方法/写法坏了，必须在推送时就被挡住
+      - name: Plugin contract check
+        run: |
+          set -e
+          for f in $(find plugins -name '*.js' | sort); do
+            echo "== $f"
+            node scripts/check-plugin.mjs "$f"
+          done
+
+      # 清单一致性：platform 与源码一致、版本/大小/sha256 与文件一致
+      - name: Manifest consistency
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const crypto = require('crypto');
+          const path = require('path');
+          const m = JSON.parse(fs.readFileSync('plugins/manifest.json', 'utf8'));
+          let bad = 0;
+          m.packages.forEach(p => {
+            const file = path.join('plugins', p.file);
+            if (!fs.existsSync(file)) { console.error(`✖ ${p.platform} 文件不存在: ${file}`); bad++; return; }
+            const buf = fs.readFileSync(file);
+            const sha = crypto.createHash('sha256').update(buf).digest('hex');
+            if (p.size !== buf.length) { console.error(`✖ ${p.platform} size 不一致（清单 ${p.size} / 实际 ${buf.length}）`); bad++; }
+            if (p.sha256 !== sha) { console.error(`✖ ${p.platform} sha256 不一致，请重算后写回清单`); bad++; }
+            const src = buf.toString('utf8');
+            if (!new RegExp(`platform\\s*:\\s*["']${p.platform}["']`).test(src)) {
+              console.error(`✖ ${p.platform} 与源码里的 platform 不一致`); bad++;
+            } else {
+              console.log(`✔ ${p.platform} ${p.version} ${p.file}`);
+            }
+          });
+          if (bad) process.exit(1);
+          NODE
