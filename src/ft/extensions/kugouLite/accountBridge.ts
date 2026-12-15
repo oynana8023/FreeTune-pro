@@ -34,22 +34,32 @@ function isKugouFamily(platform: string): boolean {
  * 账号页会绑到它们身上——扫码出的是别家的码，签到写进别家的变量，
  * 报出来的错还叫「酷狗插件版本过旧」。宁可明确说「没装酷狗插件」。
  */
-function authPlugin(): { platform: string; methods: Record<string, any> } | null {
+interface IAuthPluginHandle {
+    platform: string;
+    /** 扩展方法面（登录 / 签到 / 账号信息都在这里，不在 methods） */
+    methods: Record<string, any>;
+    supports: (name: string) => boolean;
+}
+
+function authPlugin(): IAuthPluginHandle | null {
     const all = PluginManager.getSortedPlugins().filter(p => p.enabled);
     const ordered = [
         ...all.filter(p => PREFERRED.includes(p.platform)),
         ...all.filter(p => !PREFERRED.includes(p.platform) && isKugouFamily(p.platform ?? "")),
     ];
     for (const plugin of ordered) {
-        const methods = plugin.methods as Record<string, any> | undefined;
+        const methods = plugin.ext as unknown as Record<string, any> | undefined;
+        // 存在性看 supportedMethods：包装器恒存在，typeof 会把每个插件都认成「有登录」
+        const supported = plugin.supportedMethods as ReadonlySet<string> | undefined;
+        const supports = (name: string) => !!supported?.has(name);
         if (
             methods &&
-            (typeof methods.loginQrCreate === "function" ||
-                typeof methods.getAuthStatus === "function" ||
-                typeof methods.loginWxCreate === "function" ||
-                typeof methods.checkIn === "function")
+            (supports("loginQrCreate") ||
+                supports("getAuthStatus") ||
+                supports("loginWxCreate") ||
+                supports("checkIn"))
         ) {
-            return { platform: plugin.platform, methods };
+            return { platform: plugin.platform, methods, supports };
         }
     }
     return null;
@@ -73,11 +83,10 @@ export function qrCapability(): IQrCapability {
     if (!plugin) {
         return { state: "no-plugin", platform: null };
     }
-    const methods = plugin.methods;
-    if (typeof methods.loginQrCreate !== "function") {
+    if (!plugin.supports("loginQrCreate")) {
         return { state: "no-create", platform: plugin.platform };
     }
-    if (typeof methods.loginQrPoll !== "function") {
+    if (!plugin.supports("loginQrPoll")) {
         return { state: "no-poll", platform: plugin.platform };
     }
     return { state: "ready", platform: plugin.platform };
@@ -155,8 +164,7 @@ export function authPluginPlatform(): string | null {
 }
 
 function has(name: string): boolean {
-    const methods = pluginMethods();
-    return typeof methods?.[name] === "function";
+    return authPlugin()?.supports(name) ?? false;
 }
 
 function requirePlugin(): Record<string, any> {
@@ -183,7 +191,7 @@ export interface AuthStatus {
 /** 读插件自己的登录态：这是「插件到底有没有收到 token」的唯一事实来源 */
 export async function getAuthStatus(): Promise<AuthStatus> {
     const methods = requirePlugin();
-    if (typeof methods.getAuthStatus !== "function") {
+    if (!has("getAuthStatus")) {
         // 插件没实现自检不算错误：按「未知」返回，不拦登录
         return { hasToken: false, tokenLength: 0 };
     }
@@ -277,7 +285,7 @@ export async function cookieHealth(): Promise<{
     daysLeft: number;
 }> {
     const methods = pluginMethods();
-    if (!methods || typeof methods.getAuthStatus !== "function") {
+    if (!methods || !has("getAuthStatus")) {
         return { valid: false, daysLeft: -1 };
     }
     let hasToken = false;

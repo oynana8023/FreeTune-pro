@@ -136,6 +136,57 @@ export interface PluginMethods {
     getArtistImages?(item: unknown, page?: number): Promise<unknown>;
 }
 
+/**
+ * 扩展方法面（协议 v2 §6 鉴权 / 账号，以及非 MusicFree 的增强项）
+ *
+ * 为什么不塞进 `methods`：`methods` 是 MusicFree 协议的强类型归口，
+ * 每个键都要求对应的 normalizer，加一个键就牵动整张规范化表。
+ * 扩展项本来就不做归一化（拿到的就是插件原样返回），单独一面更干净。
+ *
+ * **存在性判断一律走 `supportedMethods`**：这里的函数是包装器，
+ * 对任何插件都存在，未实现时返回 null。
+ */
+export interface PluginExtensions {
+    getMusicMVs(item: unknown, page?: number): Promise<unknown>;
+    getVideoUrl(item: unknown, quality?: string): Promise<unknown>;
+    getArtistImages(item: unknown, page?: number): Promise<unknown>;
+    getAuthStatus(): Promise<IPluginAuthStatus | null>;
+    loginQrCreate(): Promise<IPluginQrTicket | null>;
+    loginQrPoll(key: string): Promise<IPluginQrPoll | null>;
+    loginWxCreate(): Promise<Record<string, unknown> | null>;
+    loginWxPoll(uuid: string): Promise<Record<string, unknown> | null>;
+    loginByWx(code: string): Promise<Record<string, unknown> | null>;
+    logout(): Promise<void>;
+    checkIn(force?: boolean): Promise<Record<string, unknown> | null>;
+    getAccountInfo(): Promise<Record<string, unknown> | null>;
+}
+
+/** 插件自报登录态（字段各家略有差异，统一按可选收） */
+export interface IPluginAuthStatus {
+    loggedIn: boolean;
+    nickname?: string;
+    avatar?: string;
+    hasToken?: boolean;
+    tokenLength?: number;
+    source?: string;
+    dfid?: string;
+}
+
+/** 扫码票据：`qrUrl` 是扫码链接，`qrImage` 是已画好的二维码 */
+export interface IPluginQrTicket {
+    key: string;
+    qrUrl?: string;
+    content?: string;
+    qrImage?: string;
+}
+
+/** 轮询结果：success 时必须带 credential */
+export interface IPluginQrPoll {
+    status: string;
+    message?: string;
+    credential?: string;
+}
+
 /** 插件方法名（源资格/能力查询按方法集表达） */
 export type PluginMethodName = keyof PluginMethods;
 
@@ -164,6 +215,8 @@ export interface Plugin {
     readonly definition?: PluginDefinition;
     /** 调用时自动 load() + 兜底 */
     readonly methods: PluginMethods;
+    /** 协议扩展（登录 / 签到 / MV / 写真）：未实现时返回 null */
+    readonly ext: PluginExtensions;
     /** 幂等记忆化编译 */
     load(): Promise<void>;
 }

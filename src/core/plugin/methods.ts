@@ -3,11 +3,11 @@
  * 取编译后的 definition 直接调用，不做 normalize；
  * 音源没实现时返回 null，调用方据此隐藏入口。
  */
-async function callExtension(
+async function callExtension<T = unknown>(
     ctx: MethodContext,
     name: string,
     args: unknown[],
-): Promise<unknown> {
+): Promise<T | null> {
     await ctx.ensureLoaded();
     const def = ctx.getDefinition() as Record<string, unknown> | undefined;
     const fn = def?.[name];
@@ -48,7 +48,7 @@ import {
     type NormalizedMethodName,
 } from './normalizer';
 
-import type { PluginMethods } from './types';
+import type { PluginExtensions, PluginMethods } from './types';
 import type { PluginDefinition } from '@/types';
 
 /** 归口运行期上下文（PluginImpl / localPlugin 各自装配） */
@@ -135,6 +135,35 @@ async function callPluginMethod<R>(
 }
 
 /** 装配类型化方法门面：外部调用点拿到 PluginMethods 的完整类型，归口内部统一走 callPluginMethod */
+/**
+ * 扩展方法面：登录四方法 / 微信登录三方法 / 签到 / 账号信息 + MV / 写真
+ *
+ * 真机错案根因：这些方法以前没挂到任何可调用面上，账号页只能用
+ * `typeof methods.loginQrCreate` 判断，而 `methods` 里根本没有这个键 →
+ * 任何插件都被判成「没有登录能力」，提示「装了插件也登不上」。
+ */
+export function buildExtensions(ctx: MethodContext): PluginExtensions {
+    return {
+        getMusicMVs: (item, page = 1) =>
+            callExtension(ctx, 'getMusicMVs', [item, page]),
+        getVideoUrl: (item, quality = 'high') =>
+            callExtension(ctx, 'getVideoUrl', [item, quality]),
+        getArtistImages: (item, page = 1) =>
+            callExtension(ctx, 'getArtistImages', [item, page]),
+        getAuthStatus: () => callExtension(ctx, 'getAuthStatus', []),
+        loginQrCreate: () => callExtension(ctx, 'loginQrCreate', []),
+        loginQrPoll: key => callExtension(ctx, 'loginQrPoll', [key]),
+        loginWxCreate: () => callExtension(ctx, 'loginWxCreate', []),
+        loginWxPoll: uuid => callExtension(ctx, 'loginWxPoll', [uuid]),
+        loginByWx: code => callExtension(ctx, 'loginByWx', [code]),
+        logout: async () => {
+            await callExtension(ctx, 'logout', []);
+        },
+        checkIn: (force?: boolean) => callExtension(ctx, 'checkIn', [force]),
+        getAccountInfo: () => callExtension(ctx, 'getAccountInfo', []),
+    };
+}
+
 export function buildMethods(ctx: MethodContext): PluginMethods {
     return {
         search: (query, page, type) =>

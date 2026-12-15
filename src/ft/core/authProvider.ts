@@ -44,22 +44,25 @@ export interface AuthProvider {
 /** 插件方法存在性：有扫码创建 + 轮询就能登录；自检/退出缺失只降级，不做门槛 */
 export function pluginSupportsAuth(platform: string): boolean {
     const plugin = PluginManager.getByPlatform(platform);
-    const methods = plugin?.methods as any;
+    const supported = plugin?.supportedMethods;
+    // 必须看 supportedMethods：methods 上的包装器恒存在，typeof 永远为 true
     return !!(
-        methods &&
-        typeof methods.loginQrCreate === "function" &&
-        typeof methods.loginQrPoll === "function"
+        supported &&
+        supported.has("loginQrCreate" as never) &&
+        supported.has("loginQrPoll" as never)
     );
 }
 
 /** 把插件的协议方法包成 provider */
 function pluginProvider(platform: string): AuthProvider {
     const plugin = PluginManager.getByPlatform(platform);
-    const methods = plugin?.methods as any;
+    // 鉴权方法在扩展面 ext 上（methods 是协议归口，不含登录）
+    const methods = plugin?.ext as any;
+    const supported = plugin?.supportedMethods;
     return {
         id: platform,
         async getStatus() {
-            if (typeof methods.getAuthStatus !== "function") {
+            if (!supported?.has("getAuthStatus" as never)) {
                 return null;
             }
             return (await methods.getAuthStatus()) ?? null;
@@ -91,7 +94,7 @@ function pluginProvider(platform: string): AuthProvider {
             };
         },
         async logout() {
-            if (typeof methods.logout === "function") {
+            if (supported?.has("logout" as never)) {
                 await methods.logout();
             }
         },

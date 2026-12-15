@@ -226,3 +226,34 @@ describe('plugin sandbox env', () => {
         ]);
     });
 });
+
+describe('扩展方法进 supportedMethods（登录能力判定的事实来源）', () => {
+    const env = () => ({ os: 'android', appVersion: '1.0.0' });
+
+    it('登录 / 签到 / MV 只有真的实现了才被记进声明集合', () => {
+        const source = `
+            module.exports = {
+                platform: 'kg-lite',
+                version: '1.0.0',
+                async search() { return { isEnd: true, data: [] }; },
+                async loginQrCreate() { return { key: 'k' }; },
+                async loginQrPoll() { return { status: 'waiting' }; },
+                async checkIn() { return { ok: true }; },
+                async getMusicMVs() { return { isEnd: true, data: [] }; },
+            };
+        `;
+        const { supportedMethods } = compile(source, env() as never);
+        expect(supportedMethods).toEqual(
+            expect.arrayContaining([
+                'search',
+                'loginQrCreate',
+                'loginQrPoll',
+                'checkIn',
+                'getMusicMVs',
+            ]),
+        );
+        // 没实现的不许出现在声明里（否则能力判断又会把包装器当证据）
+        expect(supportedMethods).not.toContain('loginByWx');
+        expect(supportedMethods).not.toContain('getVideoUrl');
+    });
+});

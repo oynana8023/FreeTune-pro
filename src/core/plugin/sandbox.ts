@@ -202,6 +202,22 @@ export const pluginModuleNames: readonly string[] = Object.freeze([
 ]);
 
 /** 归口方法名：探测 definition 实现了哪些 */
+/** 协议 v2 扩展方法（非 MusicFree 核心）：声明了才显示入口，未实现时调用返 null */
+const EXTENSION_METHOD_NAMES: string[] = [
+    'getMusicMVs',
+    'getVideoUrl',
+    'getArtistImages',
+    'getAuthStatus',
+    'loginQrCreate',
+    'loginQrPoll',
+    'loginWxCreate',
+    'loginWxPoll',
+    'loginByWx',
+    'logout',
+    'checkIn',
+    'getAccountInfo',
+];
+
 const METHOD_NAMES: (keyof PluginMethods)[] = [
     'search',
     'getMediaSource',
@@ -319,9 +335,12 @@ export function compile(source: string, env: SandboxEnv): CompileResult {
 
     const record = definition as unknown as Record<string, unknown>;
     // 先收直接实现的规范名，再把只实现 deprecated 旧名的能力归到规范名
-    const supported = new Set<keyof PluginMethods>(
-        METHOD_NAMES.filter(name => typeof record[name] === 'function'),
-    );
+    const supported = new Set<keyof PluginMethods>();
+    for (const name of (METHOD_NAMES as string[]).concat(EXTENSION_METHOD_NAMES)) {
+        if (typeof record[name] === 'function') {
+            supported.add(name as keyof PluginMethods);
+        }
+    }
     for (const [canonical, deprecatedName] of Object.entries(
         deprecatedMethodFallbacks,
     )) {
@@ -329,7 +348,9 @@ export function compile(source: string, env: SandboxEnv): CompileResult {
             supported.add(canonical as keyof PluginMethods);
         }
     }
-    const supportedMethods = METHOD_NAMES.filter(name => supported.has(name));
+    const supportedMethods = (METHOD_NAMES as string[])
+        .concat(EXTENSION_METHOD_NAMES)
+        .filter(name => supported.has(name as keyof PluginMethods));
 
     return { definition, supportedMethods };
 }

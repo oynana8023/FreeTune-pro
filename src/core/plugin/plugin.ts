@@ -2,7 +2,7 @@
  * Plugin 实体：pending 即可读缓存元数据，方法调用时自动懒编译（幂等记忆化 + 并发去重）
  * 无定时器、无 Initializing/Loading 中间态；纯事件驱动（首次使用触发编译）
  */
-import { buildMethods } from './methods';
+import { buildExtensions, buildMethods } from './methods';
 import { normalizeSearchTypes } from './normalizer';
 import { compile, createSandboxEnv } from './sandbox';
 
@@ -10,6 +10,7 @@ import type {
     Plugin,
     PluginErrorReason,
     PluginMetaRecord,
+    PluginExtensions,
     PluginMethods,
     PluginState,
 } from './types';
@@ -34,6 +35,7 @@ export class PluginImpl implements Plugin {
     readonly supportedMethods: ReadonlySet<keyof PluginMethods>;
     readonly supportedSearchTypes?: readonly MediaType[];
     readonly methods: PluginMethods;
+    readonly ext: PluginExtensions;
 
     #state: PluginState = 'pending';
     #errorReason?: PluginErrorReason;
@@ -69,12 +71,14 @@ export class PluginImpl implements Plugin {
             this.#state = initial.state;
             this.#errorReason = initial.errorReason;
         }
-        this.methods = buildMethods({
+        const ctx = {
             platform: this.platform,
             supportedSearchTypes: meta.supportedSearchTypes,
-            getDefinition: () => this.#definition,
-            ensureLoaded: () => this.load(),
-        });
+            getDefinition: (): PluginDefinition | undefined => this.#definition,
+            ensureLoaded: (): Promise<void> => this.load(),
+        };
+        this.methods = buildMethods(ctx);
+        this.ext = buildExtensions(ctx);
     }
 
     get state(): PluginState {

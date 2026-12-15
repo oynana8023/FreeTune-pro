@@ -237,13 +237,15 @@ export default function PluginAccount() {
         Toast.success("已退出登录");
     }, [platform]);
 
-    const rawMethods = pluginManager.getByPlatform(platform)?.methods as
+    const rawPlugin = pluginManager.getByPlatform(platform);
+    const rawMethods = rawPlugin?.ext as unknown as
         | Record<string, unknown>
         | undefined;
-    const checkInMethod = rawMethods?.checkIn as
-        | (() => Promise<any>)
-        | undefined;
-    const canCheckIn = typeof checkInMethod === "function";
+    // 存在性看声明集合；包装器恒存在，typeof 会把所有插件都当成能签到
+    const canCheckIn = !!rawPlugin?.supportedMethods?.has("checkIn" as never);
+    const checkInMethod = canCheckIn
+        ? (rawMethods?.checkIn as (() => Promise<any>) | undefined)
+        : undefined;
 
     const checkIn = useCallback(async () => {
         if (!checkInMethod) {

@@ -344,7 +344,9 @@ function capabilitySummary(platform: string): string {
         return '';
     }
     const methods = plugin.methods as unknown as Record<string, unknown>;
-    const pick = (key: string) => (typeof methods?.[key] === 'function');
+    const supported = plugin.supportedMethods as ReadonlySet<string>;
+    // 声明集合才是事实：methods 上的包装器对每个插件都存在
+    const pick = (key: string) => supported.has(key);
     const label = (key: string) => i18n.t(`plugin.capability.${key}` as never);
     const parts: string[] = [];
     if (pick('search')) parts.push(label('search'));
@@ -364,7 +366,7 @@ function capabilitySummary(platform: string): string {
         : '';
     // 协议体检：成对方法缺一半的插件（只有列表没有详情、只有建码没有轮询）能装，
     // 但要当场说清楚缺什么——否则用户点到那个按钮只会看到「没反应」
-    const gaps = auditPluginMethods(methods).filter(
+    const gaps = auditPluginMethods(methods, supported).filter(
         issue => issue.code !== 'no-play' && issue.code !== 'no-search',
     );
     const gapText = gaps.length ? ` ${protocolIssueText(gaps)}` : '';

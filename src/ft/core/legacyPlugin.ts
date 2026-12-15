@@ -45,6 +45,8 @@ export interface ILegacyPlugin {
     supportedMethods: Set<string>;
     userVariables?: readonly unknown[];
     instance: ILegacyPluginInstance;
+    /** 协议扩展面（登录 / 签到 / MV）：存在性看 supportedMethods，别 typeof */
+    ext?: Record<string, any>;
     /** 引擎原始方法集，直通上游 */
     methods: PluginMethods;
     /** 上游实体，需要交给引擎的地方用它 */
@@ -100,6 +102,7 @@ export function toLegacyPlugin(plugin: Plugin): ILegacyPlugin {
             hints: definition?.hints,
         },
         methods: plugin.methods,
+        ext: plugin.ext as unknown as Record<string, any>,
         raw: plugin,
     };
 }

@@ -10,7 +10,7 @@ import { exists, readFile } from '@dr.pogodin/react-native-fs';
 import { readTags, resolveCover } from '@/infra/audioTags';
 import { LOCAL_MEDIA_PLATFORM, mediaKey, uriToLocalPath } from '@/utils/media';
 
-import { buildMethods } from './methods';
+import { buildExtensions, buildMethods } from './methods';
 
 import type { Plugin, PluginMethods } from './types';
 import type {
@@ -89,11 +89,13 @@ async function getLocalMusicInfo(
 }
 
 /** 方法归口：共用 buildMethods 委托 definition（load 恒 ready，无需等待） */
-const localMethods: PluginMethods = buildMethods({
+const localCtx = {
     platform: localPluginPlatform,
     getDefinition: () => localDefinition,
     ensureLoaded: () => Promise.resolve(),
-});
+};
+const localMethods: PluginMethods = buildMethods(localCtx);
+const localExt = buildExtensions(localCtx);
 
 /** 内建本地插件单例：恒 ready，不参与注册表 / 启停 / 排序 */
 export const localPlugin: Plugin = {
@@ -107,5 +109,6 @@ export const localPlugin: Plugin = {
     state: 'ready',
     definition: localDefinition,
     methods: localMethods,
+    ext: localExt,
     load: () => Promise.resolve(),
 };

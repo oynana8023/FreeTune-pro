@@ -4,16 +4,31 @@
  * 旧的「插件优先、内置兜底」分流已经删掉（内置 api 那套 900 行实现同步删除），
  * 所以这里要钉住的新契约是：插件没装/没方法时**明确报错**，绝不静默走别的路径。
  */
-const mockMethods: Record<string, any> | undefined = {};
+/**
+ * 真实的插件实体长这样：`methods` 是协议归口（永远不含登录），
+ * 登录/签到在扩展面 `ext`，能力声明在 `supportedMethods`。
+ * 测试必须按这个形状造夹具，否则又会把「typeof 包装器」当能力证据。
+ */
+const mockExt: Record<string, any> = {};
+const mockMethods: Record<string, any> = {};
+
+function mockPlugin() {
+    return {
+        platform: "kugou-lite",
+        enabled: true,
+        methods: mockMethods,
+        ext: mockExt,
+        get supportedMethods() {
+            return new Set(Object.keys(mockExt));
+        },
+    };
+}
 
 jest.mock("@/compat/pluginManager", () => ({
     __esModule: true,
     default: {
-        getByPlatform: () => (mockMethods ? { methods: mockMethods } : undefined),
-        getSortedPlugins: () =>
-            mockMethods
-                ? [{ platform: "kugou-lite", enabled: true, methods: mockMethods }]
-                : [],
+        getByPlatform: () => (Object.keys(mockExt).length ? mockPlugin() : undefined),
+        getSortedPlugins: () => (Object.keys(mockExt).length ? [mockPlugin()] : []),
     },
 }));
 
@@ -38,7 +53,7 @@ import {
     wxQrPoll,
 } from "./accountBridge";
 
-const methods = mockMethods as Record<string, any>;
+const methods = mockExt as Record<string, any>;
 
 describe("accountBridge（插件单实现）", () => {
     beforeEach(() => {
