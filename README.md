@@ -5,14 +5,17 @@
 
 ## 订阅（就一条地址）
 
-把下面这个仓库地址贴进 App 的「插件 → 添加订阅」：
+把下面这个地址贴进 App 的「插件 → 添加订阅」（注意带 `/tree/sources`）：
 
 ```
-https://github.com/oynana8023/FreeTune-sources
+https://github.com/oynana8023/FreeTune-pro/tree/sources
 ```
 
-App 会自动读本仓库的 `plugins/manifest.json`，按清单顺序安装全部包；以后本仓库升版本，
+App 会自动读本分支的 `plugins/manifest.json`，按清单顺序安装全部包；以后本分支升版本，
 App 里点「更新全部 / 更新订阅」即可在线更新（比版本号，不需要重装 APK）。
+
+> 为什么是分支而不是独立仓库：音源与本仓库的 main 分支（App 代码）在**同一仓库的不同分支**，
+> 目录树完全独立，main 分支里已经不剩任何音源文件；订阅时认 `tree/<branch>`，所以一条地址就够。
 
 也可以用单个文件的 raw 地址直接装，或用「本地文件」导入。
 
