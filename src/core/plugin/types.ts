@@ -53,6 +53,12 @@ export interface PluginMetaRecord {
     appVersion?: string;
     /** 实现了哪些方法（规范名，deprecated 旧名经 fallback 表归一；免编译过滤能力） */
     supportedMethods: string[];
+    /**
+     * supportedMethods 是哪一代编译规则算出来的（CAPABILITIES_VERSION）
+     * 缺省 = 旧记录：那时扩展方法（getAuthStatus / 登录扫码 / 签到）还没并入清单，
+     * 启动对账时按这个版本号判断要不要重算一次，不做就永远判「插件不支持自检」。
+     */
+    capabilitiesVersion?: number;
     /** 插件默认搜索类型（原样存，可含 legacy 'sheet'；出站 wire 兼容用，归一化留调用边界） */
     defaultSearchType?: string;
     /** 插件支持的搜索类型（原样存，可含 'sheet'；归一化留调用边界） */

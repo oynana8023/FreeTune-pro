@@ -32,7 +32,15 @@ export class PluginImpl implements Plugin {
     readonly description?: string;
     readonly srcUrl?: string;
     readonly userVariables?: UserVariable[];
-    readonly supportedMethods: ReadonlySet<keyof PluginMethods>;
+    /**
+     * 能力集合：以**当前源码**编译结果为准
+     * 旧装机的 meta.supportedMethods 是上一版 App 算出来的（那时还没把扩展方法写进去），
+     * 只在内存里冻结这份旧值就会一直判「插件不支持登录态自检」——所以编译完成后原地刷新。
+     */
+    readonly #supported = new Set<keyof PluginMethods>();
+    get supportedMethods(): ReadonlySet<keyof PluginMethods> {
+        return this.#supported;
+    }
     readonly supportedSearchTypes?: readonly MediaType[];
     readonly methods: PluginMethods;
     readonly ext: PluginExtensions;
@@ -57,9 +65,9 @@ export class PluginImpl implements Plugin {
         this.description = meta.description;
         this.srcUrl = meta.srcUrl;
         this.userVariables = meta.userVariables;
-        this.supportedMethods = new Set(
-            meta.supportedMethods as (keyof PluginMethods)[],
-        );
+        for (const name of meta.supportedMethods) {
+            this.#supported.add(name as keyof PluginMethods);
+        }
         // 声明的可搜索类型（'sheet'→'playlist' 归一）；undefined = 未声明 = 支持全部（对齐 legacy）
         this.supportedSearchTypes = normalizeSearchTypes(
             meta.supportedSearchTypes,
@@ -131,8 +139,13 @@ export class PluginImpl implements Plugin {
         }
         try {
             const env = createSandboxEnv(() => this.#deps.getUserVariables());
-            const { definition } = compile(source, env);
+            const { definition, supportedMethods } = compile(source, env);
             this.#definition = definition;
+            // 编译才是能力真相：把 meta 里的旧清单换成这次真正实现的方法
+            this.#supported.clear();
+            for (const name of supportedMethods) {
+                this.#supported.add(name as keyof PluginMethods);
+            }
             this.#state = 'ready';
             this.#errorReason = undefined;
         } catch (e) {

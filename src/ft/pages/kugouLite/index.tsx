@@ -26,6 +26,7 @@ import {
     readCookie,
     saveCookie,
 } from "@/ft/extensions/kugouLite/api";
+import { sessionLog } from "@/core/sessionLog";
 
 
 
@@ -67,7 +68,7 @@ export default function KugouLiteAccount() {
     }, []);
 
     const handleSyncAuth = useCallback(async () => {
-        pushCookieToPlugin();
+        const pushed = pushCookieToPlugin();
         // 平台名走别名解析：装了 kg-lite 的用户以前在这里被误判成「插件版本过旧」
         const platform = resolveInstalledPlatform();
         const plugin = platform ? pluginManager.getByPlatform(platform) : null;
@@ -75,18 +76,49 @@ export default function KugouLiteAccount() {
             Toast.warn("没找到已启用的酷狗插件，请到「插件管理」安装或启用");
             return;
         }
-        // 旧插件没有 getAuthStatus：这里明确要升级，而不是让用户反复重扫
-        if (typeof (plugin?.methods as any)?.getAuthStatus !== "function") {
-            Toast.warn("插件不支持登录态自检（协议 v2 不完整），请更新插件");
+        // 登录态自检挂在扩展面（plugin.ext）：协议 methods 里没有这个方法，
+        // 以前在这里判 methods.getAuthStatus 恒为 false，于是任何插件都报「不支持自检」。
+        const ext = (plugin as {
+            ext?: Record<string, (...args: unknown[]) => unknown> | null;
+        } | null)?.ext;
+        const implemented = typeof ext?.getAuthStatus === "function";
+        const declared = plugin.supportedMethods?.has("getAuthStatus") === true;
+        if (!implemented) {
+            sessionLog.record(
+                "auth",
+                `同步登录态失败 · ${platform ?? "无平台"} · 原因=插件未实现 getAuthStatus（扩展方法缺失），declared=${String(declared)} · 修法=换用实现了该方法的插件版本，或让插件补上该方法`,
+            );
+            Toast.warn(
+                `插件没有「登录态自检」接口（getAuthStatus 未实现）：登录态已写给它，但没法回读校验。请换用新版插件，或直接点重试播放`,
+            );
             return;
         }
         try {
-            const status = (await (plugin?.methods as any)?.getAuthStatus?.()) as
-                | { hasToken?: boolean; tokenLength?: number; source?: string }
+            const status = (await (
+                ext!.getAuthStatus as () => Promise<unknown>
+            )()) as
+                | {
+                      hasToken?: boolean;
+                      tokenLength?: number;
+                      source?: string;
+                      userid?: string;
+                      mid?: string;
+                  }
                 | undefined;
+            const local = readCookie();
             if (status?.hasToken) {
-                Toast.success(`登录态已同步到插件（token ${status.tokenLength} 位）`);
-            } else if (readCookie()?.token) {
+                sessionLog.record(
+                    "auth",
+                    `同步登录态成功 · 来源=${status.source ?? "env"} · token=${String(status.tokenLength ?? 0)} 位 · 本地 userid=${local?.userid ?? "-"} 插件 userid=${status.userid ?? "-"}`,
+                );
+                Toast.success(
+                    `登录态已同步到 ${pushed.length} 个插件（token ${status.tokenLength} 位）`,
+                );
+            } else if (local?.token) {
+                sessionLog.record(
+                    "auth",
+                    `同步登录态失败 · 原因=插件读到的 cookie 里没有 token（推送未生效或插件缓存了空值） · 本地 token=${local.token.length} 位 · 修法=重启 App 让插件重新取环境变量，再点同步`,
+                );
                 // 本地有 token，插件却读不到：这是推送链路的问题，不是「没登录」
                 Toast.warn("本地有登录态但插件没读到，请重启 App 后再点同步；仍不行则重新扫码");
             } else {
@@ -111,7 +143,11 @@ export default function KugouLiteAccount() {
                 ...(device?.mid ? { mid: device.mid } : {}),
                 expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000,
             });
-            pushCookieToPlugin();
+            const pushed = pushCookieToPlugin();
+            sessionLog.record(
+                "auth",
+                `登录成功写入插件变量 · ${pushed.length ? pushed.join("、") : "没有可写的插件"} · token=${token.length} 位 · dfid=${device?.dfid ?? "缺失"} · mid=${device?.mid ?? "缺失"}`,
+            );
             setCookie(readCookie());
             setQrPhase("idle");
             setQrContent("");
@@ -317,7 +353,20 @@ export default function KugouLiteAccount() {
             setCheckInRecord(record);
             if (record.ok) {
                 Toast.success(t("kugouLite.checkInDone", { msg: record.message }));
+            } else if (/51002|没同步/.test(record.message ?? "")) {
+                // 51002 = 服务端认为请求与登录设备不是同一台：不是「没登录」，是「推过去的那套设备号不对」
+                sessionLog.record(
+                    "auth",
+                    `签到失败 · 原因=登录态没送达插件或设备号与登录时不一致（51002） · 插件原文=${record.message ?? ""} · 修法=账号页点「同步登录态」→ 重启 App → 重新扫码`,
+                );
+                Toast.warn(
+                    "签到失败：登录态没送到插件，或插件用的设备号与登录时不一致（51002）。请点「同步登录态」，重启 App 后再签；仍不行就重新扫码",
+                );
             } else {
+                sessionLog.record(
+                    "auth",
+                    `签到失败 · 插件原文=${record.message ?? "无"} · 修法=稍后重试；连续失败请在日志页导出`,
+                );
                 Toast.warn(record.message || t("kugouLite.checkInFail"));
             }
         } catch (error) {

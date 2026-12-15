@@ -50,6 +50,9 @@ const QUARANTINE_RETENTION_MS = 20 * 24 * 60 * 60 * 1000;
 const CLEANUP_DELAY_MS = 3000;
 
 /** 批量安装插件时，CDN 请求的最大并发数 */
+/** 能力清单规则版本；reconcile 用它判断旧记录要不要重算 */
+const CAPABILITIES_VERSION = 2;
+
 const FETCH_CONCURRENCY = 6;
 
 /** 单次插件源码或订阅清单请求的超时时间（ms），避免单个请求阻塞整批任务并长期保持 busy 状态 */
@@ -774,7 +777,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
                 registry.delete(platform);
             }
         }
-        const referenced = new Set(
+    const referenced = new Set(
             [...registry.values()].map(record => record.file),
         );
 
@@ -1280,6 +1283,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
             ...withoutUndefined(sourceMeta),
             appVersion: definition.appVersion,
             supportedMethods,
+            capabilitiesVersion: CAPABILITIES_VERSION,
             // raw 存（可含 legacy 'sheet'），在方法调用边界归一化
             defaultSearchType: definition.defaultSearchType,
             supportedSearchTypes: definition.supportedSearchType,

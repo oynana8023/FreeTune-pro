@@ -104,6 +104,10 @@ export interface DiagSpan {
     durationMs: number;
     attempts: number;
     detail?: string;
+    /** 这条失败「为什么错、错在哪」——给运行日志直读，不点平台名 */
+    why?: string;
+    /** 这条失败「该怎么修」——同上，写用户能做的动作 */
+    fix?: string;
 }
 
 export interface DiagSummary {
@@ -239,6 +243,101 @@ export function ownerLabel(owner: DiagOwner): string {
     }
 }
 
+/** 提示里出现的平台名一律折成「源站」：日志要能直读原因，也不能变成给某一家引流的广告 */
+const VENDOR_WORDS = [
+    "网易云音乐",
+    "网易云",
+    "網易雲音樂",
+    "網易雲",
+    "酷狗音乐",
+    "酷狗",
+    "QQ音乐",
+    "QQ 音乐",
+    "酷我音乐",
+    "酷我",
+    "咪咕音乐",
+    "咪咕",
+    "NetEase",
+    "Kugou",
+    "QQ Music",
+    "Kuwo",
+    "Migu",
+];
+
+export function scrubVendors(text: string): string {
+    let out = text;
+    for (const word of VENDOR_WORDS) {
+        out = out.split(word).join("源站");
+    }
+    return out;
+}
+
+/**
+ * 把错误码翻成「原因 + 修法」两句话。
+ * 纯函数、无平台名：同一条 51002 可能是插件问题也可能是 App 推送问题，
+ * 日志要写清楚是哪一层，用户才知道该登录、该更新插件还是该换歌。
+ */
+export function explainFailure(input: {
+    code?: string;
+    owner: DiagOwner;
+    stage: string;
+    detail?: string;
+}): { why: string; fix: string } {
+    const detail = scrubVendors(input.detail ?? "");
+    const risky = /本次请求需要验证|需要验证|signature|tsign|key 校验|设备号/.test(
+        detail,
+    );
+    switch (input.code) {
+        case "COPYRIGHT":
+            return {
+                why: "源站判定这首歌不在可播放范围（版权 / 付费墙）",
+                fix: "换一首；或在「账号」页确认登录与会员有效后重试",
+            };
+        case "AUTH_REQUIRED":
+            return {
+                why: "源站要求登录凭据，当前请求带的是游客态（token 缺失或已失效）",
+                fix: "到「账号」页登录并点「同步登录态」，再点重试；仍失败就重新扫码",
+            };
+        case "RISK":
+            return {
+                why: risky
+                    ? "源站风控拦截：签名 / 设备号 / token 三者对不上"
+                    : "源站拒绝了请求（风控或鉴权参数不完整）",
+                fix: "确认登录态已同步（账号页 → 同步登录态），重启 App 让插件重取变量；持续出现就更新插件",
+            };
+        case "NET_TIMEOUT":
+            return {
+                why: "请求超时或连接被中断（网络 / DNS / TLS）",
+                fix: "换网络或稍后重试；连续失败可在日志页导出报错包",
+            };
+        case "BAD_SHAPE":
+            return {
+                why: "插件返回的数据结构不是可播资源（多半是源站接口改版）",
+                fix: "到「插件管理」更新该插件；仍不行就换用其它已启用插件",
+            };
+        case "EMPTY_DATA":
+            return {
+                why: "检索结果为空：这首歌在这些源里没有可播条目",
+                fix: "换一首；或更新音源插件后重试",
+            };
+        case "RATE_LIMIT":
+            return {
+                why: "源站限流或直接拒绝（HTTP 4xx）",
+                fix: "等几分钟再试，别连续重试",
+            };
+        case "METHOD_FAIL":
+            return {
+                why: "插件调用没抛错，但没给出播放地址（解析不到最终音源）",
+                fix: "先点「同步登录态」，再更新插件；仍失败就换源",
+            };
+        default:
+            return {
+                why: "请求未拿到可用结果",
+                fix: "重试一次；持续失败就更新插件",
+            };
+    }
+}
+
 class Diagnostics {
     #spans: DiagSpan[] = [];
     #seq = 0;
@@ -268,8 +367,19 @@ class Diagnostics {
             at: Date.now(),
             traceId: span.traceId ?? this.#currentTrace ?? `bg-${this.#seq}`,
             ...span,
-            detail: span.detail ? redact(span.detail) : undefined,
+            detail: span.detail ? redact(scrubVendors(span.detail)) : undefined,
         };
+        // 失败一律补上「原因 / 修法」：运行日志里直接能读，不用再去猜错误码
+        if (entry.status === "fail") {
+            const explain = explainFailure({
+                code: entry.errorCode,
+                owner: entry.owner,
+                stage: entry.stage,
+                detail: entry.detail,
+            });
+            entry.why ??= explain.why;
+            entry.fix ??= explain.fix;
+        }
         this.#spans.push(entry);
         if (this.#spans.length > MAX_SPANS) {
             this.#spans.splice(0, this.#spans.length - MAX_SPANS);

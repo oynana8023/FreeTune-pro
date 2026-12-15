@@ -565,6 +565,10 @@ export default function SessionLogPage() {
                                         span.errorCode ?? ''
                                     } · ${span.durationMs}ms${
                                         span.detail ? ` · ${span.detail}` : ''
+                                    }${
+                                        span.why ? `\n原因：${span.why}` : ''
+                                    }${
+                                        span.fix ? `\n修法：${span.fix}` : ''
                                     }`}
                                 </ThemeText>
                             ))}

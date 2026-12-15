@@ -57,15 +57,33 @@ export function useExtensionInstalled(): boolean {
 }
 
 /** 把 Cookie 写进插件变量（插件每次请求都从 env.userVariables.cookie 读） */
-export function pushCookieToPlugin(): void {
+export function pushCookieToPlugin(): string[] {
     // 这里同样不能用字符串：setUserVariables("kugou-lite") 会被当成 hash 查，
     // 查不到就静默跳过 —— 登录成功了但插件一直拿不到 token，于是整片功能都是游客态。
-    const platform = resolveInstalledPlatform();
-    const target = platform ? pluginManager.getByPlatform(platform) : null;
-    if (!target) {
-        return;
+    const cookie = cookieString(readCookie());
+    if (!cookie) {
+        return [];
     }
-    pluginManager.setUserVariables(target, {
-        cookie: cookieString(readCookie()),
-    });
+    // 不能只推「解析出来的那一个」：同一台机上常同时装着 kugou-lite 与 kg-lite，
+    // 歌单里的曲子可能来自其中任意一个；只推一个就会出现「登录了，但这一侧的曲子照样 51002」。
+    const pushed: string[] = [];
+    for (const plugin of pluginManager.getSortedPlugins()) {
+        const platform = plugin.instance.platform;
+        if (!platform || !plugin.enabled) {
+            continue;
+        }
+        const declared = ((plugin.instance.userVariables ?? []) as unknown[]).some(
+            variable => (variable as { key?: string })?.key === "cookie",
+        );
+        const family =
+            (EXTENSION_PLATFORM_ALIASES as readonly string[]).includes(platform) ||
+            /^kg-/i.test(platform) ||
+            /kugou/i.test(platform);
+        if (!declared && !family) {
+            continue;
+        }
+        pluginManager.setUserVariables(plugin.instance, { cookie });
+        pushed.push(platform);
+    }
+    return pushed;
 }
