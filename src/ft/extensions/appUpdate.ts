@@ -87,10 +87,23 @@ export function extractRelease(json: any): IAppRelease | null {
     };
 }
 
-/** 依次尝试直连与两个代理，返回第一个可解析的 Release */
-export async function fetchLatestRelease(
+/** 查询结果的三种结局：查到 / 仓库确实还没有 Release / 网络走不通 */
+export type LatestReleaseOutcome =
+    | { kind: "ok"; release: IAppRelease }
+    | { kind: "no-release" }
+    | { kind: "unreachable" };
+
+/**
+ * 依次尝试直连与两个代理，返回第一个可解析的 Release。
+ *
+ * 必须把「404 = 仓库还没有发布版本」和「请求根本没通」分开：
+ * 这个仓库长期没有 Release，如果都归成 unreachable，用户点了检查更新
+ * 会一直看到「网络不通」——明明网络好好的，只是我们没发版。
+ */
+export async function fetchLatestReleaseOutcome(
     timeoutMs = 6000,
-): Promise<IAppRelease | null> {
+): Promise<LatestReleaseOutcome> {
+    let sawNotFound = false;
     for (const url of API_CANDIDATES) {
         try {
             const res = await axios.get(url, {
@@ -99,18 +112,34 @@ export async function fetchLatestRelease(
                 headers: { Accept: "application/vnd.github+json" },
                 validateStatus: () => true,
             });
+            if (res.status === 404) {
+                // 到得了 GitHub，只是 latest 不存在（没发过 Release / 全是 draft）
+                sawNotFound = true;
+                continue;
+            }
             if (res.status !== 200) {
                 continue;
             }
             const release = extractRelease(res.data);
             if (release) {
-                return release;
+                return { kind: "ok", release };
             }
         } catch {
             // 换下一个候选
         }
     }
-    return null;
+    if (sawNotFound) {
+        return { kind: "no-release" };
+    }
+    return { kind: "unreachable" };
+}
+
+/** 兼容旧调用：只要 Release 本体 */
+export async function fetchLatestRelease(
+    timeoutMs = 6000,
+): Promise<IAppRelease | null> {
+    const outcome = await fetchLatestReleaseOutcome(timeoutMs);
+    return outcome.kind === "ok" ? outcome.release : null;
 }
 
 export interface IUpdateCheckResult {
@@ -120,20 +149,28 @@ export interface IUpdateCheckResult {
     hasUpdate: boolean;
     latest?: IAppRelease;
     current: string;
+    /** 细结局：没查到时要能分清「没有发布版本」和「网络不通」 */
+    status: "ok" | "no-release" | "unreachable";
 }
 
 /** 检查更新：返回结构化结果，UI 自己决定怎么提示 */
 export async function checkAppUpdate(
     currentVersion: string,
 ): Promise<IUpdateCheckResult> {
-    const latest = await fetchLatestRelease();
-    if (!latest) {
-        return { reachable: false, hasUpdate: false, current: currentVersion };
+    const outcome = await fetchLatestReleaseOutcome();
+    if (outcome.kind !== "ok") {
+        return {
+            reachable: false,
+            hasUpdate: false,
+            current: currentVersion,
+            status: outcome.kind,
+        };
     }
     return {
         reachable: true,
-        hasUpdate: compareVersion(latest.version, currentVersion) > 0,
-        latest,
+        hasUpdate: compareVersion(outcome.release.version, currentVersion) > 0,
+        latest: outcome.release,
         current: currentVersion,
+        status: "ok",
     };
 }

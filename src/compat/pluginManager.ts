@@ -15,6 +15,7 @@ import { useEffect, useMemo, useReducer } from 'react';
 
 import { hasPluginAbility } from '@/compat/pluginAbility';
 import { pluginManager } from '@/core/plugin';
+import { auditPluginMethods, protocolIssueText } from '@/core/plugin/audit';
 import { PluginCapability } from '@/core/plugin/capabilities';
 import {
     usePluginEnabled as useUpstreamPluginEnabled,
@@ -361,7 +362,13 @@ function capabilitySummary(platform: string): string {
     const tail = missing.length
         ? i18n.t("plugin.capability.missing", { list: missing.join('/') })
         : '';
-    return i18n.t("plugin.capability", { list }) + tail;
+    // 协议体检：成对方法缺一半的插件（只有列表没有详情、只有建码没有轮询）能装，
+    // 但要当场说清楚缺什么——否则用户点到那个按钮只会看到「没反应」
+    const gaps = auditPluginMethods(methods).filter(
+        issue => issue.code !== 'no-play' && issue.code !== 'no-search',
+    );
+    const gapText = gaps.length ? ` ${protocolIssueText(gaps)}` : '';
+    return i18n.t("plugin.capability", { list }) + tail + gapText;
 }
 
 function toLegacyInstallResult(

@@ -42,6 +42,45 @@ interface IOption {
 }
 
 /**
+ * 取源顺序说明（可解释性）
+ *
+ * 用户最常问的一句是「为什么这首歌放的是别家的」。答案其实有固定规则，
+ * 只是以前只写在代码里：按插件排序从上往下、同厂商换源有 90 秒冷却、
+ * 跨源只认同名同歌手、歌词永远跟着真正出声的那个源。这里把它摊在插件列表顶部。
+ */
+function SourceOrderCard({
+    plugins,
+}: {
+    plugins: ReturnType<typeof useSortedPlugins>;
+}) {
+    const { t } = useI18N();
+    const enabled = plugins.filter(plugin => plugin.enabled);
+    const lines = [
+        t("plugin.order.line.order"),
+        t("plugin.order.line.cooldown"),
+        t("plugin.order.line.strict"),
+        t("plugin.order.line.lyric"),
+    ];
+    return (
+        <View style={style.orderCard}>
+            <ThemeText style={style.orderTitle}>{t("plugin.order.title")}</ThemeText>
+            {enabled.length ? (
+                <ThemeText style={style.orderList}>
+                    {enabled
+                        .map((plugin, index) => `${index + 1}. ${plugin.name}`)
+                        .join("  ")}
+                </ThemeText>
+            ) : null}
+            {lines.map((line, index) => (
+                <ThemeText key={index} style={style.orderLine}>
+                    {line}
+                </ThemeText>
+            ))}
+        </View>
+    );
+}
+
+/**
  * 装前把插件会连的域名摆给用户看（R8.1 第一层）。
  * 只读源码文本做正则，不联网、不改插件；用户不确认就不装。
  * 读不到源码时放行——不能因为扫描失败把正常安装也堵死。
@@ -514,10 +553,13 @@ export default function PluginList() {
                         <FlatList
                             ListEmptyComponent={Empty}
                             ListHeaderComponent={
-                                <ThemeText
-                                    style={style.disclaimer}>
-                                    {t("plugin.disclaimer")}
-                                </ThemeText>
+                                <>
+                                    <ThemeText
+                                        style={style.disclaimer}>
+                                        {t("plugin.disclaimer")}
+                                    </ThemeText>
+                                    <SourceOrderCard plugins={plugins ?? []} />
+                                </>
                             }
                             ListFooterComponent={<View style={style.blank} />}
                             data={plugins ?? []}
@@ -586,6 +628,29 @@ const style = responsiveStyles(() =>
         fontSize: rpx(22),
         lineHeight: rpx(34),
         opacity: 0.6,
+    },
+    orderCard: {
+        marginHorizontal: rpx(24),
+        marginBottom: rpx(24),
+        paddingHorizontal: rpx(20),
+        paddingVertical: rpx(18),
+        borderRadius: rpx(12),
+        backgroundColor: "rgba(127,127,127,0.08)",
+    },
+    orderTitle: {
+        fontSize: rpx(24),
+        fontWeight: "600",
+        marginBottom: rpx(10),
+    },
+    orderList: {
+        fontSize: rpx(22),
+        lineHeight: rpx(32),
+        marginBottom: rpx(8),
+    },
+    orderLine: {
+        fontSize: rpx(22),
+        lineHeight: rpx(32),
+        opacity: 0.7,
     },
     blank: {
         height: rpx(200),

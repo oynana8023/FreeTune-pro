@@ -29,6 +29,8 @@ export interface IAppConfigProperties {
     "basic.associateLyricType": "input" | "search";
     "basic.musicOrderInLocalSheet": SortType;
     "basic.tryChangeSourceWhenPlayFail": boolean;
+    /** 专辑页在音源取不到歌时，是否允许走第三方公开接口兜底（默认开，但会在页面上说明来源） */
+    "basic.albumFallbackEnabled": boolean;
 
     // Lyric
     "lyric.showStatusBarLyric": boolean;

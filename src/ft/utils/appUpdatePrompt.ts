@@ -22,6 +22,18 @@ export default async function promptAppUpdate(
     try {
         const result = await checkAppUpdate(currentVersion);
         if (!result.reachable) {
+            // 「仓库还没有发布版本」不是故障，别用网络失败的口气吓用户
+            if (result.status === "no-release") {
+                Toast.success(
+                    i18n.t("checkUpdate.noRelease", { version: currentVersion }),
+                    {
+                        type: "success",
+                        actionText: i18n.t("checkUpdate.openPage"),
+                        onActionClick: () => void Linking.openURL(RELEASE_PAGE),
+                    },
+                );
+                return;
+            }
             Toast.warn(i18n.t("checkUpdate.failed"), {
                 type: "warn",
                 actionText: i18n.t("checkUpdate.openPage"),

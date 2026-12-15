@@ -128,6 +128,7 @@ export default function BasicSetting() {
     const associateLyricType = useAppConfig("basic.associateLyricType");
     const musicOrderInLocalSheet = useAppConfig("basic.musicOrderInLocalSheet");
     const tryChangeSourceWhenPlayFail = useAppConfig("basic.tryChangeSourceWhenPlayFail");
+    const albumFallbackEnabled = useAppConfig("basic.albumFallbackEnabled");
     const sessionLyricEnabled = useAppConfig<boolean>("sessionLyric.enabled");
 
     const { t } = useI18N();
@@ -394,6 +395,11 @@ export default function BasicSetting() {
                     t("basicSettings.autoUpdatePlugin"),
                     "basic.autoUpdatePlugin",
                     autoUpdatePlugin ?? false,
+                ),
+                createSwitch(
+                    t("basicSettings.albumFallbackEnabled"),
+                    "basic.albumFallbackEnabled",
+                    albumFallbackEnabled ?? true,
                 ),
             ],
         },

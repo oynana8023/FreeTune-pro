@@ -1259,5 +1259,13 @@
   "plugin.installAlready": "Already the current version from this source",
   "checkUpdate.found": "New version v{version} available",
   "checkUpdate.failed": "Update check failed: network unreachable — tap to open the Releases page",
-  "checkUpdate.openPage": "Download"
+  "checkUpdate.openPage": "Download",
+  "album.fallbackNotice": "Album tracks came from a third-party public API fallback; they may differ from the official catalog",
+  "basicSettings.albumFallbackEnabled": "Use a third-party public API when the album returns no tracks",
+  "plugin.order.title": "Source order",
+  "plugin.order.line.order": "Playback searches the enabled plugins from top to bottom; drag the list to reorder.",
+  "plugin.order.line.cooldown": "A vendor that just failed is skipped for 90 seconds, so every track change does not wait on it again.",
+  "plugin.order.line.strict": "Cross-source fallback only accepts the same title and same artist — no wrong song over no song.",
+  "plugin.order.line.lyric": "Lyrics, artwork and comments always follow the source that actually plays, never a different platform.",
+  "checkUpdate.noRelease": "This repository has no published release yet (current v{version}); new versions will show up here"
 }

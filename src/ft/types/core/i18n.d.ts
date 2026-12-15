@@ -1,6 +1,7 @@
 // 国际化语言数据接口定义
 export interface ILanguageData {
     "checkUpdate.openPage": string;
+    "checkUpdate.noRelease": string;
     "checkUpdate.found": string;
     "checkUpdate.failed": string;
     "plugin.installSkippedSame": string;
@@ -460,7 +461,14 @@ export interface ILanguageData {
     "basicSettings.playback": string; // 播放
     "basicSettings.notInterrupt": string; // 允许与其他应用同时播放
     "basicSettings.autoPlayWhenAppStart": string; // 软件启动时自动播放歌曲
-    "basicSettings.tryChangeSourceWhenPlayFail": string; // 播放失败时尝试更换音源
+    "basicSettings.tryChangeSourceWhenPlayFail": string;
+    "basicSettings.albumFallbackEnabled": string;
+    "album.fallbackNotice": string;
+    "plugin.order.title": string;
+    "plugin.order.line.order": string;
+    "plugin.order.line.cooldown": string;
+    "plugin.order.line.strict": string;
+    "plugin.order.line.lyric": string; // 播放失败时尝试更换音源
     "basicSettings.autoStopWhenError": string; // 播放失败时自动暂停
     "basicSettings.tempRemoteDuck": string; // 播放被暂时打断时
     "basicSettings.tempRemoteDuck.pause": string; // 暂停播放

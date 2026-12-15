@@ -1,6 +1,9 @@
+import Config from "@/compat/appConfig";
 import { fetchAlbumSongsFallback } from "@ft/core/albumFallback";
 import { RequestStateCode } from "@ft/tokens/commonConst";
+import i18n from "@ft/i18n";
 import { trace } from "@ft/utils/log";
+import Toast from "@ft/utils/toast";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import PluginManager from "@/compat/pluginManager";
@@ -46,8 +49,11 @@ export default function useAlbumDetail(
                  * 插件吞异常返回空列表）时的兜底：按专辑名走公开聚合接口取歌，
                  * 至少让专辑页不是「出错啦」。只在第一页且确实空的时候兜一次。
                  */
+                const fallbackAllowed =
+                    Config.getConfig("basic.albumFallbackEnabled") !== false;
                 if (
                     currentPageRef.current === 1 &&
+                    fallbackAllowed &&
                     (!result?.musicList || result.musicList.length === 0)
                 ) {
                     const fallback = await fetchAlbumSongsFallback(
@@ -59,6 +65,11 @@ export default function useAlbumDetail(
                         `[album] fallback ${originalAlbumItem.title} -> ${fallback.length}首`,
                     );
                     if (fallback.length) {
+                        // 兜底数据来自第三方公开接口，必须说出来：
+                        // 曲目可能缺、顺序可能和官方不一致，不能让它看起来像音源真的返回了
+                        Toast.warn(
+                            String(i18n.t("album.fallbackNotice" as never)),
+                        );
                         setAlbumItem(prev =>
                             ({
                                 ...(prev ?? {}),

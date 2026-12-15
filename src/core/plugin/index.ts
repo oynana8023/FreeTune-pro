@@ -4,7 +4,6 @@
  */
 import { readFile } from '@dr.pogodin/react-native-fs';
 import axios from 'axios';
-import { compareVersions, satisfies } from 'compare-versions';
 import CryptoJS from 'crypto-js';
 
 import { setDeclaredVendorPrefixes } from '@/core/player/vendor';
@@ -17,10 +16,12 @@ import { clamp } from '@/utils/number';
 import { looksLikeHttpUrl } from '@/utils/url';
 
 import { localPlugin } from './localPlugin';
+import { isJsonSource, parsePluginUrls } from './manifest';
 import { PluginMeta } from './meta';
 import { PluginImpl } from './plugin';
 import { compile, createSandboxEnv } from './sandbox';
 import { sourcePluginOf } from './sourcePlugin';
+import { appVersionMismatch as appVersionMismatchOf, isNewer as isNewerOf } from './versions';
 import { PluginSourceStore } from './sourceStore';
 import { getPlugins, setPlugins } from './store';
 
@@ -257,10 +258,10 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
     async installFromFile(path: string): Promise<InstallResult[]> {
         await this.#ready;
         // 只支持可直接读的路径；content:// URI（Android SAF / picker）暂不支持
-        if (this.#isJsonSource(path)) {
+        if (isJsonSource(path)) {
             let urls: string[] | null;
             try {
-                urls = this.#parsePluginUrls(await readFile(path, 'utf8'));
+                urls = parsePluginUrls(await readFile(path, 'utf8'));
             } catch {
                 return [{ ok: false, reason: 'invalid' }];
             }
@@ -306,8 +307,8 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
         // 不是 .json 的也先嗅一眼内容——订阅地址并不都以 .json 结尾（接口式地址、短链），
         // 把清单当 JS 编译只会报一个让人摸不着头脑的「解析失败」
         // 清单里的相对 file 要按清单自身目录拼成绝对地址，所以把来源 url 传进去
-        const manifestUrls = this.#parsePluginUrls(text, url);
-        if (this.#isJsonSource(url) || manifestUrls !== null) {
+        const manifestUrls = parsePluginUrls(text, url);
+        if (isJsonSource(url) || manifestUrls !== null) {
             if (manifestUrls === null) {
                 sessionLog.action(
                     'plugin',
@@ -399,7 +400,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
         const existing = this.#meta.getMeta(platform);
         if (
             onlyIfNewer &&
-            !this.#isNewer(definition.version, existing?.version)
+            !isNewerOf(definition.version, existing?.version)
         ) {
             return { ok: true, platform, alreadyInstalled: true };
         }
@@ -412,7 +413,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
         // 插件要求的 App 版本不满足 → 拒装（开关开则放行）
         if (
             !(this.#config.get('plugin.ignoreAppVersion') ?? false) &&
-            this.#appVersionMismatch(definition.appVersion)
+            appVersionMismatchOf(definition.appVersion)
         ) {
             return { ok: false, reason: 'versionMismatch' };
         }
@@ -435,7 +436,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
         if (
             !(this.#config.get('basic.notCheckPluginVersion') ?? false) &&
             existing &&
-            this.#isNewer(existing.version, definition.version)
+            isNewerOf(existing.version, definition.version)
         ) {
             return { ok: false, reason: 'olderVersion' };
         }
@@ -733,7 +734,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
             }
             const mismatch =
                 !ignoreAppVersion &&
-                this.#appVersionMismatch(record.appVersion);
+                appVersionMismatchOf(record.appVersion);
             if (mismatch !== (existing.errorReason === 'versionMismatch')) {
                 next.set(
                     platform,
@@ -820,7 +821,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
                 } else {
                     quarantineFiles.push(file);
                 }
-            } else if (this.#isNewer(record.version, existing.version)) {
+            } else if (isNewerOf(record.version, existing.version)) {
                 // 新的赢：先确认新 record 落盘，再把旧文件列入待删
                 if (this.#persistRecord(platform, record)) {
                     loserFiles.push(existing.file);
@@ -842,7 +843,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
         for (const [platform, record] of registry) {
             const versionMismatch =
                 !ignoreAppVersion &&
-                this.#appVersionMismatch(record.appVersion);
+                appVersionMismatchOf(record.appVersion);
             plugins.set(
                 platform,
                 this.#createPlugin(platform, record, versionMismatch),
@@ -1449,81 +1450,6 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
             timeout: FETCH_TIMEOUT_MS,
         });
         return res.data;
-    }
-
-    /** 取 path 段判扩展名，避免 ?query/#fragment 干扰（对 URL 与本地路径都成立） */
-    #isJsonSource(urlOrPath: string): boolean {
-        const path = urlOrPath.split(/[?#]/)[0] ?? '';
-        return path.toLowerCase().endsWith('.json');
-    }
-
-    /**
-     * 解析订阅清单 JSON：{ plugins: [{ url }] } → url 列表
-     * 不是 JSON、或 JSON 里没有 plugins 数组，都返 null（= 这不是一份清单）；空数组是合法的空清单
-     */
-    #parsePluginUrls(jsonText: string, baseUrl?: string): string[] | null {
-        const data = safeParse<{
-            plugins?: unknown[];
-            packages?: unknown[];
-        }>(jsonText);
-        if (data === undefined) {
-            return null;
-        }
-        const pick = (
-            list: unknown[],
-            field: 'url' | 'file',
-        ): string[] =>
-            list.flatMap(entry => {
-                const raw = (entry as Record<string, unknown> | null)?.[field];
-                const trimmed = typeof raw === 'string' ? raw.trim() : '';
-                return trimmed ? [this.#resolveEntryUrl(trimmed, baseUrl)] : [];
-            });
-        // schema 2 清单（packages + file）优先：这是我们自己文档里的格式，也是仓库实际在用的
-        if (Array.isArray(data.packages)) {
-            return pick(data.packages, 'file').concat(
-                pick(data.packages, 'url'),
-            );
-        }
-        if (Array.isArray(data.plugins)) {
-            return pick(data.plugins, 'url');
-        }
-        return null;
-    }
-
-    /** 清单条目 → 绝对地址：绝对 URL 原样用，相对 file 按清单所在目录拼 */
-    #resolveEntryUrl(raw: string, baseUrl?: string): string {
-        if (/^https?:\/\//i.test(raw) || raw.startsWith('data:')) {
-            return raw;
-        }
-        if (!baseUrl || !/^http/i.test(baseUrl)) {
-            return raw;
-        }
-        const slash = baseUrl.split(/[?#]/)[0]?.lastIndexOf('/') ?? -1;
-        return slash > 0 ? `${baseUrl.slice(0, slash + 1)}${raw}` : raw;
-    }
-
-    /** 插件要求的 App 版本 vs 当前 App；不满足=true（范围非法则宽容返 false） */
-    #appVersionMismatch(range?: string): boolean {
-        if (!range) {
-            return false;
-        }
-        try {
-            return !satisfies(pluginEngineVersion, range);
-        } catch {
-            return false;
-        }
-    }
-
-    /** a 是否严格新于 b（缺失/非法版本 → false） */
-    #isNewer(a?: string, b?: string): boolean {
-        if (!a || !b) {
-            return false;
-        }
-        try {
-            return compareVersions(a, b) > 0;
-        } catch {
-            return false;
-        }
     }
 
     #createPlugin(

@@ -1259,5 +1259,13 @@
   "plugin.installAlready": "同源已是当前版本，无需重复安装",
   "checkUpdate.found": "发现新版本 v{version}",
   "checkUpdate.failed": "检查更新失败：网络不通，可点这里去 Releases 页手动看",
-  "checkUpdate.openPage": "去下载"
+  "checkUpdate.openPage": "去下载",
+  "album.fallbackNotice": "专辑歌曲来自第三方公开接口兜底，可能与官方曲库不一致",
+  "basicSettings.albumFallbackEnabled": "专辑取不到歌时用第三方公开接口兜底",
+  "plugin.order.title": "取源顺序",
+  "plugin.order.line.order": "播放时按上面这个顺序从第一个启用的插件往下找；拖动列表顺序即可调整。",
+  "plugin.order.line.cooldown": "同一家音源刚失败过，90 秒内不再重复问它，避免每次切歌都白等一轮。",
+  "plugin.order.line.strict": "跨源换歌只接受同名且同歌手的版本，宁可放不出来也不放错歌。",
+  "plugin.order.line.lyric": "歌词、封面、评论都跟着真正出声的那个源走，不会出现歌是 A 家、词是 B 家。",
+  "checkUpdate.noRelease": "仓库还没有发布版本（当前 v{version}），有新版时会在这里提示"
 }

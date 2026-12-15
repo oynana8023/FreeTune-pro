@@ -1259,5 +1259,13 @@
   "plugin.installAlready": "同源已是目前版本，無需重複安裝",
   "checkUpdate.found": "發現新版本 v{version}",
   "checkUpdate.failed": "檢查更新失敗：網路不通，可點這裡到 Releases 頁手動查看",
-  "checkUpdate.openPage": "去下載"
+  "checkUpdate.openPage": "去下載",
+  "album.fallbackNotice": "專輯歌曲來自第三方公開介面兜底，可能與官方曲庫不一致",
+  "basicSettings.albumFallbackEnabled": "專輯取不到歌時用第三方公開介面兜底",
+  "plugin.order.title": "取源順序",
+  "plugin.order.line.order": "播放時按上面這個順序從第一個啟用的外掛往下找；拖動列表順序即可調整。",
+  "plugin.order.line.cooldown": "同一家音源剛失敗過，90 秒內不再重複問它，避免每次切歌都白等一輪。",
+  "plugin.order.line.strict": "跨源換歌只接受同名且同歌手的版本，寧可放不出來也不放錯歌。",
+  "plugin.order.line.lyric": "歌詞、封面、評論都跟著真正出聲的那個源走，不會出現歌是 A 家、詞是 B 家。",
+  "checkUpdate.noRelease": "倉庫還沒有發布版本（目前 v{version}），有新版本時會在這裡提示"
 }
