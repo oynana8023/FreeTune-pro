@@ -235,9 +235,11 @@ function checkPlugin(src, fileLabel) {
     }
 
     const authMethods = ['getAuthStatus', 'loginQrCreate', 'loginQrPoll', 'logout'];
-    const hasAnyAuth = authMethods.some(m => typeof exported[m] === 'function');
-    if (hasAnyAuth && !authMethods.every(m => typeof exported[m] === 'function')) {
-        warnings.push('登录四方法（getAuthStatus/loginQrCreate/loginQrPoll/logout）不完整');
+    const qrMethods = ['loginQrCreate', 'loginQrPoll'];
+    const hasQrHalf = qrMethods.some(m => typeof exported[m] === 'function');
+    // 只有「想走扫码却没给全」才是问题；纯 Cookie 登录（getAuthStatus + logout）是合法形态
+    if (hasQrHalf && !authMethods.every(m => typeof exported[m] === 'function')) {
+        warnings.push('声明了扫码登录但四方法（getAuthStatus/loginQrCreate/loginQrPoll/logout）不完整');
     }
     infos.push(`文件大小: ${(src.length / 1024).toFixed(1)} KB`);
 }

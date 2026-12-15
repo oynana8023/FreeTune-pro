@@ -82,6 +82,14 @@ jobs:
       - name: Plugin contract check
         run: npm run check:plugin -- plugins/kugou-lite.js
 
+      # 音源分包逐个过契约校验：分包坏了不该让主包跟着背锅
+      - name: Plugin packages check
+        run: |
+          for f in $(git ls-files 'packages/*/*.js'); do
+            echo "== $f"
+            npm run check:plugin -- "$f"
+          done
+
       # 版本号漂移守卫：改了代码却没升 version 直接失败（真机上出现过十几个版本全叫 0.0.33）
       - name: Version drift guard
         run: npm run check:version
