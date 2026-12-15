@@ -1,14 +1,14 @@
 {
   "schema": 2,
-  "version": "3.4.1",
+  "version": "3.4.2",
   "packages": [
     {
       "platform": "kugou-lite",
       "id": "kugou-lite",
       "name": "夏风Pro",
-      "version": "3.4.1",
+      "version": "3.4.2",
       "file": "kugou-lite.js",
-      "desc": "酷狗概念版音源聚合（换源后歌词/评论按实际出声 id 直取）",
+      "desc": "酷狗概念版音源聚合（扫码缺 userid 时用 token 补齐，修 51002）",
       "abilities": [
         "播放（酷狗→网易云）",
         "评论源",

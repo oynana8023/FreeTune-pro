@@ -766,7 +766,7 @@ async function resolveMediaSource(musicItem, quality) {
 
 /** MV 接口走独立请求（openapi/trackermv 对网关参数较敏感，这里直接按客户端格式发） */
 async function mvRequest(url, { baseURL, params, data, headers }) {
-    const cookie = userCookie();
+    const cookie = await ensureUserid(userCookie());
     const clienttime = Math.floor(Date.now() / 1000);
     const query = Object.assign(
         {
@@ -2722,7 +2722,7 @@ async function wxLoginByCode(code) {
     if (!token) throw new Error("[kugou-lite] 微信登录没有返回 token");
     const cookie = {
         token: String(token),
-        userid: String(info.userid || 0),
+        userid: String(info.userid || info.user_id || info.uid || 0),
         dfid: DEVICE.dfid,
         mid: DEVICE.mid,
     };
@@ -2734,6 +2734,28 @@ async function wxLoginByCode(code) {
         mid: cookie.mid,
         credential: JSON.stringify(cookie),
     };
+}
+
+/**
+ * 补全 userid：扫码登录有时候只给 token 不给 userid（App 侧落盘成 0），
+ * 网关按「token 与 userid 必须配对」校验，userid=0 的请求一律 51002。
+ * 这里用 token 去查一次「我的信息」，把真实 userid 回填到当前 cookie 对象上（同一进程立即生效）。
+ */
+async function ensureUserid(cookie) {
+    if (!cookie || !cookie.token) return cookie;
+    if (cookie.userid && String(cookie.userid) !== "0") return cookie;
+    try {
+        const info = await fetchAccountInfo();
+        if (info && info.userid && String(info.userid) !== "0") {
+            cookie.userid = String(info.userid);
+            if (sessionCookie && sessionCookie.token === cookie.token) {
+                sessionCookie.userid = cookie.userid;
+            }
+        }
+    } catch (e) {
+        /* 查不到就保持原样，由下游错误原文说明 */
+    }
+    return cookie;
 }
 
 /** 我的信息：未登录直接返回 null，让 App 显示「未登录」而不是报红 */
@@ -2774,6 +2796,8 @@ function beijingDate() {
 async function checkInOnce(force) {
     const cookie = userCookie();
     if (!cookie.token) throw new Error("[kugou-lite] 未登录：签到需要先扫码登录");
+    // userid 缺失（扫码只回了 token）会让网关判 51002，先补一次
+    await ensureUserid(cookie);
     const today = beijingDate();
     if (!force && CHECKIN_CACHE.date === today && CHECKIN_CACHE.ok) return CHECKIN_CACHE;
 
@@ -2870,7 +2894,7 @@ let CHECKIN_CACHE = { date: "", ok: false, message: "", at: 0 };
 
 module.exports = {
     platform: "kugou-lite",
-    version: "3.4.1",
+    version: "3.4.2",
     author: "FreeTune",
     description: "夏风Pro 3.0（并行取数/快速失败）：酷狗概念版首选 + 网易云严格同名兜底；榜单/新碟/推荐歌单可三平台（酷狗·网易云·QQ）切换，播放只走酷狗→网易云",
     defaultSearchType: "music",
@@ -2961,6 +2985,7 @@ module.exports = {
             // 诊断用：token 是从进程内扫码拿的，还是 App 推过来的 env 变量；
             // 设备号是否一致（不一致就是「token 属于另一台设备」这类 51002 的根源）
             source: sessionCookie ? "session" : "env",
+            useridMissing: !cookie.userid || String(cookie.userid) === "0",
             dfid: DEVICE.dfid,
             mid: String(cookie.mid || DEVICE.mid),
         };
@@ -2997,7 +3022,7 @@ module.exports = {
             // 下次启动推回插件的是同一台「设备」，否则服务器会判 token 不属于本机
             const cookie = {
                 token: String(d.token),
-                userid: String(d.userid || 0),
+                userid: String(d.userid || d.user_id || d.uid || 0),
                 dfid: DEVICE.dfid,
                 mid: DEVICE.mid,
             };
