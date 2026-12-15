@@ -104,10 +104,10 @@ module.exports = {
 
 ### 1.3 本地自检（30 秒）
 
-在 FreeTune 仓库根目录（有 `scripts/check-plugin.mjs` 的那层）：
+校验器在**音源仓库**（本仓库 `sources` 分支的 `scripts/check-plugin.mjs`），先把那一份拉下来或直接在本仓库该分支目录里跑：
 
 ```bash
-npm run check:plugin -- my-source.js
+node scripts/check-plugin.mjs my-source.js
 ```
 
 通过的样子：
@@ -557,8 +557,8 @@ async function neteaseLyric(item) {
 ### 11.1 静态校验（提交前必跑）
 
 ```bash
-npm run check:plugin -- path/to/plugin.js
-npm run check:plugin -- path/to/manifest.json
+node scripts/check-plugin.mjs path/to/plugin.js
+node scripts/check-plugin.mjs path/to/manifest.json
 ```
 
 它检查：
@@ -769,10 +769,10 @@ git add -A && git commit -m "v1.0.4: 修复取链" && git push
 
 ```bash
 # 静态校验（插件 / manifest）
-npm run check:plugin -- plugins/my-source.js
-npm run check:plugin -- plugins/manifest.json
+node scripts/check-plugin.mjs plugins/my-source.js
+node scripts/check-plugin.mjs plugins/manifest.json
 
-# 版本漂移检查（改 src/ plugins/ android/ 必须升版）
+# 版本漂移检查（App 仓库：改 src/ plugins/ android/ scripts/ 必须升版）
 npm run check:version
 
 # 插件 sha256（macOS/Linux）
@@ -804,7 +804,7 @@ shasum -a 256 my-source.js
 PLUGIN_ERROR | EMPTY_DATA | AUTH_REQUIRED | RATE_LIMITED | NETWORK_ERROR | NOT_FOUND
 ```
 
-### 15.4 最小模板仓库
+### 15.4 最小模板仓库（作者自己的仓库，与本 App 无关）
 
 ```
 my-source-pack/
@@ -819,7 +819,7 @@ README 至少写：能做什么 / 需要什么账号 / 怎么装 / 免责声明�
 
 ### 15.5 提交前 checklist
 
-- [ ] `npm run check:plugin` 0 error
+- [ ] `node scripts/check-plugin.mjs` 0 error
 - [ ] `version` 改过了
 - [ ] manifest 的 `sha256` / `size` 同步了
 - [ ] 装上后「插件体检」搜索 / 榜单 / 取链全绿

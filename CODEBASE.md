@@ -1,16 +1,17 @@
 # 代码分区地图（改哪里 / 先看哪）
 
-原则：App = 壳 + 协议；音源、评论、MV、榜单等一切网络接口都在插件（`plugins/`）里。
-**改接口只动 plugins/*.js + plugins/manifest.json，不重新编译。**
+原则：App = 壳 + 协议；音源、评论、MV、榜单等一切网络接口都在**独立音源仓库**里。
+本仓库（main 分支）**只放 App**；音源代码在同一个仓库的 `sources` 分支（`plugins/*.js` + `plugins/manifest.json`）。
+**改接口只动 sources 分支的文件，不重新编译。**
 只有“协议”“引擎调度”“页面如何展示能力”才在 App 里。
 
 ## 一、目录职责
 
 | 路径 | 职责 | 改这里的场景 |
 |---|---|---|
-| `plugins/kugou-lite.js` | 唯一在用的音源包（夏风Pro）：酷狗+网易云全部接口 | 接口失效、加平台、改解析、改返回字段 |
-| `plugins/manifest.json` | 插件清单（版本/文件名/能力） | 每次改插件后同步版本号，App 自动热更新 |
-| `plugins/PROTOCOL.md` | 第三方插件协议 | 新增能力方法、改返回结构 |
+| `sources` 分支 `plugins/kugou-lite.js` | 夏风Pro 主包：酷狗主链路 | 接口失效、改解析、改返回字段 |
+| `sources` 分支 `plugins/manifest.json` | 订阅清单（版本/文件名/sha256/能力） | 每次改插件后同步版本号与 sha256，App 在线更新 |
+| `sources` 分支 `plugins/PROTOCOL.md` | 插件协议 | 新增能力方法、改返回结构 |
 | `src/core/plugin/` | 插件加载、编译、能力矩阵（supportedMethods） | 新增协议方法、兼容旧方法名 |
 | `src/core/player/sourceResolver.ts` | 播放取源顺序（本插件源 → 严格跨源 → 兜底） | 改播放优先级 |
 | `src/ft/core/mv.ts` | MV 聚合与取链 | 改 MV 多源策略 |
@@ -28,7 +29,7 @@
 | 评论报错/串源 | 插件 `getMusicComments`，评论应按 `item.platform` 跟随播放源 |
 | 播放没声音 | `sourceResolver.ts` 链路 + 插件 `getMediaSource` 返回值 |
 | 某入口不该出现 | 插件是否多声明了方法；页面用 `supportedMethods.has(x)` 判定 |
-| 插件不更新 | `plugins/manifest.json` 版本号是否提升 |
+| 插件不更新 | sources 分支 `plugins/manifest.json` 版本号是否提升 |
 
 ## 三、已知约束
 

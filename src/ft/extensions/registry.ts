@@ -89,8 +89,14 @@ export interface RemotePackage extends ExtensionPackage {
     file?: string;
 }
 
-/** 把「GitHub 仓库地址」解析成 raw 清单地址（支持 https://github.com/o/r、/tree/branch） */
-function gitHubRepoToRaw(path: string): { owner: string; repo: string; branch: string } | null {
+/**
+ * 把「GitHub 仓库地址」解析成 raw 清单地址（支持 https://github.com/o/r、/tree/branch）
+ *
+ * `/tree/<branch>` 会被归一成 `o/r/<branch>`，分支落在 parts[3]；
+ * 早前这里读 parts[4]，导致「指定分支的仓库地址」永远被当成 main
+ * （音源独立在 sources 分支后必须修，否则订阅 /tree/sources 会去 main 找清单）。
+ */
+export function gitHubRepoToRaw(path: string): { owner: string; repo: string; branch: string } | null {
     const cleaned = path.replace(/https?:\/\//, '').replace(/\.git$/, '').replace(/\/tree\//, '/');
     const parts = cleaned.split('/');
     if (parts[0] !== 'github.com' && parts[0] !== 'raw.githubusercontent.com') {
@@ -101,7 +107,7 @@ function gitHubRepoToRaw(path: string): { owner: string; repo: string; branch: s
         return { owner: parts[1] ?? '', repo: parts[2] ?? '', branch: parts[3] ?? 'main' };
     }
     if (parts.length < 3) return null;
-    return { owner: parts[1] ?? '', repo: parts[2] ?? '', branch: parts[4] || 'main' };
+    return { owner: parts[1] ?? '', repo: parts[2] ?? '', branch: parts[3] || 'main' };
 }
 
 /** Gitee 仓库地址 → 原始文件地址（https://gitee.com/o/r、/tree/branch） */

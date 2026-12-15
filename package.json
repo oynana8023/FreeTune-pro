@@ -1,6 +1,6 @@
 {
   "name": "freetune-player",
-  "version": "0.0.81",
+  "version": "0.0.82",
   "private": true,
   "license": "AGPL-3.0-only",
   "scripts": {
@@ -15,7 +15,6 @@
     "build-android": "react-native build-android --tasks assembleRelease",
     "connect-mumu": "adb kill-server & adb connect localhost:7555",
     "prepare": "husky",
-    "check:plugin": "node scripts/check-plugin.mjs",
     "check:version": "node scripts/check-version.mjs"
   },
   "dependencies": {

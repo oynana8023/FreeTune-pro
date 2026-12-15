@@ -8,8 +8,8 @@ App 本体只做「壳 + 协议 + 诊断」，音源能力全部在插件里。�
 src/core/            与 UI 无关的领域实现（插件管理、播放器、诊断、存储）
 src/ft/              React Native 界面、页面、兼容层
 src/compat/          旧 API 适配（插件管理、播放器、歌单）
-plugins/             内置扩展包与协议文档（kugou-lite.js、PROTOCOL.md、examples/）
-scripts/             校验与构建辅助（check-plugin.mjs）
+sources 分支         音源插件与协议文档（kugou-lite.js、netease/、qq/、PROTOCOL.md、check-plugin.mjs）
+scripts/             构建辅助脚本（App 这边只剩构建/版本守卫）
 docs/                协议、架构、作者指南
 ```
 
