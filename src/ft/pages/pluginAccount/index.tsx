@@ -15,7 +15,7 @@ import { useParams } from "@ft/router";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import Toast from "@ft/utils/toast";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     ActivityIndicator,
     Pressable,
@@ -52,6 +52,10 @@ export default function PluginAccount() {
         { loggedIn: false },
     );
     const [checking, setChecking] = useState(false);
+    const [wxPhase, setWxPhase] = useState<QrPhase>("idle");
+    const [wxContent, setWxContent] = useState("");
+    const wxStart = useRef(0);
+    const wxTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const qrStartedAt = useRef(0);
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -61,6 +65,10 @@ export default function PluginAccount() {
         if (timer.current) {
             clearTimeout(timer.current);
             timer.current = null;
+        }
+        if (wxTimer.current) {
+            clearTimeout(wxTimer.current);
+            wxTimer.current = null;
         }
     }, []);
 
@@ -189,6 +197,87 @@ export default function PluginAccount() {
         }
     }, [checkInMethod]);
 
+    const raw = useMemo(
+        () =>
+            (pluginManager.getByPlatform(platform)?.methods ?? {}) as Record<
+                string,
+                any
+            >,
+        [platform],
+    );
+    const canWxLogin =
+        typeof raw.loginWxCreate === "function" &&
+        typeof raw.loginWxPoll === "function" &&
+        typeof raw.loginByWx === "function";
+
+    const pollWx = useCallback(
+        async (uuid: string) => {
+            try {
+                const state = (await raw.loginWxPoll(uuid)) ?? {};
+                const code = Number(state.code);
+                if (code === 405 && state.wxCode) {
+                    stopPolling();
+                    setWxPhase("loading");
+                    try {
+                        const result = (await raw.loginByWx(state.wxCode)) ?? {};
+                        const credential =
+                            result.credential ?? JSON.stringify(result);
+                        saveAccount(platform, String(credential));
+                        setAccount(readAccount(platform));
+                        setWxPhase("idle");
+                        setWxContent("");
+                        Toast.success("登录成功");
+                        await refreshStatus();
+                    } catch (error) {
+                        Toast.warn(
+                            `微信登录失败：${String(
+                                (error as Error)?.message ?? error,
+                            )}`,
+                        );
+                        setWxPhase("idle");
+                    }
+                    return;
+                }
+                if (code === 402) {
+                    stopPolling();
+                    setWxPhase("expired");
+                    return;
+                }
+                setWxPhase(code === 404 ? "scanned" : "waiting");
+            } catch {
+                // 长轮询超时继续
+            }
+            if (Date.now() - wxStart.current > QR_TIMEOUT) {
+                setWxPhase("expired");
+                stopPolling();
+                return;
+            }
+            wxTimer.current = setTimeout(() => pollWx(uuid), 1500);
+        },
+        [platform, refreshStatus, stopPolling, raw],
+    );
+
+    const startWx = useCallback(async () => {
+        setWxPhase("loading");
+        try {
+            const ticket = (await raw.loginWxCreate()) ?? {};
+            if (!ticket.uuid || !ticket.content) {
+                throw new Error("插件没有返回微信二维码");
+            }
+            setWxContent(String(ticket.content));
+            wxStart.current = Date.now();
+            setWxPhase("waiting");
+            void pollWx(String(ticket.uuid));
+        } catch (error) {
+            setWxPhase("idle");
+            Toast.warn(
+                `生成微信二维码失败：${String(
+                    (error as Error)?.message ?? error,
+                )}`,
+            );
+        }
+    }, [pollWx, raw]);
+
     const loggedIn = status.loggedIn || Boolean(account);
 
     return (
@@ -259,6 +348,46 @@ export default function PluginAccount() {
                         </Pressable>
                     </View>
                 )}
+
+                {canWxLogin ? (
+                    <View style={style.card}>
+                        <ThemeText style={style.cardTitle}>微信扫码登录</ThemeText>
+                        {wxContent ? (
+                            <View style={style.qrBox}>
+                                <QRCode
+                                    content={wxContent}
+                                    size={rpx(360)}
+                                    color={palette.text}
+                                    background="#FFFFFF"
+                                />
+                            </View>
+                        ) : null}
+                        <ThemeText style={style.cardHint}>
+                            {
+                                {
+                                    idle: "点下面的按钮获取微信二维码",
+                                    loading: "正在获取…",
+                                    waiting: "请用微信扫码",
+                                    scanned: "已扫码，请在微信里确认",
+                                    expired: "二维码已过期，请重新获取",
+                                }[wxPhase]
+                            }
+                        </ThemeText>
+                        <Pressable
+                            style={[style.button, style.ghostButton]}
+                            onPress={
+                                wxPhase === "loading" ? undefined : startWx
+                            }>
+                            {wxPhase === "loading" ? (
+                                <ActivityIndicator size="small" />
+                            ) : (
+                                <ThemeText style={style.ghostButtonText}>
+                                    {wxContent ? "重新获取微信二维码" : "生成微信二维码"}
+                                </ThemeText>
+                            )}
+                        </Pressable>
+                    </View>
+                ) : null}
 
                 {loggedIn ? (
                     <View style={style.card}>

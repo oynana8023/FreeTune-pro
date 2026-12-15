@@ -4,6 +4,7 @@ import StatusBar from "@ft/base/statusBar";
 import ConceptTabBar, { TConceptTab } from "@ft/components/conceptTabBar";
 import { useInDesktopShell } from "@ft/components/desktopShell";
 import MusicBar from "@ft/components/musicBar";
+import { pluginSupportsAuth, getAuthProvider } from "@ft/core/authProvider";
 import { useI18N } from "@ft/i18n";
 import Mine from "@ft/pages/mine";
 import { ROUTE_PATH, useNavigate } from "@ft/router";
@@ -14,10 +15,11 @@ import React, { useEffect, useState } from "react";
 import { StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-
+import { useCurrentMusic } from "@/compat/trackPlayer";
 import Onboarding, { onboardingDone } from "@/ft/components/onboarding";
 import { showLoginNoticeOnce } from "@/ft/core/loginNotice";
 import { markHomeReady } from "@/ft/core/perfBaseline";
+import { pushCredentialToPlugin, readAccount } from "@/ft/core/pluginAccountStore";
 import { pushCookieToPlugin, useExtensionInstalled } from "@/ft/extensions/kugouLite";
 import { cookieHealth } from "@/ft/extensions/kugouLite/accountBridge";
 
@@ -34,6 +36,7 @@ function Home() {
     const { t } = useI18N();
     const [tab, setTab] = useState<TConceptTab>("discover");
     const inDesktop = useInDesktopShell();
+    const currentMusic = useCurrentMusic();
 
     // 首屏基线：首页第一次挂载就算「用户能看见内容」，记一次，之后返回首页不重复计
     useEffect(() => {
@@ -69,6 +72,44 @@ function Home() {
             .catch(() => undefined);
     // navigate 来自 router，引用稳定；放进依赖会让 eslint 满意且不会多跑
     }, [kugouInstalled, t, navigate]);
+
+    /*
+     * 多音源登录提醒：不再只看酷狗。
+     * 当前出声的插件声明了登录能力、本地没有凭据、插件自检也说没登录时才提示，
+     * 「去登录」直接进该插件自己的账号页（各插件账号互相独立）。
+     */
+    useEffect(() => {
+        const platform = currentMusic?.platform;
+        if (!platform) {
+            return;
+        }
+        if (platform === "kugou-lite" || platform === "kg-lite") {
+            return; // 酷狗走上面那段专属提示
+        }
+        if (!pluginSupportsAuth(platform)) {
+            return;
+        }
+        if (readAccount(platform)) {
+            pushCredentialToPlugin(platform);
+            return;
+        }
+        void getAuthProvider(platform)
+            ?.getStatus()
+            .then(status => {
+                if (status?.loggedIn) {
+                    return;
+                }
+                showLoginNoticeOnce({
+                    title: t("login.notice.title"),
+                    body: t("login.notice.body"),
+                    goText: t("login.notice.go"),
+                    snoozeText: t("login.notice.snooze"),
+                    onGo: () =>
+                        navigate(ROUTE_PATH.PLUGIN_ACCOUNT, { platform }),
+                });
+            })
+            .catch(() => undefined);
+    }, [currentMusic?.platform, navigate, t]);
 
     // 收听时长采集已上移到 BootstrapComponent（常驻根组件），
     // 避免离开 Home 后漏记；此处不再重复挂载。
