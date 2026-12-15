@@ -41,10 +41,18 @@ interface IProps {
     wideMaxWidth?: number;
     /** 首尾留白占容器宽度比例：默认 0.7（全屏歌词页），双栏右栏用 0.3 防止当前行滚出可视区 */
     blankRatio?: number;
+    /** 当前行在可视区里的停靠位置（0=顶部 0.5=居中 1=底部）。越大上方露出的已唱行越多 */
+    anchorRatio?: number;
 }
 
 export default function Lyric(props: IProps) {
-    const { onTurnPageClick, hideOperations, wideMaxWidth, blankRatio = 0.7 } = props;
+    const {
+        onTurnPageClick,
+        hideOperations,
+        wideMaxWidth,
+        blankRatio = 0.7,
+        anchorRatio = 0.5,
+    } = props;
     const fg = usePlayerForeground();
 
     /*
@@ -124,15 +132,15 @@ export default function Lyric(props: IProps) {
         if (currentLyricItem?.index === -1 || !currentLyricItem) {
             listRef.current?.scrollToIndex({
                 index: 0,
-                viewPosition: 0.5,
+                viewPosition: anchorRatio,
             });
         } else {
             listRef.current?.scrollToIndex({
                 index: Math.min(currentLyricItem.index ?? 0, currentLyrics.length - 1),
-                viewPosition: 0.5,
+                viewPosition: anchorRatio,
             });
         }
-    }, []);
+    }, [anchorRatio]);
 
     const delayedScrollToCurrentLrcItem = useMemo(() => {
         let sto: number;
@@ -276,7 +284,7 @@ export default function Lyric(props: IProps) {
                                             index ?? 0,
                                             lyrics.length - 1,
                                         ),
-                                        viewPosition: 0.5,
+                                        viewPosition: anchorRatio,
                                     });
                                 });
                             }}

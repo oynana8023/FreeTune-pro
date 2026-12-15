@@ -319,6 +319,11 @@ function WidePlayerLayout() {
                     <Lyric
                         hideOperations
                         blankRatio={0.3}
+                        /*
+                         * 当前行停靠在可视区 62% 高度处：上方多露出几行已唱歌词，
+                         * 歌词整体视觉重心随之上移，右栏顶部不再是一片空白。
+                         */
+                        anchorRatio={0.62}
                         wideMaxWidth={Math.min(stage.width * 0.44, 560)}
                         onTurnPageClick={() => navigate(ROUTE_PATH.LYRIC_DETAIL)}
                     />
