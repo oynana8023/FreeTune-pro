@@ -131,6 +131,13 @@ export default function (props: IPanelBaseProps) {
             setKeyboardHeight(0);
             keyboardOffset.value = withTiming(0, timingConfig);
         });
+        // 面板在键盘已经弹起时才打开（如从输入面板直接跳下一个面板）：
+        // keyboardDidShow 已经错过，这里补一次当前高度，避免新面板一出现就被盖住
+        const current = Keyboard.metrics?.()?.height ?? 0;
+        if (current > 0) {
+            setKeyboardHeight(current);
+            keyboardOffset.value = current;
+        }
         return () => {
             showSub.remove();
             hideSub.remove();
