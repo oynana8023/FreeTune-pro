@@ -72,6 +72,13 @@ const MUSIC_INFO_CACHE_LIMIT = 500;
  */
 const QUEUE_SAVE_DEBOUNCE_MS = 300;
 
+/**
+ * 试听段判定：引擎实测时长 ≤ 40s，而曲目声明的时长 ≥ 60s，就认为拿到的是试听段。
+ * 门槛留这么宽是因为部分音源会砍到 29.x 秒，也有砍到 45 秒的；正常单曲极少低于 60s。
+ */
+const TRIAL_MAX_SECONDS = 40;
+const TRIAL_MIN_DECLARED_SECONDS = 60;
+
 export class Player implements IPlayer {
     readonly #config: IConfig;
     readonly #pluginManager: IPluginManager;
@@ -84,6 +91,8 @@ export class Player implements IPlayer {
     readonly #musicInfoCache = new Map<string, Partial<MusicItem>>();
     /** 当前曲由原生内嵌封面补上的地址；只用于下发原生元数据时把它剥掉，不代表任何持久状态 */
     #embeddedArtworkUri: string | null = null;
+    /** 已经为「试听降级」重新取过源的曲目（按 mediaKey），防止同一首反复重播 */
+    readonly #trialUpgraded = new Set<string>();
 
     #repeatMode = RepeatMode.Queue;
     #preferredQuality: QualityKey = FALLBACK_QUALITY;
@@ -726,6 +735,7 @@ export class Player implements IPlayer {
 
     #handleProgress = (progress: Progress): void => {
         this.#lastPosition = progress.position;
+        this.#checkTrialSource(progress);
         // 时长首次已知 / 变化时落盘：恢复暂停态没有 tick，靠它显示正确总时长（每曲一次，值不变不重复写）
         if (
             progress.duration > 0 &&
@@ -752,6 +762,51 @@ export class Player implements IPlayer {
         }
         this.#progressListeners.forEach(cb => cb(resolved));
     };
+
+    /**
+     * 试听降级 → 换完整源。
+     *
+     * 现状：QQ/网易云这类源在未开会员时，取链会「成功」但只给一段试听音频（约 30s），
+     * 解析层看到有 url 就当成功，于是用户听到 30 秒就断。
+     * 这里用「引擎实测时长 vs 曲目声明时长」把这种情况识别出来，然后：
+     * 1) 给解析器打「这首必须先找完整源」标记，让下一轮解析先问已登录的酷狗概念版；
+     * 2) 最多重播一次——拿不到完整源就老老实实播回试听段，不循环重试；
+     * 3) 队列里的条目与当前曲不变，只是换了背后出声的那条链路。
+     */
+    #checkTrialSource(progress: Progress): void {
+        const item = this.#currentMusic;
+        if (!item || progress.duration <= 0) {
+            return;
+        }
+        if (progress.duration > TRIAL_MAX_SECONDS) {
+            return;
+        }
+        const declared =
+            typeof item.duration === 'number' ? item.duration : 0;
+        if (declared < TRIAL_MIN_DECLARED_SECONDS) {
+            return;
+        }
+        const key = mediaKey(item);
+        if (this.#trialUpgraded.has(key)) {
+            return;
+        }
+        this.#trialUpgraded.add(key);
+        sessionLog.action(
+            'player',
+            '试听降级，尝试换完整源',
+            `${describeMedia(item)} · 实测 ${Math.round(progress.duration)}s / 声明 ${Math.round(declared)}s`,
+        );
+        this.#resolver.preferFullSource(item);
+        // 记住当前听到哪：换源后从这里续上，而不是让用户从头再听一遍
+        const resumeAt = progress.position;
+        void this.play(item)
+            .then(async () => {
+                if (resumeAt > 1) {
+                    await this.#seekTo(resumeAt);
+                }
+            })
+            .catch(() => undefined);
+    }
 
     #handleError = (error: PlayerError): void => {
         this.#errorListeners.forEach(cb => cb(error));

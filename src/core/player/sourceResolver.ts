@@ -11,6 +11,7 @@ import { StreamType, type AudioSource } from '@/native/audioEngine';
 import {
     localAnchorToUri,
     isLocalPlatform,
+    mediaKey,
     pickSameSongStrict,
     pickSimilarMusic,
     QUALITY_KEYS,
@@ -262,6 +263,11 @@ export interface ResolveOptions {
      */
     allowSimilarFallback?: boolean;
     /**
+     * 上一次播到的是试听段（30s 左右）：这次先走「主备播放源」严格匹配，
+     * 拿到完整源就换，拿不到再退回原本的试听源。
+     */
+    forcePreferredSource?: boolean;
+    /**
      * 本次播放优先使用的本地文件（裸路径）；仅属于当前 slot，不进入 MusicItem / 队列 / 会话
      * 文件不可用时照常回退 mediaMeta 锚点与联网解析
      */
@@ -326,22 +332,49 @@ export class SourceResolver {
      * 宁可慢也不把唯一能出声音的那家锁死。
      */
     #crossFailAt = new Map<string, number>();
+    /**
+     * 试听降级待换源清单（mediaKey）。
+     * 播放器发现「实际时长只有试听长度」时打标，下一次解析先走跨源严格匹配。
+     */
+    #forceFullSource = new Set<string>();
+
+    /**
+     * 标记「这首下次解析必须先找完整源」。
+     * 只在试听降级时调用；标记在用过后自然消耗，不会影响之后的正常播放。
+     */
+    preferFullSource(item: MusicItem): void {
+        this.#forceFullSource.add(mediaKey(item));
+    }
+
 
     async resolve(
         item: MusicItem,
         quality: QualityKey,
         opts?: ResolveOptions,
     ): Promise<SourceOutcome> {
+        /*
+         * 试听降级：给这首打一次「必须先找完整源」的标记。
+         * 标记要进 key，否则会命中上一次缓存里的试听源，等于什么都没换。
+         */
+        const forcedFull = this.#forceFullSource.has(mediaKey(item));
         const key = `${sourceCacheKey(item, quality)}|${
             opts?.allowSimilarFallback === false ? 0 : 1
-        }|${opts?.preferredLocalPath ?? ""}`;
+        }|${opts?.preferredLocalPath ?? ""}|${forcedFull ? "full" : "any"}`;
         const running = this.#inflight.get(key);
         if (running) {
             return running;
         }
         const startedAt = Date.now();
         const task = (async () => {
-            const outcome = await this.#resolveInner(item, quality, opts);
+            const outcome = await this.#resolveInner(
+                item,
+                quality,
+                forcedFull ? { ...opts, forcePreferredSource: true } : opts,
+            );
+            // 标记是一次性的：这一轮无论成没成，都别让它影响之后的播放
+            if (forcedFull) {
+                this.#forceFullSource.delete(mediaKey(item));
+            }
             diagnostics.noteResolve({
                 ok: outcome.ok,
                 reason: outcome.ok ? undefined : outcome.reason,
@@ -555,6 +588,20 @@ export class SourceResolver {
         //    直接先在同一插件里搜网易云的同一首，命中就省掉这 10 秒；搜不到再走原链路
         const parser = this.#plugins.pickSourcePlugin(item);
         const upstream = upstreamSourceOf(item);
+        /*
+         * 试听降级专用：先只问「主备播放源」（酷狗概念版 → 网易云），命中就换到完整源。
+         * 这一级排在 direct 之前，是因为原源已经明确只给试听段，再问一遍还是试听段。
+         */
+        if (opts.forcePreferredSource && Date.now() < deadline) {
+            const levelAt = Date.now();
+            const strict = await perLevel(
+                this.#tryStrictPlaybackSources(item, quality, deadline),
+            );
+            noteLevel('preferredCross', !!strict, levelAt, upstream);
+            if (strict) {
+                return { ...strict, similar: true };
+            }
+        }
         /** QQ 上游走过快路径：direct 那级再拿 QQ 的 id 打个 3.5s 超时是纯重复 */
         let triedQqSwap = false;
         if (parser && upstream === 'qq' && Date.now() < deadline) {

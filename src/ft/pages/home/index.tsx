@@ -20,7 +20,11 @@ import Onboarding, { onboardingDone } from "@/ft/components/onboarding";
 import { showLoginNoticeOnce } from "@/ft/core/loginNotice";
 import { markHomeReady } from "@/ft/core/perfBaseline";
 import { pushCredentialToPlugin, readAccount } from "@/ft/core/pluginAccountStore";
-import { pushCookieToPlugin, useExtensionInstalled } from "@/ft/extensions/kugouLite";
+import {
+    pushCookieToPlugin,
+    resolveInstalledPlatform,
+    useExtensionInstalled,
+} from "@/ft/extensions/kugouLite";
 import { cookieHealth } from "@/ft/extensions/kugouLite/accountBridge";
 
 import HomeDrawer from "./components/drawer";
@@ -51,6 +55,16 @@ function Home() {
         healthChecked = true;
         // 冷启动时把已存的登录态再写一遍进插件变量（插件重装/升级后变量会丢）
         pushCookieToPlugin();
+        /*
+         * 已登录就不再走「健康检查后再决定要不要弹」这条：
+         * cookieHealth 依赖插件 getAuthStatus 当场回包，冷启动时插件变量刚推、
+         * 或网络抖一下就会误判成「没登录」，于是每天都弹一次登录提醒。
+         * 本地有凭据就说明用户登录过，这时的弹窗只会让人觉得「系统没认出我」。
+         */
+        const installedPlatform = resolveInstalledPlatform();
+        if (installedPlatform && readAccount(installedPlatform)) {
+            return;
+        }
         // 空壳原则：不再自动检查/下载插件更新，安装与升级都由用户自己导入
         cookieHealth()
             .then((result: { valid: boolean; daysLeft: number }) => {

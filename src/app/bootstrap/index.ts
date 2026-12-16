@@ -22,6 +22,7 @@ import { sessionLyric } from '@/core/sessionLyric';
 import { sleepTimer } from '@/core/sleepTimer';
 import { openGate } from '@/ft/core/gates';
 import { showLoginNoticeOnce } from '@/ft/core/loginNotice';
+import { readAccount } from '@/ft/core/pluginAccountStore';
 import { markBoot, markStage } from '@/ft/core/perfBaseline';
 import { pushCookieToPlugin } from '@/ft/extensions/kugouLite';
 import { readCookie } from '@/ft/extensions/kugouLite/api';
@@ -155,6 +156,22 @@ export async function bootstrap(): Promise<void> {
              * 其余失败原因照旧走 Toast。
              */
             if (lastFailure?.errorCode === 'AUTH_REQUIRED') {
+                /*
+                 * 「需要登录」也要先看本地有没有凭据：有凭据说明用户已经登录过，
+                 * 这时回 401 多半是插件变量没推到位 / 平台风控，再弹「去登录」
+                 * 只会让用户觉得系统不认识自己的登录态。这类交给运行日志记录即可。
+                 */
+                const failingPlatform = String(error.item?.platform ?? '');
+                if (
+                    failingPlatform &&
+                    readAccount(failingPlatform)
+                ) {
+                    sessionLog.record(
+                        'player',
+                        `需要登录但本地已有凭据 · ${failingPlatform} · ${error.item?.title ?? ''}`,
+                    );
+                    return;
+                }
                 const shown = showLoginNoticeOnce({
                     title: t('login.notice.title'),
                     body: t('login.notice.body'),
