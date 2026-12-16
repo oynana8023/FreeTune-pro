@@ -45,6 +45,10 @@ interface IProps {
     anchorRatio?: number;
     /** 列表上下外边距（dp）。全屏歌词页默认 48，双栏右栏传 0 才能顶到屏幕上沿 */
     edgeMargin?: number;
+    /** 字号倍率：沉浸歌词页放大到 1.35，双栏/播放页保持 1 */
+    fontScale?: number;
+    /** 非当前行透明度：沉浸态压到 0.35，让当前行成为唯一焦点 */
+    dimOpacity?: number;
 }
 
 export default function Lyric(props: IProps) {
@@ -55,6 +59,8 @@ export default function Lyric(props: IProps) {
         blankRatio = 0.7,
         anchorRatio = 0.5,
         edgeMargin = 48,
+        fontScale = 1,
+        dimOpacity = 0.6,
     } = props;
     const fg = usePlayerForeground();
 
@@ -81,7 +87,9 @@ export default function Lyric(props: IProps) {
     );
     const fontSizeKey = PersistStatus.useValue("lyric.detailFontSize", 1);
     // 同理直接求值，避免窗口尺寸变化后 useMemo 依赖缺失导致的字号不更新
-    const fontSizeStyle = { fontSize: fontSizeMap[fontSizeKey!] };
+    const fontSizeStyle = {
+        fontSize: Math.round(fontSizeMap[fontSizeKey!]! * fontScale),
+    };
 
     const [draggingIndex, setDraggingIndex, setDraggingIndexImmi] =
         useDelayFalsy<number | undefined>(undefined, 2000);
@@ -365,6 +373,7 @@ export default function Lyric(props: IProps) {
                                         index={index}
                                         text={text}
                                         fontSize={fontSizeStyle.fontSize}
+                                        dimOpacity={dimOpacity}
                                         onLayout={handleLyricItemLayout}
                                         light={draggingIndex === index}
                                         highlight={

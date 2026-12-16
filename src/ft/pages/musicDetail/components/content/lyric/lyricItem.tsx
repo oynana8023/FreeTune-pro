@@ -17,12 +17,15 @@ interface ILyricItemComponentProps {
     text?: string;
     // 字体大小
     fontSize?: number;
+    // 非当前行透明度（沉浸态更低）
+    dimOpacity?: number;
 
     onLayout?: (index: number, height: number) => void;
 }
 
 function LyricItemComponentInner(props: ILyricItemComponentProps) {
-    const { light, highlight, text, onLayout, index, fontSize } = props;
+    const { light, highlight, text, onLayout, index, fontSize, dimOpacity } =
+        props;
 
     const colors = useColors();
     const fg = usePlayerForeground();
@@ -39,6 +42,7 @@ function LyricItemComponentInner(props: ILyricItemComponentProps) {
                 {
                     fontSize: fontSize || fontSizeConst.content,
                     color: fg.primary,
+                    opacity: dimOpacity ?? 0.6,
                 },
                 highlight
                     ? [
@@ -62,7 +66,8 @@ const LyricItemComponent = memo(
         prev.highlight === curr.highlight &&
         prev.text === curr.text &&
         prev.index === curr.index &&
-        prev.fontSize === curr.fontSize,
+        prev.fontSize === curr.fontSize &&
+        prev.dimOpacity === curr.dimOpacity,
 );
 
 export default LyricItemComponent;
