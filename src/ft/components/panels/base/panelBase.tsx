@@ -3,7 +3,7 @@ import NativeUtils from "@ft/native/utils";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import { motionDuration } from "@ft/tokens/motion";
 import { PANEL_MAX_WIDTH } from "@ft/tokens/uiTokens";
-import rpx, { vh , responsiveStyles } from "@ft/utils/rpx";
+import rpx, { vh, vw, responsiveStyles } from "@ft/utils/rpx";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     BackHandler,
@@ -70,6 +70,17 @@ export default function (props: IPanelBaseProps) {
         () => (orientation === "horizontal" ? Math.min(rpx(750), vh(78)) : height),
         [orientation, height],
     );
+
+    /**
+     * 横屏弹层不走「竖屏 bottom sheet 拉宽」这条路。
+     *
+     * 竖屏的 sheet 是贴底全宽；直接搬到横屏会变成一条占满高度的窄柱，
+     * 贴在屏幕一角（歌曲菜单、加入歌单、定时关闭都这样错位）。
+     * 横屏统一改成「居中的浮动卡片」：宽度上限 460dp、左右留白，
+     * 高度取 70% 视口并封顶 88%，四角同圆角，纵向也居中。
+     */
+    const landscapeWidth = Math.min(vw(46), PANEL_MAX_WIDTH);
+    const landscapeHeight = Math.min(vh(88), Math.max(height, vh(70)));
 
     const backHandlerRef = useRef<NativeEventSubscription | undefined>(undefined);
 
@@ -160,7 +171,8 @@ export default function (props: IPanelBaseProps) {
                             (positionMethod === "bottom" ? keyboardOffset.value : 0),
                     }
                     : {
-                        translateX: (1 - snapPoint.value) * useAnimatedBase,
+                        // 横屏卡片从下方轻轻浮起，不再从右侧滑入
+                        translateY: (1 - snapPoint.value) * vh(18),
                     },
             ],
         };
@@ -205,8 +217,11 @@ export default function (props: IPanelBaseProps) {
             style.wrapper,
             orientation === "horizontal"
                 ? {
-                    height: vh(100) - safeAreaInsets.top,
-                    bottom: 0,
+                    width: landscapeWidth,
+                    height: landscapeHeight,
+                    top: (vh(100) - landscapeHeight) / 2,
+                    right: (vw(100) - landscapeWidth) / 2,
+                    borderRadius: rpx(28),
                 }
                 : {
                     top:
@@ -230,7 +245,7 @@ export default function (props: IPanelBaseProps) {
                     paddingBottom:
                         positionMethod === "top" ? keyboardHeight : 0,
                 },
-            isWide ? style.wrapperWide : null,
+            isWide && orientation === "vertical" ? style.wrapperWide : null,
             { backgroundColor: palette.surfacePanel },
         ],
         [
@@ -241,6 +256,8 @@ export default function (props: IPanelBaseProps) {
             palette.surfacePanel,
             isWide,
             keyboardHeight,
+            landscapeWidth,
+            landscapeHeight,
         ],
     );
 

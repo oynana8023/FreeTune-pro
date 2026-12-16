@@ -10,6 +10,7 @@ import lyricManager from "@ft/core/lyricManager";
 import mediaCache from "@ft/core/mediaCache";
 import musicHistory from "@ft/core/musicHistory";
 import { hasMvSupport, listMusicMVs } from "@ft/core/mv";
+import useOrientation from "@ft/hooks/useOrientation";
 import { useI18N } from "@ft/i18n";
 import { ROUTE_PATH, useNavigate } from "@ft/router";
 import { ImgAsset } from "@ft/tokens/assetsConst";
@@ -55,6 +56,9 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
     const { musicItem, musicSheet, from } = props ?? {};
     const { t } = useI18N();
     const navigate = useNavigate();
+    const orientation = useOrientation();
+    /** 横屏菜单是两列，竖屏保持单列；不是把单列拉宽 */
+    const landscape = orientation === "horizontal";
 
     const safeAreaInsets = useSafeAreaInsets();
 
@@ -293,6 +297,11 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
                     </View>
                     <View style={style.wrapper}>
                         <FlatList
+                            key={landscape ? "landscape-2col" : "portrait-1col"}
+                            numColumns={landscape ? 2 : 1}
+                            columnWrapperStyle={
+                                landscape ? style.columnWrapper : undefined
+                            }
                             data={options}
                             getItemLayout={(_, index) => ({
                                 length: ITEM_HEIGHT,
@@ -312,6 +321,7 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
                                     <ListItem
                                         withHorizontalPadding
                                         heightType="small"
+                                        style={landscape ? style.menuCell : undefined}
                                         onPress={item.onPress}>
                                         <ListItem.ListItemIcon
                                             width={rpx(48)}
@@ -344,6 +354,13 @@ const style = responsiveStyles(() =>
     },
     listWrapper: {
         paddingTop: rpx(12),
+    },
+    columnWrapper: {
+        justifyContent: "space-between",
+    },
+    menuCell: {
+        flex: 1,
+        minWidth: 0,
     },
     artwork: {
         width: rpx(140),

@@ -29,10 +29,11 @@ import {
     songKeyOf,
     writePosterDraft,
 } from "@ft/core/posterDraft";
+import useOrientation from "@ft/hooks/useOrientation";
 import { useI18N } from "@ft/i18n";
 import { ROUTE_PATH, useNavigate } from "@ft/router";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
-import rpx, { responsiveStyles, vw } from "@ft/utils/rpx";
+import rpx, { responsiveStyles, vh, vw } from "@ft/utils/rpx";
 import Toast from "@ft/utils/toast";
 import { Image as ExpoImage } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
@@ -92,6 +93,9 @@ export function SharePosterBody({
     const navigate = useNavigate();
     const currentLine = useCurrentLyricItem();
     const captureHost = useRef<any>(null);
+    const orientation = useOrientation();
+    /** 横屏一律出横版海报（16:9），不再沿用草稿里的竖版设置 */
+    const landscape = orientation === "horizontal";
     const [busy, setBusy] = useState(false);
     const [images, setImages] = useState<IArtistImage[]>([]);
     const [imageIndex, setImageIndex] = useState(0);
@@ -236,9 +240,11 @@ export function SharePosterBody({
             Toast.success(t("sharePoster.saved"));
         });
 
-    const isVertical = options.layout === "vertical";
-    /** 预览宽度按屏幕取；海报内部尺寸固定，靠 scale 缩进预览框 */
-    const previewW = Math.min(vw(86), rpx(420));
+    const isVertical = !landscape && options.layout === "vertical";
+    /** 预览宽度按屏幕取；横屏按可用高度换算，保证整张 16:9 海报不溢出 */
+    const previewW = landscape
+        ? Math.min(vw(42), vh(70) * (WIDE_W / WIDE_H))
+        : Math.min(vw(86), rpx(420));
     const ratio = isVertical ? POSTER_H / POSTER_W : WIDE_H / WIDE_W;
     const previewH = previewW * ratio;
     const scale = previewW / (isVertical ? POSTER_W : WIDE_W);
@@ -273,11 +279,16 @@ export function SharePosterBody({
         <>
                     <ScrollView
                         style={styles.bodyScroll}
-                        contentContainerStyle={styles.bodyContent}>
+                        contentContainerStyle={
+                            landscape
+                                ? styles.landscapeContent
+                                : styles.bodyContent
+                        }>
                         {/* 预览框：真实海报视图按比例缩放，截图取原始分辨率 */}
                         <View
                             style={[
                                 styles.previewBox,
+                                landscape ? styles.previewLandscape : null,
                                 { width: previewW, height: previewH },
                             ]}>
                             <View
@@ -426,15 +437,21 @@ export function SharePosterBody({
                             ) : null}
                         </View>
 
-                        <ChipRow
+                        <View
+                            style={
+                                landscape
+                                    ? styles.optionsColumn
+                                    : styles.optionsColumnPortrait
+                            }>
+                        {landscape ? null : <ChipRow
                             label={t("poster2.layout")}
                             options={[
                                 { key: "vertical", text: t("poster2.vertical") },
                                 { key: "horizontal", text: t("poster2.horizontal") },
                             ]}
-                            value={options.layout}
+                            value={isVertical ? "vertical" : "horizontal"}
                             onSelect={next => setOptions({ layout: next as PosterLayout })}
-                        />
+                        />}
                         <ChipRow
                             label={t("poster2.background")}
                             options={BLURS.map(blur => ({
@@ -528,6 +545,7 @@ export function SharePosterBody({
                             <ListItem.ListItemIcon width={rpx(48)} icon="arrow-down-tray" />
                             <ListItem.Content title={t("sharePoster.save")} />
                         </ListItem>
+                        </View>
                     </ScrollView>
         </>
     );
@@ -584,6 +602,19 @@ const styles = responsiveStyles(() =>
     StyleSheet.create({
         bodyScroll: { flex: 1 },
         bodyContent: { paddingBottom: rpx(24) },
+        landscapeContent: {
+            flexDirection: "row",
+            alignItems: "flex-start",
+            paddingVertical: rpx(20),
+            paddingHorizontal: rpx(24),
+        },
+        optionsColumn: { flex: 1, minWidth: 0 },
+        optionsColumnPortrait: { width: "100%" },
+        previewLandscape: {
+            alignSelf: "flex-start",
+            marginRight: rpx(28),
+            marginVertical: 0,
+        },
         previewBox: {
             alignSelf: "center",
             marginVertical: rpx(12),

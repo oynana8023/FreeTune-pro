@@ -8,6 +8,7 @@ import StatusBar from "@ft/base/statusBar";
 import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
 import { showPanel } from "@ft/components/panels/usePanel";
 import { formatListenDuration, usePlayStats } from "@ft/core/playStats";
+import useOrientation from "@ft/hooks/useOrientation";
 import { useI18N } from "@ft/i18n";
 import { ROUTE_PATH, useNavigate } from "@ft/router";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
@@ -35,6 +36,9 @@ export default function Mine() {
     const { t } = useI18N();
     const navigate = useNavigate();
     const navigation = useNavigation<any>();
+    const orientation = useOrientation();
+    /** 横屏是仪表盘：左列统计 + 快捷入口，右列歌单，不是把竖屏单列拉宽 */
+    const landscape = orientation === "horizontal";
 
     // 歌单区页签：我的歌单 / 收藏歌单
     const [activeTab, setActiveTab] = React.useState<"mine" | "starred">(
@@ -152,7 +156,10 @@ export default function Mine() {
             <StatusBar />
             <ScrollView
                 style={styles.flex1}
-                contentContainerStyle={styles.content}
+                contentContainerStyle={[
+                    styles.content,
+                    landscape ? styles.contentLandscape : null,
+                ]}
                 showsVerticalScrollIndicator={false}>
             {/* 顶部：标题 + 圆形操作按钮 */}
             <View style={styles.header}>
@@ -177,6 +184,7 @@ export default function Mine() {
                 </View>
             </View>
 
+            <View style={landscape ? styles.landscapeLeft : styles.portraitGroup}>
             {/* 音乐时光机：置顶，只展示统计，点进去是统计页而非历史列表 */}
             <Pressable hitSlop={8}
                 accessibilityRole="button"
@@ -330,6 +338,9 @@ export default function Mine() {
                 ))}
             </View>
 
+            </View>
+
+            <View style={landscape ? styles.landscapeRight : styles.portraitGroup}>
             {/* 我的歌单 / 收藏歌单：切换页签，内容与空提示跟随对应页签 */}
             <View style={styles.section}>
                 <View style={styles.sectionHeader}>
@@ -461,6 +472,7 @@ export default function Mine() {
                     </>
                 )}
             </View>
+            </View>
             </ScrollView>
         </VerticalSafeAreaView>
     );
@@ -481,6 +493,14 @@ const styles = responsiveStyles(() =>
         maxWidth: MAX_CONTENT_WIDTH,
         alignSelf: "center",
     },
+    contentLandscape: {
+        flexDirection: "row",
+        alignItems: "flex-start",
+        columnGap: rpx(24),
+    },
+    landscapeLeft: { flex: 0.92, minWidth: 0 },
+    landscapeRight: { flex: 1.08, minWidth: 0 },
+    portraitGroup: { width: "100%" },
     header: {
         flexDirection: "row",
         alignItems: "center",
