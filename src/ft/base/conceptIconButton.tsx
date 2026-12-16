@@ -32,13 +32,15 @@ export default function ConceptIconButton({
     accessibilityLabel,
 }: IProps) {
     const palette = useConceptPalette();
-    const buttonSize = size ?? rpx(68);
+    // 44dp 触控标准：原来 68rpx ≈ 33dp，单手点右上角「搜索/更多」经常空点
+    const buttonSize = size ?? rpx(88);
 
     return (
         <Pressable
             accessibilityRole="button"
             accessibilityLabel={accessibilityLabel}
             onPress={onPress}
+            hitSlop={8}
             android_ripple={{ color: palette.divider, borderless: true }}
             style={({ pressed }) => [
                 styles.base,

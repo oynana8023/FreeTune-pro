@@ -29,7 +29,8 @@ export const lightTheme = {
         shadow: "rgba(150,105,70,0.16)",
         appBar: "#FBE3C6",
         appBarText: "#3B2E25",
-        musicBar: "rgba(255,255,255,0.92)",
+        // 与 conceptTokens.surfaceGlass(0.78) 对齐，避免播放条比卡片「更白」
+        musicBar: "rgba(255,255,255,0.82)",
         musicBarText: "#3B2E25",
         divider: "rgba(150,105,70,0.12)",
         listActive: "rgba(223,123,69,0.12)", // 在手机上表现是ripple
@@ -59,7 +60,7 @@ export const darkTheme = {
         shadow: "rgba(0,0,0,0.34)",
         appBar: "#3A2A22",
         appBarText: "#F5EADF",
-        musicBar: "rgba(33,25,21,0.94)",
+        musicBar: "rgba(50,39,32,0.82)",
         musicBarText: "#F5EADF",
         divider: "rgba(255,255,255,0.08)",
         listActive: "rgba(240,162,110,0.14)", // 在手机上表现是ripple

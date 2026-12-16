@@ -141,9 +141,12 @@ export default function Onboarding() {
                         }}
                         style={({ pressed }) => [
                             styles.primaryBtn,
+                            { backgroundColor: palette.accent },
                             { opacity: pressed ? 0.7 : 1 },
                         ]}>
-                        <ThemeText fontSize="content" style={styles.primaryText}>
+                        <ThemeText
+                            fontSize="content"
+                            style={[styles.primaryText, { color: palette.onAccent }]}>
                             {isLast ? t("onboarding.done") : t("onboarding.go")}
                         </ThemeText>
                     </Pressable>
@@ -197,14 +200,14 @@ const styles = responsiveStyles(() =>
         ghostText: {
             opacity: 0.7,
         },
+        // 底色与文字色都来自 palette（见 JSX 内联样式），这里只留几何
         primaryBtn: {
             paddingHorizontal: rpx(32),
             paddingVertical: rpx(14),
             borderRadius: rpx(24),
-            backgroundColor: "#DF7B45",
         },
         primaryText: {
-            color: "#FFFFFF",
+            fontWeight: "700",
         },
     }),
 );

@@ -41,6 +41,19 @@ function isLikelySameSong(a: IMusic.IMusicItem, b: IMusic.IMusicItem) {
 }
 
 const musicHistoryAtom = atom<IMusic.IMusicItem[]>([]);
+
+/** 播放时间戳单独存一张表：history 存的是歌本身，不能往里塞业务字段（插件也会回写 item） */
+const HISTORY_TIME_KEY = "historyTimes";
+const itemKey = (item: IMusic.IMusicItem) => `${item.platform}@${item.id}`;
+
+function readHistoryTimes(): Record<string, number> {
+    return (safeParse(musicHistoryStore.getString(HISTORY_TIME_KEY) ?? "{}") as Record<string, number>) ?? {};
+}
+
+/** 某首歌上次播放时间（毫秒），老数据没有则返回 0 */
+export function getHistoryPlayedAt(item: IMusic.IMusicItem): number {
+    return readHistoryTimes()[itemKey(item)] ?? 0;
+}
 const musicHistoryStore = getOrCreateMMKV("music.MusicHistory");
 
 class MusicHistory implements IMusicHistory, IInjectable {
@@ -82,6 +95,15 @@ class MusicHistory implements IMusicHistory, IInjectable {
             ...this.history.filter(item => !isLikelySameSong(item, musicItem)),
         ].slice(0, this.configService.getConfig("basic.maxHistoryLen") ?? 50);
         
+        // 记下这次播放时间，并按新列表裁剪掉已淘汰条目的时间戳，防止表无限增长
+        const times = readHistoryTimes();
+        times[itemKey(musicItem)] = Date.now();
+        const keep = new Set(newMusicHistory.map(itemKey));
+        Object.keys(times).forEach(k => {
+            if (!keep.has(k)) delete times[k];
+        });
+        musicHistoryStore.set(HISTORY_TIME_KEY, safeStringify(times));
+
         musicHistoryStore.set("history", safeStringify(newMusicHistory));
         getDefaultStore().set(musicHistoryAtom, newMusicHistory);
     }

@@ -5,7 +5,8 @@ import Icon from "@ft/base/icon";
 import StatusBar from "@ft/base/statusBar";
 import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
 import MusicBar from "@ft/components/musicBar";
-import { formatListenDuration, usePlayStats } from "@ft/core/playStats";
+import musicHistory, { getHistoryPlayedAt } from "@ft/core/musicHistory";
+import { formatListenDuration, localDateKey, usePlayStats } from "@ft/core/playStats";
 import { useI18N } from "@ft/i18n";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import globalStyle from "@ft/tokens/globalStyle";
@@ -34,6 +35,7 @@ import Toast from "@ft/utils/toast";
 import React, { useMemo, useRef, useState } from "react";
 import { Animated, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
+import MusicSheet from "@/compat/musicSheet";
 import TrackPlayer from "@/compat/trackPlayer";
 
 import type { IIconName } from "@ft/base/icon";
@@ -141,6 +143,13 @@ export default function MusicTimeline() {
     const { t } = useI18N();
     const [rankTab, setRankTab] = useState<0 | 1>(0);
     const [badgeDetail, setBadgeDetail] = useState<IBadge | null>(null);
+    /** 心情点播预览：先给你看 3 首，不满意可以换一批，或只点这一首 */
+    const [moodPreview, setMoodPreview] = useState<{
+        id: (typeof MOOD_PRESETS)[number]["id"];
+        list: IMusic.IMusicItem[];
+    } | null>(null);
+    /** 数据总览的时间范围：本周 / 本月 / 全部 */
+    const [range, setRange] = useState<"all" | "week" | "month">("all");
 
     const persona = useMemo(() => computePersona(stats), [stats]);
     const badges = useMemo(() => computeBadges(stats), [stats]);
@@ -148,6 +157,31 @@ export default function MusicTimeline() {
     const streak = useMemo(() => computeStreak(stats.dailyStats), [stats.dailyStats]);
     const week = useMemo(() => computeWeekTrend(stats.dailyStats, 7), [stats.dailyStats]);
     const unlockedCount = badges.filter(b => b.unlocked).length;
+
+    // 范围统计：只重算被选中的那一段，全部时直接复用 stats，避免无谓遍历
+    const rangeStats = useMemo(() => {
+        if (range === "all") {
+            return {
+                listenMs: stats.totalListenMs,
+                playCount: stats.totalPlayCount,
+                trackCount: stats.uniqueTrackCount,
+            };
+        }
+        const days = range === "week" ? 7 : 30;
+        const cutoff = Date.now() - days * 86400000;
+        let listenMs = 0;
+        let playCount = 0;
+        Object.keys(stats.dailyStats).forEach(dateKey => {
+            // dateKey 是本地日期字符串，直接比较日期边界，避免时区偏移把今天算漏
+            const dayStart = new Date(`${dateKey}T00:00:00`).getTime();
+            if (dayStart >= new Date(cutoff).setHours(0, 0, 0, 0)) {
+                listenMs += stats.dailyStats[dateKey]?.listenMs ?? 0;
+                playCount += stats.dailyStats[dateKey]?.playCount ?? 0;
+            }
+        });
+        const trackCount = stats.entries.filter(e => e.lastPlayedAt >= cutoff).length;
+        return { listenMs, playCount, trackCount };
+    }, [range, stats]);
 
     // 今天 / 回忆 / 关怀 / 下一枚徽章：都基于本地统计，不联网
     const todayMoment = useMemo(() => computeTodayMoment(stats), [stats]);
@@ -212,15 +246,49 @@ export default function MusicTimeline() {
         );
     };
 
-    /** 心情点播：从真实听过的歌里组一组入队 */
-    const startMood = (mood: (typeof MOOD_PRESETS)[number]["id"]) => {
+    /** 把某天的回忆变成真歌单：只放那天确实播过的歌，凑不出就如实提示 */
+    const createMemorySheet = async (memory: (typeof memories)[number]) => {
+        const tracks = musicHistory.history.filter(
+            item => getHistoryPlayedAt(item) && localDateKey(getHistoryPlayedAt(item)) === memory.dateKey,
+        );
+        const fallback = memoryTrack(memory);
+        const list = tracks.length ? tracks : fallback ? [fallback] : [];
+        if (!list.length) {
+            Toast.warn(t("memory.sheetEmpty"));
+            return;
+        }
+        try {
+            const title = t("memory.sheetTitle", { date: memory.dateKey.slice(5) });
+            const sheetId = await MusicSheet.addSheet(title);
+            await MusicSheet.addMusic(sheetId, list);
+            Toast.success(t("memory.sheetCreated", { count: list.length }));
+        } catch {
+            Toast.warn(t("memory.sheetFail"));
+        }
+    };
+
+    /** 心情点播：先从真实听过的歌里挑一组预览，不直接开播 */
+    const previewMood = (mood: (typeof MOOD_PRESETS)[number]["id"]) => {
         const list = pickMoodTracks(stats, mood);
         if (!list.length) {
             Toast.warn(t("memory.moodEmpty"));
             return;
         }
-        void TrackPlayer.playWithReplacePlayList(list[0]!, list);
-        Toast.success(t("memory.moodStart"));
+        setMoodPreview({ id: mood, list });
+    };
+
+    const startMood = (list: IMusic.IMusicItem[], single = false) => {
+        if (!list.length) {
+            Toast.warn(t("memory.moodEmpty"));
+            return;
+        }
+        if (single) {
+            void TrackPlayer.play(list[0]!);
+        } else {
+            void TrackPlayer.playWithReplacePlayList(list[0]!, list);
+        }
+        setMoodPreview(null);
+        Toast.success(single ? t("memory.moodStartOne") : t("memory.moodStart"));
     };
 
     const copyShare = () => {
@@ -352,6 +420,18 @@ export default function MusicTimeline() {
                                             </Text>
                                         </Pressable>
                                     ) : null}
+                                    {memory.topTitle ? (
+                                        <Pressable
+                                            accessibilityRole="button"
+                                            accessibilityLabel={t("memory.makeSheet")}
+                                            onPress={() => createMemorySheet(memory)}
+                                            style={({ pressed }) => [styles.sheetBtn, { opacity: pressed ? 0.6 : 1 }]}>
+                                            <Icon name="plus" size={rpx(22)} color={palette.textTertiary} />
+                                            <Text style={[styles.sheetBtnText, { color: palette.textTertiary }]}>
+                                                {t("memory.makeSheet")}
+                                            </Text>
+                                        </Pressable>
+                                    ) : null}
                                 </View>
                             ))}
                         </ScrollView>
@@ -380,7 +460,7 @@ export default function MusicTimeline() {
                                 key={preset.id}
                                 accessibilityRole="button"
                                 accessibilityLabel={t(preset.labelKey)}
-                                onPress={() => startMood(preset.id)}
+                                onPress={() => previewMood(preset.id)}
                                 style={({ pressed }) => [
                                     styles.moodChip,
                                     {
@@ -407,6 +487,61 @@ export default function MusicTimeline() {
                             </Pressable>
                         ))}
                     </View>
+                    {moodPreview ? (
+                        <View
+                            style={[
+                                styles.moodPreview,
+                                { backgroundColor: palette.surfaceFuse, borderColor: palette.divider },
+                            ]}>
+                            {moodPreview.list.slice(0, 3).map((track, i) => (
+                                <Text
+                                    key={`${track.platform}-${track.id}-${i}`}
+                                    numberOfLines={1}
+                                    style={[styles.moodPreviewTrack, { color: palette.textSecondary }]}>
+                                    {i + 1}. {track.title} · {track.artist}
+                                </Text>
+                            ))}
+                            <View style={styles.moodPreviewActions}>
+                                <Pressable
+                                    accessibilityRole="button"
+                                    onPress={() => previewMood(moodPreview.id)}
+                                    style={({ pressed }) => [
+                                        styles.moodPreviewBtn,
+                                        { borderColor: palette.divider, opacity: pressed ? 0.7 : 1 },
+                                    ]}>
+                                    <Text style={[styles.moodPreviewBtnText, { color: palette.textSecondary }]}>
+                                        {t("memory.moodRefresh")}
+                                    </Text>
+                                </Pressable>
+                                <Pressable
+                                    accessibilityRole="button"
+                                    onPress={() => startMood(moodPreview.list, true)}
+                                    style={({ pressed }) => [
+                                        styles.moodPreviewBtn,
+                                        { borderColor: palette.divider, opacity: pressed ? 0.7 : 1 },
+                                    ]}>
+                                    <Text style={[styles.moodPreviewBtnText, { color: palette.textSecondary }]}>
+                                        {t("memory.moodOnlyOne")}
+                                    </Text>
+                                </Pressable>
+                                <Pressable
+                                    accessibilityRole="button"
+                                    onPress={() => startMood(moodPreview.list)}
+                                    style={({ pressed }) => [
+                                        styles.moodPreviewBtn,
+                                        {
+                                            borderColor: palette.accent,
+                                            backgroundColor: palette.accent,
+                                            opacity: pressed ? 0.8 : 1,
+                                        },
+                                    ]}>
+                                    <Text style={[styles.moodPreviewBtnText, { color: palette.onAccent }]}>
+                                        {t("memory.moodPlayAll")}
+                                    </Text>
+                                </Pressable>
+                            </View>
+                        </View>
+                    ) : null}
                 </View>
 
                 {/* 音乐人格卡 */}
@@ -467,13 +602,46 @@ export default function MusicTimeline() {
                     </Text>
                 </Pressable>
 
-                {/* 数据总览 */}
+                {/* 数据总览：先选时间范围，再看数字 */}
+                <View style={styles.rangeRow}>
+                    {([
+                        ["all", "timeline.rangeAll"],
+                        ["week", "timeline.rangeWeek"],
+                        ["month", "timeline.rangeMonth"],
+                    ] as const).map(([key, labelKey]) => {
+                        const active = range === key;
+                        return (
+                            <Pressable
+                                key={key}
+                                accessibilityRole="button"
+                                accessibilityState={{ selected: active }}
+                                accessibilityLabel={t(labelKey)}
+                                onPress={() => setRange(key)}
+                                style={({ pressed }) => [
+                                    styles.rangeChip,
+                                    {
+                                        backgroundColor: active ? palette.accent : palette.surfaceFuse,
+                                        borderColor: active ? palette.accent : palette.divider,
+                                        opacity: pressed ? 0.8 : 1,
+                                    },
+                                ]}>
+                                <Text
+                                    style={[
+                                        styles.rangeText,
+                                        { color: active ? palette.onAccent : palette.textSecondary },
+                                    ]}>
+                                    {t(labelKey)}
+                                </Text>
+                            </Pressable>
+                        );
+                    })}
+                </View>
                 <View style={[styles.card, card]}>
                     <View style={styles.statGrid}>
                         <View style={styles.statBlock}>
                             <Text
                                 style={[styles.statValue, { color: palette.accent }]}>
-                                {formatListenDuration(stats.totalListenMs)}
+                                {formatListenDuration(rangeStats.listenMs)}
                             </Text>
                             <Text
                                 style={[
@@ -485,7 +653,7 @@ export default function MusicTimeline() {
                         </View>
                         <View style={styles.statBlock}>
                             <CountUp
-                                value={stats.totalPlayCount}
+                                value={rangeStats.playCount}
                                 color={palette.text}
                                 style={styles.statValue}
                             />
@@ -499,7 +667,7 @@ export default function MusicTimeline() {
                         </View>
                         <View style={styles.statBlock}>
                             <CountUp
-                                value={stats.uniqueTrackCount}
+                                value={rangeStats.trackCount}
                                 color={palette.text}
                                 style={styles.statValue}
                             />
@@ -1312,6 +1480,58 @@ const styles = responsiveStyles(() =>
         borderRadius: rpx(28),
         borderWidth: StyleSheet.hairlineWidth,
         padding: rpx(24),
+    },
+    moodPreview: {
+        marginTop: rpx(14),
+        borderRadius: rpx(24),
+        borderWidth: StyleSheet.hairlineWidth,
+        padding: rpx(20),
+    },
+    moodPreviewTrack: {
+        fontSize: rpx(26),
+        marginBottom: rpx(8),
+    },
+    moodPreviewActions: {
+        flexDirection: "row",
+        gap: rpx(10),
+        marginTop: rpx(10),
+    },
+    moodPreviewBtn: {
+        flexGrow: 1,
+        alignItems: "center",
+        paddingVertical: rpx(14),
+        borderRadius: rpx(999),
+        borderWidth: StyleSheet.hairlineWidth,
+    },
+    moodPreviewBtnText: {
+        fontSize: rpx(24),
+        fontWeight: "600",
+    },
+    sheetBtn: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: rpx(6),
+        marginTop: rpx(10),
+        alignSelf: "flex-start",
+    },
+    sheetBtnText: {
+        fontSize: rpx(24),
+    },
+    rangeRow: {
+        flexDirection: "row",
+        gap: rpx(12),
+        marginBottom: rpx(14),
+        paddingHorizontal: rpx(4),
+    },
+    rangeChip: {
+        paddingHorizontal: rpx(22),
+        paddingVertical: rpx(10),
+        borderRadius: rpx(999),
+        borderWidth: StyleSheet.hairlineWidth,
+    },
+    rangeText: {
+        fontSize: rpx(26),
+        fontWeight: "600",
     },
     statGrid: {
         flexDirection: "row",

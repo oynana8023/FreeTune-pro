@@ -252,6 +252,7 @@ export interface ILanguageData {
     "sheetDetail.deleteSheetContent": string; // 确定删除该歌单吗？
 
     // 历史记录相关
+    "history.empty": string; // 播放记录为空
     "history.title": string; // 历史记录
     "history.clearHistory": string; // 清除历史记录
 
@@ -890,6 +891,9 @@ export interface ILanguageData {
     "timeline.subtitle": string; // 这些数字，是你听过的每一天
     "timeline.shareA11y": string; // 复制我的听歌名片
     "timeline.personaSection": string; // 你的音乐人格
+    "timeline.rangeAll": string;
+    "timeline.rangeWeek": string;
+    "timeline.rangeMonth": string;
     "timeline.statListen": string; // 累计收听
     "timeline.statPlayCount": string; // 播放次数
     "timeline.statTracks": string; // 听过的歌
@@ -915,6 +919,15 @@ export interface ILanguageData {
     "timeline.genres": string; // 风格偏好
     "timeline.genresHint": string; // 继续听歌，慢慢认识你的口味
     "timeline.privacy": string; // 所有数据仅保存在你的设备上，不会上传
+    "memory.moodRefresh": string;
+    "memory.moodOnlyOne": string;
+    "memory.moodPlayAll": string;
+    "memory.moodStartOne": string;
+    "memory.makeSheet": string;
+    "memory.sheetTitle": string;
+    "memory.sheetCreated": string;
+    "memory.sheetEmpty": string;
+    "memory.sheetFail": string;
     "memory.todayTitle": string; // 今天，一起听了 {minutes} 分钟
     "memory.todayEmpty": string; // 今天还没开始，我一直在这儿等你
     "memory.todayDetail": string; // {count} 次播放 · 第 {days} 天相伴
