@@ -8,7 +8,8 @@ import { atom, getDefaultStore, useAtomValue } from "jotai";
  * 播放统计（"听歌时光机"的数据源）
  *
  * 记账口径：
- * - 播放次数：每次真正开始播放（trackPlayer 取流成功）记 1 次
+ * - 播放次数：每次真正开始播放（trackPlayer 取流成功）记 1 次；
+ *   首次升级时用「播放记录」里的曲目补一个保守基线（每首 1 次、时长 0，不编次数）
  * - 收听时长：由播放服务（src/service/index.ts）基于真实时钟上报，
  *   只在 State.Playing 时累加，锁屏/后台也能持续计时；
  *   本模块只负责累加、按天拆分、聚合与持久化。
@@ -201,9 +202,64 @@ function load(): IPlayStatsData {
         };
     } else {
         cache = cloneEmpty();
+        seedFromHistory();
     }
     getDefaultStore().set(playStatsAtom, cache);
     return cache;
+}
+
+/**
+ * 老版本从没接过统计（`PlayStats` 一直是死代码，没有任何调用方），所以升级上来必然是 0。
+ * 「播放记录」里至少存了听过哪些歌 —— 用它们补一个**保守基线**：
+ * 每首计 1 次、时长记 0，绝不按猜测的时长/次数编。
+ * 只做一次（写 `historySeeded` 标记），之后一切以真实播放为准。
+ */
+function seedFromHistory() {
+    if (statsStore.getBoolean("historySeeded")) {
+        return;
+    }
+    let history: IMusic.IMusicItem[] = [];
+    try {
+        const historyStore = getOrCreateMMKV("music.MusicHistory");
+        const raw = historyStore.getString("history");
+        const parsed = raw ? safeParse(raw) : null;
+        if (Array.isArray(parsed)) {
+            history = parsed as IMusic.IMusicItem[];
+        }
+    } catch {
+        history = [];
+    }
+    statsStore.set("historySeeded", true);
+    if (!history.length) {
+        return;
+    }
+    const now = Date.now();
+    history.forEach(item => {
+        if (!item || !item.id) return;
+        const key = entryKey(item);
+        if (cache.playedTrackKeys.includes(key)) return;
+        cache.entries.push({
+            key,
+            platform: item.platform ?? "local",
+            id: item.id,
+            title: item.title ?? "",
+            artist: item.artist,
+            artwork: item.artwork,
+            playCount: 1,
+            listenMs: 0,
+            lastPlayedAt: now,
+        });
+        cache.playedTrackKeys.push(key);
+        cache.totalPlayCount += 1;
+    });
+    cache.uniqueTrackCount = cache.playedTrackKeys.length;
+    cache.firstPlayedAt = now;
+    cache.lastPlayedAt = now;
+    cache.entries.sort((a, b) => b.playCount - a.playCount);
+    if (cache.entries.length > MAX_ENTRIES) {
+        cache.entries.length = MAX_ENTRIES;
+    }
+    flush();
 }
 
 // 模块加载即读取磁盘数据到 atom，保证任意页面首次进入就能看到历史统计
@@ -361,6 +417,8 @@ const PlayStats = {
         flush();
     },
 };
+
+export { PlayStats };
 
 export function usePlayStats(): IPlayStatsData {
     // load() 已在模块加载时执行；保险起见首次订阅时再确保一次

@@ -6,6 +6,7 @@
  */
 import { AppState, type AppStateStatus } from 'react-native';
 
+import { PlayStats } from '@/ft/core/playStats';
 import { describeMedia, sessionLog } from '@/core/sessionLog';
 import { delay } from '@/infra/timer';
 import {
@@ -117,6 +118,14 @@ export class Player implements IPlayer {
     readonly #startedListeners = new Set<(item: MusicItem) => void>();
     readonly #stateListeners = new Set<(state: PlaybackState) => void>();
     readonly #progressListeners = new Set<(progress: Progress) => void>();
+    /**
+     * 统计用的「上一条进度位置」。
+     * 与 #lastSavedPosition（落盘 checkpoint）分开：统计要每一小步都算增量，
+     * 落盘只在每 5 秒/暂停时写，混用会把中间进度算丢。
+     */
+    #statsLastPosition = 0;
+    /** 这首是否已经记过一次「播放次数」，切歌时复位 */
+    #statsPlayedKey = '';
     readonly #errorListeners = new Set<(error: PlayerError) => void>();
     readonly #pauseAfterCurrentListeners = new Set<
         (enabled: boolean) => void
@@ -669,6 +678,8 @@ export class Player implements IPlayer {
         this.#currentMusic = item;
         this.#embeddedArtworkUri = null;
         this.#lastPosition = 0;
+        this.#statsLastPosition = 0;
+        this.#statsPlayedKey = '';
         publishCurrentMusic(item); // 进度镜像立即归零，否则切歌瞬间 UI 仍显示上一首位置，直到下个 onProgress
         // 时长基准跟随新曲（等引擎 tick 补真实值）；用规范化落盘值同步镜像与基准
         const nextDuration = this.#session.saveDuration(item?.duration ?? 0);
@@ -692,6 +703,20 @@ export class Player implements IPlayer {
 
     #handlePlaybackStarted = (item: MusicItem): void => {
         this.#startedListeners.forEach(cb => cb(item));
+        /*
+         * 听歌时光机的「播放次数」在这里记：只有码流真正起来了才算一次，
+         * 点播失败、试听降级重播、预加载都不该重复计数。
+         * 同一首在「暂停→继续」时原生不会重发 started，因此这里天然不会多记。
+         */
+        try {
+            const key = mediaKey(item);
+            if (key !== this.#statsPlayedKey) {
+                this.#statsPlayedKey = key;
+                PlayStats.recordPlay(item);
+            }
+        } catch {
+            // 统计失败绝不能连累播放
+        }
         // 真正开播后异步补充显示信息（封面 / 歌手 / 专辑等），失败不影响播放
         this.#enrichNowPlaying(item);
     };
@@ -736,6 +761,24 @@ export class Player implements IPlayer {
     #handleProgress = (progress: Progress): void => {
         this.#lastPosition = progress.position;
         this.#checkTrialSource(progress);
+        /*
+         * 收听时长：只在实际 Playing 时按「位置增量」累加（原生会按 0.5s 左右 tick）。
+         * 用增量而不是墙钟，是因为暂停/缓冲期间位置不动，墙钟会把等待也算进去。
+         * 单次增量 >5s 视为拖动/跳转，整段跳过不记（否则拖一下进度条就白送几分钟）。
+         */
+        try {
+            const delta = progress.position - this.#statsLastPosition;
+            if (
+                delta > 0 &&
+                delta <= 5 &&
+                readPlaybackState() === PlaybackState.Playing
+            ) {
+                PlayStats.addListenTime(delta * 1000, this.#currentMusic);
+            }
+        } catch {
+            // 同上：统计不能影响播放
+        }
+        this.#statsLastPosition = progress.position;
         // 时长首次已知 / 变化时落盘：恢复暂停态没有 tick，靠它显示正确总时长（每曲一次，值不变不重复写）
         if (
             progress.duration > 0 &&
