@@ -23,7 +23,15 @@ import { MAX_CONTENT_WIDTH } from "@ft/tokens/uiTokens";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import Toast from "@ft/utils/toast";
 import React, { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import {
+    ActivityIndicator,
+    KeyboardAvoidingView,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    TextInput,
+    View,
+} from "react-native";
 
 import { useCurrentMusic, useProgress } from "@/compat/trackPlayer";
 import { lyric } from "@/core/lyric";
@@ -210,7 +218,7 @@ export default function LyricEditorPage() {
         styles.input,
         {
             color: palette.text,
-            backgroundColor: palette.surface,
+            backgroundColor: palette.surfaceMuted,
             borderColor: palette.divider,
         },
     ];
@@ -247,6 +255,9 @@ export default function LyricEditorPage() {
                 {t("lyricEditor.title")}
             </AppBar>
 
+            {/* edge-to-edge 下 adjustResize 失效，输入区自己让出键盘高度，
+                否则多行歌词编辑器整块被键盘压住 */}
+            <KeyboardAvoidingView behavior="padding" style={globalStyle.fwflex1}>
             <View style={styles.wrapper}>
                 <View style={styles.titleRow}>
                     <ThemeText numberOfLines={1} style={[styles.songTitle, { color: palette.text }]}>
@@ -354,6 +365,7 @@ export default function LyricEditorPage() {
                     </Pressable>
                 </View>
             </View>
+            </KeyboardAvoidingView>
         </VerticalSafeAreaView>
     );
 }

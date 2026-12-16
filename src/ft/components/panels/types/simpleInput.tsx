@@ -2,8 +2,8 @@
 import ThemeText from "@ft/base/themeText";
 import PanelBase from "@ft/components/panels/base/panelBase";
 import PanelHeader from "@ft/components/panels/base/panelHeader";
-import useColors from "@ft/hooks/useColors";
 import { useI18N } from "@ft/i18n";
+import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import { APP_FONT_FAMILY } from "@ft/tokens/font";
 import { fontSizeConst } from "@ft/tokens/uiConst";
 import rpx, { vmax , responsiveStyles } from "@ft/utils/rpx";
@@ -36,10 +36,11 @@ export default function SimpleInput(props: ISimpleInputProps) {
     } = props;
 
     const [input, setInput] = useState("");
-    const colors = useColors();
+    const palette = useConceptPalette();
 
-    // 有 hints（如导入歌单的长链接说明）时抬高面板，给输入与说明留足空间
-    const panelHeight = hints && hints.length ? vmax(62) : vmax(34);
+    // 键盘弹起时 PanelBase 会把面板抬到键盘上方并限高，这里只负责「没键盘时」的舒展高度。
+    // 34vmax 时代输入框 + 提示条挤在一起，像一张贴纸；统一抬到 46vmax 起。
+    const panelHeight = hints && hints.length ? vmax(66) : vmax(46);
 
     return (
         <PanelBase
@@ -74,12 +75,13 @@ export default function SimpleInput(props: ISimpleInputProps) {
                         style={[
                             style.input,
                             {
-                                color: colors.text,
-                                backgroundColor: colors.placeholder,
+                                color: palette.text,
+                                backgroundColor: palette.surfaceMuted,
+                                borderColor: palette.divider,
                                 fontFamily: APP_FONT_FAMILY,
                             },
                         ]}
-                        placeholderTextColor={colors.textSecondary}
+                        placeholderTextColor={palette.textTertiary}
                         placeholder={placeholder ?? ""}
                         maxLength={maxLength}
                     />
@@ -125,6 +127,7 @@ const style = responsiveStyles(() =>
         marginBottom: rpx(8),
         minHeight: rpx(88),
         borderRadius: rpx(20),
+        borderWidth: StyleSheet.hairlineWidth,
         fontSize: fontSizeConst.content,
         lineHeight: fontSizeConst.content * 1.5,
         paddingHorizontal: rpx(20),

@@ -1,7 +1,7 @@
 import PanelBase from "@ft/components/panels/base/panelBase";
 import PanelHeader from "@ft/components/panels/base/panelHeader";
-import useColors from "@ft/hooks/useColors";
 import { useI18N } from "@ft/i18n";
+import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import { APP_FONT_FAMILY } from "@ft/tokens/font";
 import { fontSizeConst } from "@ft/tokens/uiConst";
 import { errorLog } from "@ft/utils/log";
@@ -30,11 +30,11 @@ export default function CreateMusicSheet(props: ICreateMusicSheetProps) {
     const [input, setInput] = useState("");
     // 提交中禁止再次点击「确认」：addSheet 是异步的，连点会建出两个同名歌单
     const [submitting, setSubmitting] = useState(false);
-    const colors = useColors();
+    const palette = useConceptPalette();
 
     return (
         <PanelBase
-            height={vmax(30)}
+            height={vmax(46)}
             keyboardAvoidBehavior="height"
             renderBody={() => (
                 <>
@@ -76,12 +76,13 @@ export default function CreateMusicSheet(props: ICreateMusicSheetProps) {
                         style={[
                             style.input,
                             {
-                                color: colors.text,
-                                backgroundColor: colors.placeholder,
+                                color: palette.text,
+                                backgroundColor: palette.surfaceMuted,
+                                borderColor: palette.divider,
                                 fontFamily: APP_FONT_FAMILY,
                             },
                         ]}
-                        placeholderTextColor={colors.textSecondary}
+                        placeholderTextColor={palette.textTertiary}
                         placeholder={defaultName}
                         maxLength={200}
                     />

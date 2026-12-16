@@ -24,6 +24,8 @@ export interface IConceptPalette {
     surface: string;
     /** 玻璃卡片（半透明白） */
     surfaceGlass: string;
+    /** 面板 / 弹窗底（比纯白更贴暖阳，避免底部弹层像一张白纸） */
+    surfacePanel: string;
     /** 融合型卡片底（半透明，透出暖阳底色，避免纯白框突兀） */
     surfaceFuse: string;
     /** 次级底色（列表 hover / 占位） */
@@ -77,6 +79,7 @@ export const conceptLight: IConceptPalette = {
     gradient: ["#FBE3C6", "#FDF2E3", "#FBF6EF"],
     banner: ["#7FB4C7", "#EFA989", "#F6C9A0", "#FBE3C6"],
     surface: "#FFFFFF",
+    surfacePanel: "#FBF3E8",
     surfaceGlass: "rgba(255,255,255,0.78)",
     surfaceFuse: "rgba(255,255,255,0.42)",
     surfaceMuted: "#F7EDE1",
@@ -114,6 +117,7 @@ export const conceptDark: IConceptPalette = {
     gradient: ["#3A2A22", "#2C211B", "#211915"],
     banner: ["#4A3B52", "#A85F63", "#E08A5C", "#F0B078"],
     surface: "#322720",
+    surfacePanel: "#382B23",
     surfaceGlass: "rgba(50,39,32,0.82)",
     surfaceFuse: "rgba(255,255,255,0.06)",
     surfaceMuted: "#3A2D25",
@@ -168,6 +172,7 @@ function derivePalette(
         ...base,
         gradient: [mixWithBg(0.86), mixWithBg(0.94), bg],
         surface,
+        surfacePanel: Color(surface).mix(Color(bg), 0.06).hex(),
         surfaceGlass: Color(surface).alpha(0.82).toString(),
         surfaceFuse: Color(surface).alpha(0.42).toString(),
         surfaceMuted: Color(text).alpha(0.06).toString(),

@@ -3,12 +3,12 @@ import ListItem from "@ft/base/listItem";
 import ThemeText from "@ft/base/themeText";
 import PanelBase from "@ft/components/panels/base/panelBase";
 import PanelHeader from "@ft/components/panels/base/panelHeader";
-import useColors from "@ft/hooks/useColors";
 import { useI18N } from "@ft/i18n";
+import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import globalStyle from "@ft/tokens/globalStyle";
 import rpx, { vmax , responsiveStyles } from "@ft/utils/rpx";
 import React, { useRef } from "react";
-import { KeyboardAvoidingView, StyleSheet } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
 
 import { hidePanel } from "../usePanel";
@@ -26,7 +26,7 @@ export default function SetUserVariables(props: IUserVariablesProps) {
     const { t } = useI18N();
     const { onOk, onCancel, variables, initValues = {}, title } = props;
 
-    const colors = useColors();
+    const palette = useConceptPalette();
 
     const resultRef = useRef({ ...initValues });
 
@@ -47,9 +47,7 @@ export default function SetUserVariables(props: IUserVariablesProps) {
                             onOk(resultRef.current, hidePanel);
                         }}
                     />
-                    <KeyboardAvoidingView
-                        behavior="padding"
-                        style={globalStyle.flex1}>
+                    <View style={globalStyle.flex1}>
                         <ScrollView
                             contentContainerStyle={{
                                 paddingBottom: vmax(20),
@@ -74,7 +72,7 @@ export default function SetUserVariables(props: IUserVariablesProps) {
                                             styles.input,
                                             {
                                                 backgroundColor:
-                                                    colors.placeholder,
+                                                    palette.surfaceMuted,
                                             },
                                         ]}
                                         placeholder={it.hint}
@@ -82,7 +80,7 @@ export default function SetUserVariables(props: IUserVariablesProps) {
                                 </ListItem>
                             ))}
                         </ScrollView>
-                    </KeyboardAvoidingView>
+                    </View>
                 </>
             )}
         />

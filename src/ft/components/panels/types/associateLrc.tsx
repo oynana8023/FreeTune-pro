@@ -4,6 +4,7 @@ import lyricManager from "@ft/core/lyricManager";
 import mediaCache from "@ft/core/mediaCache";
 import useColors from "@ft/hooks/useColors";
 import { useI18N } from "@ft/i18n";
+import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import { APP_FONT_FAMILY } from "@ft/tokens/font";
 import { fontSizeConst } from "@ft/tokens/uiConst";
 import { errorLog } from "@ft/utils/log";
@@ -27,12 +28,13 @@ export default function AssociateLrc(props: INewMusicSheetProps) {
 
     const [input, setInput] = useState("");
     const colors = useColors();
+    const palette = useConceptPalette();
     const { t } = useI18N();
 
     return (
         <PanelBase
             keyboardAvoidBehavior="height"
-            height={vmax(30)}
+            height={vmax(46)}
             renderBody={() => (
                 <>
                     <PanelHeader
@@ -85,11 +87,11 @@ export default function AssociateLrc(props: INewMusicSheetProps) {
                             style.input,
                             {
                                 color: colors.text,
-                                backgroundColor: colors.placeholder,
+                                backgroundColor: palette.surfaceMuted,
                                 fontFamily: APP_FONT_FAMILY,
                             },
                         ]}
-                        placeholderTextColor={colors.textSecondary}
+                        placeholderTextColor={palette.textTertiary}
                         placeholder={t("panel.associateLrc.inputPlaceholder")}
                         maxLength={80}
                     />

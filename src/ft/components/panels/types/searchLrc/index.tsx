@@ -4,6 +4,7 @@ import PanelBase from "@ft/components/panels/base/panelBase";
 import TabLabel from "@ft/components/tabLabel";
 import useColors from "@ft/hooks/useColors";
 import { useI18N } from "@ft/i18n";
+import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import { APP_FONT_FAMILY } from "@ft/tokens/font";
 import globalStyle from "@ft/tokens/globalStyle";
 import { fontSizeConst } from "@ft/tokens/uiConst";
@@ -30,6 +31,7 @@ export default function SearchLrc(props: INewMusicSheetProps) {
         musicItem?.alias ?? musicItem?.title ?? "",
     );
     const colors = useColors();
+    const palette = useConceptPalette();
     const { t } = useI18N();
 
     const searchLrc = useSearchLrc();
@@ -61,11 +63,11 @@ export default function SearchLrc(props: INewMusicSheetProps) {
                                 style.input,
                                 {
                                     color: colors.text,
-                                    backgroundColor: colors.placeholder,
+                                    backgroundColor: palette.surfaceMuted,
                                     fontFamily: APP_FONT_FAMILY,
                                 },
                             ]}
-                            placeholderTextColor={colors.textSecondary}
+                            placeholderTextColor={palette.textTertiary}
                             placeholder={t("panel.searchLrc.inputPlaceholder")}
                             maxLength={80}
                         />

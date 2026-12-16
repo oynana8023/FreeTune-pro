@@ -6,9 +6,10 @@ import { timingConfig } from "@ft/tokens/commonConst";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import { fontSizeConst } from "@ft/tokens/uiConst";
 import rpx, { vh, vw , responsiveStyles } from "@ft/utils/rpx";
-import React, { ReactNode, useEffect, useMemo, useRef } from "react";
+import React, { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
     BackHandler,
+    Keyboard,
     NativeEventSubscription,
     StyleProp,
     StyleSheet,
@@ -33,9 +34,11 @@ function Dialog(props: IDialogProps) {
     const { children, onDismiss } = props;
 
     const sharedShowValue = useSharedValue(0);
-    const colors = useColors();
     const palette = useConceptPalette();
     const backHandlerRef = useRef<NativeEventSubscription | undefined>(undefined);
+    // 带输入框的对话框（定时关闭、插件订阅）同样会被键盘盖住下半截：
+    // 居中卡片按键盘高度的一半上移，保证输入框和按钮都在键盘之上。
+    const [keyboardHeight, setKeyboardHeight] = useState(0);
     const orientation = useOrientation();
 
     // 对话框宽度
@@ -65,7 +68,15 @@ function Dialog(props: IDialogProps) {
             },
         );
 
+        const showSub = Keyboard.addListener("keyboardDidShow", e =>
+            setKeyboardHeight(e.endCoordinates?.height ?? 0),
+        );
+        const hideSub = Keyboard.addListener("keyboardDidHide", () =>
+            setKeyboardHeight(0),
+        );
         return () => {
+            showSub.remove();
+            hideSub.remove();
             sharedShowValue.value = 0;
             if (backHandlerRef.current) {
                 backHandlerRef.current?.remove();
@@ -115,10 +126,13 @@ function Dialog(props: IDialogProps) {
                     styles.dialogContainer,
                     dialogContainerStyle,
                     containerStyle,
+                    keyboardHeight > 0
+                        ? { transform: [{ translateY: -keyboardHeight / 2 }] }
+                        : null,
                     scaleAnimationStyle,
                     {
-                        backgroundColor: colors.backdrop,
-                        shadowColor: colors.shadow,
+                        backgroundColor: palette.surfacePanel,
+                        shadowColor: palette.shadow,
                     },
                 ]}>
                 {children}

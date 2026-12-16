@@ -2,6 +2,7 @@ import Input from "@ft/base/input";
 import ThemeText from "@ft/base/themeText";
 import useColors from "@ft/hooks/useColors";
 import { useI18N } from "@ft/i18n";
+import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -34,13 +35,14 @@ export default function SubscribePluginDialog(
     const [url, setUrl] = useState(subscribeItem?.url ?? "");
 
     const colors = useColors();
+    const palette = useConceptPalette();
     const { t } = useI18N();
 
 
     const inputStyles = {
-        backgroundColor: colors.card,
-        borderColor: colors.divider,
-        color: colors.text,
+        backgroundColor: palette.surfaceMuted,
+        borderColor: palette.divider,
+        color: palette.text,
     };
 
     const containerStyles = {
@@ -55,7 +57,7 @@ export default function SubscribePluginDialog(
                     <View style={style.labelContainer}>
                         <ThemeText style={style.label}>{t("common.name")}</ThemeText>
                     </View>
-                    <View style={[style.inputContainer, { borderColor: colors.divider, backgroundColor: colors.card }]}>
+                    <View style={[style.inputContainer, { borderColor: palette.divider, backgroundColor: palette.surfaceMuted }]}>
                         <Input
                             hasHorizontalPadding={false}
                             style={[style.textInput, inputStyles]}
@@ -64,7 +66,7 @@ export default function SubscribePluginDialog(
                                 setName(text);
                             }}
                             placeholder={t("common.name")}
-                            placeholderTextColor={colors.textSecondary}
+                            placeholderTextColor={palette.textTertiary}
                         />
                     </View>
                 </View>
@@ -73,7 +75,7 @@ export default function SubscribePluginDialog(
                     <View style={style.labelContainer}>
                         <ThemeText style={style.label}>URL</ThemeText>
                     </View>
-                    <View style={[style.inputContainer, { borderColor: colors.divider, backgroundColor: colors.card }]}>
+                    <View style={[style.inputContainer, { borderColor: palette.divider, backgroundColor: palette.surfaceMuted }]}>
                         <Input
                             hasHorizontalPadding={false}
                             style={[style.textInput, inputStyles]}

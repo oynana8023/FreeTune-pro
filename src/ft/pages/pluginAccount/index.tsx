@@ -19,6 +19,7 @@ import Toast from "@ft/utils/toast";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     ActivityIndicator,
+    KeyboardAvoidingView,
     Pressable,
     ScrollView,
     StyleSheet,
@@ -380,8 +381,12 @@ export default function PluginAccount() {
             <StatusBar />
             <ConceptBackground />
             <AppBar>{plugin?.name ?? platform}</AppBar>
+            {/* 设置页类页面：cookie 输入框在卡片底部，键盘弹起时用 padding 缩小视口，
+                让 ScrollView 把焦点输入框滚到键盘上方（面板走 PanelBase 的位移方案）。 */}
+            <KeyboardAvoidingView behavior="padding" style={style.scroll}>
             <ScrollView
                 style={style.scroll}
+                keyboardShouldPersistTaps="handled"
                 contentContainerStyle={style.scrollContent}>
                 <View style={[style.card, { backgroundColor: palette.surface }]}>
                     <ThemeText style={style.cardTitle}>
@@ -449,7 +454,12 @@ export default function PluginAccount() {
                                       key={item.key}
                                       style={[
                                           style.input,
-                                          { color: palette.text },
+                                          {
+                                              color: palette.text,
+                                              backgroundColor:
+                                                  palette.surfaceMuted,
+                                              borderColor: palette.divider,
+                                          },
                                       ]}
                                       value={cookieDraft[item.key!] ?? ""}
                                       onChangeText={text =>
@@ -552,6 +562,7 @@ export default function PluginAccount() {
                     }
                 </ThemeText>
             </ScrollView>
+            </KeyboardAvoidingView>
         </VerticalSafeAreaView>
     );
 }

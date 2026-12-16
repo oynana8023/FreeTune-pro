@@ -8,7 +8,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
     BackHandler,
     DeviceEventEmitter,
-    KeyboardAvoidingView,
+    Keyboard,
     NativeEventSubscription,
     Pressable,
     StyleSheet,
@@ -43,16 +43,20 @@ interface IPanelBaseProps {
 }
 
 export default function (props: IPanelBaseProps) {
-    const {
-        height = vh(60),
-        renderBody,
-        keyboardAvoidBehavior,
-        positionMethod = "bottom",
-    } = props;
+    const { height = vh(60), renderBody, positionMethod = "bottom" } = props;
     const snapPoint = useSharedValue(0);
 
     const palette = useConceptPalette();
     const [loading, setLoading] = useState(true); // 是否处于弹出状态
+    /**
+     * 键盘高度。
+     *
+     * 为什么不用 KeyboardAvoidingView：面板主体是 absolute 定位，KAV 拿不到内容尺寸，
+     * 在 edge-to-edge 的 Android 15 上 adjustResize 又不生效，结果输入框被键盘直接盖住
+     * （导入歌单/新建歌单/歌词搜索都复现）。这里改成自己听键盘事件，用位移 + 限高兜住。
+     */
+    const [keyboardHeight, setKeyboardHeight] = useState(0);
+    const keyboardOffset = useSharedValue(0);
     const timerRef = useRef<any | undefined>(undefined);
     const safeAreaInsets = useSafeAreaInsets();
     const orientation = useOrientation();
@@ -117,6 +121,22 @@ export default function (props: IPanelBaseProps) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    useEffect(() => {
+        const showSub = Keyboard.addListener("keyboardDidShow", e => {
+            const kbHeight = e.endCoordinates?.height ?? 0;
+            setKeyboardHeight(kbHeight);
+            keyboardOffset.value = withTiming(kbHeight, timingConfig);
+        });
+        const hideSub = Keyboard.addListener("keyboardDidHide", () => {
+            setKeyboardHeight(0);
+            keyboardOffset.value = withTiming(0, timingConfig);
+        });
+        return () => {
+            showSub.remove();
+            hideSub.remove();
+        };
+    }, [keyboardOffset]);
+
     const maskAnimated = useAnimatedStyle(() => {
         return {
             opacity: snapPoint.value * 0.5,
@@ -128,14 +148,16 @@ export default function (props: IPanelBaseProps) {
             transform: [
                 orientation === "vertical"
                     ? {
-                        translateY: (1 - snapPoint.value) * useAnimatedBase,
+                        translateY:
+                            (1 - snapPoint.value) * useAnimatedBase -
+                            (positionMethod === "bottom" ? keyboardOffset.value : 0),
                     }
                     : {
                         translateX: (1 - snapPoint.value) * useAnimatedBase,
                     },
             ],
         };
-    }, [orientation]);
+    }, [orientation, positionMethod]);
 
     const mountPanel = useCallback(() => {
         setLoading(false);
@@ -188,18 +210,30 @@ export default function (props: IPanelBaseProps) {
                                 safeAreaInsets.bottom
                               : undefined,
                     bottom: positionMethod === "bottom" ? 0 : undefined,
-                    height,
+                    height:
+                        positionMethod === "bottom" && keyboardHeight > 0
+                            ? Math.min(
+                                  height,
+                                  NativeUtils.getWindowDimensions().height -
+                                      keyboardHeight -
+                                      safeAreaInsets.top,
+                              )
+                            : height,
+                    // 顶部面板（歌词搜索）位置不动，用内边距把内容压到键盘上方
+                    paddingBottom:
+                        positionMethod === "top" ? keyboardHeight : 0,
                 },
             isWide ? style.wrapperWide : null,
-            { backgroundColor: palette.surface },
+            { backgroundColor: palette.surfacePanel },
         ],
         [
             orientation,
             safeAreaInsets,
             positionMethod,
             height,
-            palette.surface,
+            palette.surfacePanel,
             isWide,
+            keyboardHeight,
         ],
     );
 
@@ -229,15 +263,7 @@ export default function (props: IPanelBaseProps) {
                     ]}
                 />
             </Pressable>
-            {keyboardAvoidBehavior === "none" ? (
-                panelBody
-            ) : (
-                <KeyboardAvoidingView
-                    style={style.kbContainer}
-                    behavior={keyboardAvoidBehavior || "position"}>
-                    {panelBody}
-                </KeyboardAvoidingView>
-            )}
+            {panelBody}
         </>
     );
 }
@@ -276,9 +302,6 @@ const style = responsiveStyles(() =>
         maxWidth: PANEL_MAX_WIDTH,
         borderTopLeftRadius: rpx(28),
         borderTopRightRadius: rpx(28),
-    },
-    kbContainer: {
-        zIndex: 15010,
     },
     }),
 );

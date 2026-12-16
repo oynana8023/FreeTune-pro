@@ -2,6 +2,7 @@ import Input from "@ft/base/input";
 import ThemeText from "@ft/base/themeText";
 import useColors from "@ft/hooks/useColors";
 import { useI18N } from "@ft/i18n";
+import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import Toast from "@ft/utils/toast";
 import React, { useState } from "react";
@@ -24,6 +25,7 @@ export default function SetScheduleCloseTimeDialog(
     const [timeInput, setTimeInput] = useState("");
     
     const colors = useColors();
+    const palette = useConceptPalette();
     const { t } = useI18N();
 
     // Get last custom time as placeholder
@@ -53,9 +55,9 @@ export default function SetScheduleCloseTimeDialog(
     };
 
     const inputStyles = {
-        backgroundColor: colors.card,
-        borderColor: colors.divider,
-        color: colors.text,
+        backgroundColor: palette.surfaceMuted,
+        borderColor: palette.divider,
+        color: palette.text,
     };
 
     const containerStyles = {
@@ -68,7 +70,7 @@ export default function SetScheduleCloseTimeDialog(
             <Dialog.Content style={[style.dialogContent, containerStyles]}>
                 <View style={style.inputSection}>
                     <View style={style.inputRow}>
-                        <View style={[style.inputContainer, { borderColor: colors.divider, backgroundColor: colors.card }]}>
+                        <View style={[style.inputContainer, { borderColor: palette.divider, backgroundColor: palette.surfaceMuted }]}>
                             <Input
                                 hasHorizontalPadding={false}
                                 style={[style.textInput, inputStyles]}
@@ -82,7 +84,7 @@ export default function SetScheduleCloseTimeDialog(
                                     }
                                 }}
                                 placeholder={placeholder || t("dialog.setScheduleCloseTime.placeholder")}
-                                placeholderTextColor={colors.textSecondary}
+                                placeholderTextColor={palette.textTertiary}
                                 keyboardType="numeric"
                                 maxLength={3}
                             />
