@@ -644,6 +644,7 @@ function explainNoSource(state) {
     const s = state || {};
     if (s.kgErr) parts.push(`酷狗回「${String(s.kgErr).slice(0, 60)}」`);
     if (s.reason === "locked") parts.push("网易云有这首但要会员或无版权");
+    else if (s.reason === "trial") parts.push("网易云只给 30 秒试听（要会员）");
     else if (s.reason === "notfound") parts.push("网易云没搜到同一首（未收录）");
     else if (s.reason === "error") parts.push("网易云接口异常");
     return parts.length ? parts.join(" · ") : "两家都没有原声";
@@ -663,13 +664,19 @@ async function resolveMediaSource(musicItem, quality) {
      * 前缀已经是网易云就直接取链，跳过酷狗搜索。
      */
     const idPrefixHit = /^netease:(\d+)$/.exec(String((musicItem && musicItem.id) || ""));
-    if (idPrefixHit) {
-        const ne = await neUrlById(idPrefixHit[1], quality, undefined, state);
-        if (ne) return ne;
-        throw fail("这首歌网易云没给原声");
-    }
-    if (musicItem && musicItem.neId) {
-        const ne = await neUrlById(String(musicItem.neId), quality, undefined, state);
+    if (idPrefixHit || (musicItem && musicItem.neId)) {
+        /*
+         * 网易云来的曲目：先问已登录的酷狗概念版有没有同一首完整版，再回网易云。
+         * 原因很实际——网易云对会员曲只回 30 秒试听，而酷狗概念版登录后往往能直接给完整链；
+         * 以前这里直接走网易云，等于把「换完整源」的机会白白跳过。
+         * 没登录态就跳过这一步（酷狗取链本来就要求登录，问了也只是白等一个超时）。
+         */
+        if (userCookie().token) {
+            const byKugou = await kgPlaybackBySearch(musicItem, quality).catch(() => null);
+            if (byKugou && byKugou.url) return byKugou;
+        }
+        const neId = idPrefixHit ? idPrefixHit[1] : String(musicItem.neId);
+        const ne = await neUrlById(neId, quality, undefined, state, Number(musicItem.duration) || 0);
         if (ne) return ne;
         throw fail("这首歌网易云没给原声");
     }
@@ -686,8 +693,12 @@ async function resolveMediaSource(musicItem, quality) {
         if (alt) {
             return alt;
         }
+        const why =
+            state.reason === "trial"
+                ? "网易云对这首只给 30 秒试听"
+                : "这家暂时没给完整源";
         throw new Error(
-            "[kugou-lite] 插件还没收到登录态：请到 设置→酷狗概念版 点一次“重新推送登录态”",
+            `[kugou-lite] 拿不到完整版：${why}；请到 设置→酷狗概念版 点一次“重新推送登录态”再试`,
         );
     }
     const hash = String(rawHash).toUpperCase();
@@ -1136,7 +1147,35 @@ async function neMetingUrl(id) {
  * 上层要把「没收录」「有但要会员」「接口异常」三种情况说给用户听，
  * 以前一律返回 null，用户只看到一句「没有原声」，其实该做的事完全不同。
  */
-async function neUrlById(id, quality, artwork, state) {
+
+/**
+ * 这条链是不是「只给了片段」。
+ * 判据：声明时长 ≥90s 时，按 64kbps（8000 字节/秒）估算字节下限，
+ * 实际体积远小于它 = 试听片段（VIP 曲普遍只回 ~30 秒）。
+ * 拿不到体积（HEAD 不支持 / chunked）时按「不确定」放行，不误杀。
+ */
+async function isTrialUrl(url, declaredSec) {
+    const want = Number(declaredSec) >= 90 ? Number(declaredSec) * 8000 : 0;
+    if (!url || !want) return false;
+    try {
+        const res = await axios({
+            url,
+            method: "HEAD",
+            headers: { "User-Agent": NE_UA, Referer: `${NE_BASE}/` },
+            maxRedirects: 5,
+            timeout: 6000,
+            validateStatus: () => true,
+        });
+        const size = Number(
+            (res.headers && (res.headers["content-length"] || res.headers["Content-Length"])) || 0,
+        );
+        return size > 0 && size < want;
+    } catch (e) {
+        return false;
+    }
+}
+
+async function neUrlById(id, quality, artwork, state, declaredSec = 0) {
     const mark = r => {
         if (state && !state.reason) state.reason = r;
         return null;
@@ -1162,6 +1201,16 @@ async function neUrlById(id, quality, artwork, state) {
                 (res.headers && (res.headers["content-length"] || res.headers["Content-Length"])) || 0,
             );
             // 官方外链对 VIP/无版权曲回 200 + 几百字节的错误页，必须看体积，别把假链接交给播放器
+            /*
+             * 试听识别：VIP 曲的外链是「30 秒片段」，体积正常、状态 200，光看 50KB 门槛会把它当完整版。
+             * 用声明时长估个下限（64kbps ≈ 8000 字节/秒）：远小于它 = 只给了片段。
+             * 宁可判失败交给下一级，也不能把 30 秒当成「已换到完整源」骗上层。
+             */
+            const expectBytes = Number(declaredSec) >= 90 ? Number(declaredSec) * 8000 : 0;
+            if (expectBytes && size > 0 && size < expectBytes) {
+                if (state) state.reason = "trial";
+                return null;
+            }
             if (resolved && !/\/404$/.test(resolved) && size > 50000) {
                 return {
                     url: resolved,
@@ -1179,6 +1228,10 @@ async function neUrlById(id, quality, artwork, state) {
         }
         const meting = await neMetingUrl(id);
         if (meting) {
+            // 第三方解析回的也是同一份 CDN 音频：体积不够就是碎片，不能当完整源
+            if (await isTrialUrl(meting, declaredSec)) {
+                return mark("trial");
+            }
             return {
                 url: meting,
                 headers: { "User-Agent": NE_UA, Referer: `${NE_BASE}/` },
@@ -1210,7 +1263,7 @@ async function neFallbackSource(item, quality, state) {
             return null;
         }
         if (state) state.reason = undefined;
-        return await neUrlById(hit.id, quality, neHitArtwork(hit), state);
+        return await neUrlById(hit.id, quality, neHitArtwork(hit), state, Number(item.duration) || 0);
     } catch (e) {
         if (state) state.reason = "error";
         return null;
@@ -3240,9 +3293,9 @@ async function importMusicSheet(urlLike) {
 
 module.exports = {
     platform: "kugou-lite",
-    version: "3.5.1",
+    version: "3.5.2",
     author: "FreeTune",
-    description: "夏风Pro 3.5.1（歌词修复 + 导入导出 + 歌词搜索）：修正酷狗歌词候选 song/singer 颠倒导致的「永远没词」；新增分享链导入、歌单导出、按关键词搜歌词",
+    description: "夏风Pro 3.5.2（歌词修复 + 导入导出 + 歌词搜索）：修正酷狗歌词候选 song/singer 颠倒导致的「永远没词」；新增分享链导入、歌单导出、按关键词搜歌词",
     defaultSearchType: "music",
     supportedSearchType: ["music", "album", "artist", "sheet", "mv", "lyric"],
     // 协议 v2：声明本包里的"平台"及各平台具备的能力。

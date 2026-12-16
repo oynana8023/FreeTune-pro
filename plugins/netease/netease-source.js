@@ -229,7 +229,7 @@ async function albumFull(id) {
 
 module.exports = {
     platform: PLATFORM,
-    version: "1.1.1",
+    version: "1.1.2",
     name: "网易云音源（夏风分包）",
     author: "夏风Pro",
     description:
@@ -384,12 +384,24 @@ module.exports = {
                 "AUTH_REQUIRED",
             );
         }
+        // freeTrialInfo 非空 = 上游只给了试听片段（约 30 秒）。照协议仍把链交出去让播放器能出声，
+        // 但明确打上 trial 标记：上层据此知道「这不是完整源」，别再当成换源成功。
+        const trial = row.freeTrialInfo || null;
         return {
             url: String(row.url).replace(/^http:/, "https:"),
             headers: { "User-Agent": UA, Referer: `${API}/` },
             quality: br >= 320000 ? "high" : "standard",
             size: row.size || undefined,
             maxAge: row.expi || 300,
+            ...(trial
+                ? {
+                      trial: true,
+                      trialSeconds: Math.max(
+                          0,
+                          Number(trial.end || 0) - Number(trial.start || 0),
+                      ) || 30,
+                  }
+                : {}),
         };
     },
 

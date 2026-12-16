@@ -6,7 +6,7 @@
       "platform": "kugou-lite",
       "id": "kugou-lite",
       "name": "夏风Pro",
-      "version": "3.5.1",
+      "version": "3.5.2",
       "file": "kugou-lite.js",
       "desc": "酷狗概念版音源聚合 3.5.1：修复歌词候选 song/singer 颠倒导致的「永远没词」；新增分享链导入、歌单导出、关键词搜歌词",
       "abilities": [
@@ -74,14 +74,14 @@
           }
         }
       ],
-      "sha256": "944e5709586fd9c451b9e1634f664e53983d5c671aef23b0b72f4c28d9f81a1f",
-      "size": 129576
+      "sha256": "6754b0d48d6bf3f079acfd0522198208e9d95a74514e3a585ad627b6d45d57a9",
+      "size": 131787
     },
     {
       "platform": "xf-netease",
       "id": "xf-netease",
       "name": "网易云音源（夏风分包）",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "file": "netease/netease-source.js",
       "desc": "网易云：搜索/扫码登录/会员取链/歌词含翻译/评论/榜单/歌单/专辑/歌手作品与写真；歌词搜索兼容旧版搜索面板",
       "abilities": [
@@ -119,8 +119,8 @@
           }
         }
       ],
-      "sha256": "74d0a3f3ed44dc9c34a9abcc9381ae3c0672ace4c3a178eb01fa22e8424c06d9",
-      "size": 28550
+      "sha256": "3204b10331dd914474f74b546df471320b6e52e54b486f57b3b1adb2b95deeb1",
+      "size": 29149
     },
     {
       "platform": "xf-qq",

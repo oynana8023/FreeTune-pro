@@ -161,6 +161,14 @@ getLyricById(candidate)    // → { rawLrc, translation? } | null
 - 候选里的 `rawId` 是插件自己的取词句柄（酷狗是 lyric id + accesskey，QQ 是 songmid，网易云是歌曲 id）；
 - 取不到词返回 `null`，不要抛错，也不要用别的歌的词顶上。
 
+### 试听片段（trial）
+
+VIP/付费曲在各家都可能「取链成功但只给约 30 秒」。约定：
+
+- `getMediaSource` 成功返回里若带 `trial: true`（可带 `trialSeconds`），表示**这不是完整源**；
+- 插件不得把试听片段伪装成完整源：夏风Pro 内部回落到网易云时，会按「声明时长 × 64kbps」估算体积下限，明显偏小即判 `trial` 并放弃，交给上层换源；
+- 上层拿到 `trial` 可以照常播放（至少能出声），但不能再记成「已换到完整源」。
+
 ## 7. 安全与约束
 
 - 插件在受限 JS 环境运行，只能通过 `env` 拿用户变量、通过 `request` 类能力访问网络
