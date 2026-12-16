@@ -1,11 +1,11 @@
 {
-  "version": "0.1.13",
+  "version": "0.1.14",
   "changeLog": [
-    "播放列表从「底部弹层列表」换成全屏唱片墙（Cover Flow）：竖屏上下翻、横屏左右翻，轴由窗口宽高决定",
-    "新增 coverFlow/metrics：封面尺寸、间距、步长、偏转角、两端渐隐厚度全部单点推导，附着 12 条边界单测（矮横屏降级、车机超宽封顶 300dp 等）",
-    "封面 3D 偏转/缩放/透明度全部在 UI 线程计算，队列几百首也不掉帧；重启列表用 key={axis}，转屏后不会停在旧偏移",
-    "底部歌名随滚动索引实时切换；当前播放曲进入面板时自动居中",
-    "版本号 0.1.13 / versionCode 11300"
+    "封面播放列表修复磁吸：snapToAlignment 由 center 改回 start（padding 已把第 i 张居中换算成 i×stride，再二次居中会错位，表现为不磁吸、不跟手）",
+    "封面预取：按并发 6 把队列封面提前塞进原生图片缓存，翻页不再先露占位图",
+    "虚拟化窗口收窄（windowSize 5 / 初始 5 / 每批 4），避免一次发起 20 张下载越翻越慢",
+    "两端不回弹（bounces=false / overScrollMode=never），渐隐已表达「没有更多」",
+    "版本号 0.1.14 / versionCode 11400"
   ],
   "download": [
     "https://github.com/oynana8023/FreeTune-pro/releases"

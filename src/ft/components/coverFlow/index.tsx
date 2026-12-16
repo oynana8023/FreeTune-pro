@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
     FlatList,
     FlatListProps,
+    Image as RNImage,
     StyleSheet,
     View,
 } from "react-native";
@@ -93,6 +94,40 @@ export default function CoverFlowPlaylist(props: CoverFlowPlaylistProps) {
         );
         return index < 0 ? 0 : index;
     }, [data, currentItem]);
+
+    /**
+     * 封面预取：FlatList 只渲染窗口内的几张，滑到下一张才开始下载，
+     * 于是「翻一页等一秒、每张都先露占位图」。这里按并发 6 提前把封面塞进
+     * 原生图片缓存，滚动时命中缓存基本是「一翻就到」。
+     */
+    useEffect(() => {
+        const urls = Array.from(
+            new Set(
+                data
+                    .map(item =>
+                        typeof item.artwork === "string" ? item.artwork : "",
+                    )
+                    .filter(Boolean),
+            ),
+        );
+        if (!urls.length) return;
+        let cancelled = false;
+        let cursor = 0;
+        const CONCURRENCY = 6;
+        const pump = () => {
+            if (cancelled) return;
+            const next = urls.slice(cursor, cursor + CONCURRENCY);
+            cursor += CONCURRENCY;
+            if (!next.length) return;
+            Promise.all(
+                next.map(url => RNImage.prefetch(url).catch(() => false)),
+            ).then(pump);
+        };
+        pump();
+        return () => {
+            cancelled = true;
+        };
+    }, [data]);
 
     const activeIndexRef = useRef(currentIndex);
     const [activeIndex, setActiveIndex] = useState(currentIndex);
@@ -239,6 +274,11 @@ export default function CoverFlowPlaylist(props: CoverFlowPlaylistProps) {
                     horizontal={axis === "horizontal"}
                     // 旋转与倒影会画出单元格边界，开启裁剪会切掉封面右下角
                     removeClippedSubviews={false}
+                    // 窗口收窄：默认 21 屏会把 20 张封面一起发起下载，越翻越慢
+                    windowSize={5}
+                    initialNumToRender={5}
+                    maxToRenderPerBatch={4}
+                    updateCellsBatchingPeriod={50}
                     showsHorizontalScrollIndicator={false}
                     showsVerticalScrollIndicator={false}
                     keyExtractor={(item, index) =>
@@ -255,9 +295,17 @@ export default function CoverFlowPlaylist(props: CoverFlowPlaylistProps) {
                     }}
                     onScroll={onScroll}
                     scrollEventThrottle={16}
+                    /*
+                     * 磁吸要用 start：内容两侧 padding 已经把「第 i 张居中」换算成
+                     * offset = i * stride，再配 center 会被 FlatList 二次居中，
+                     * 停下来的位置和手指松手的位置对不上，表现就是「不磁吸 + 不跟手」。
+                     */
                     snapToInterval={stride}
-                    snapToAlignment="center"
+                    snapToAlignment="start"
                     decelerationRate="fast"
+                    // 到头不弹：两端渐隐已经表达了「没有更多」，回弹只会更廉价
+                    bounces={false}
+                    overScrollMode="never"
                     contentContainerStyle={{
                         paddingStart: padding,
                         paddingEnd: padding,
