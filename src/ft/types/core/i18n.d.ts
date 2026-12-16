@@ -915,6 +915,42 @@ export interface ILanguageData {
     "timeline.genres": string; // 风格偏好
     "timeline.genresHint": string; // 继续听歌，慢慢认识你的口味
     "timeline.privacy": string; // 所有数据仅保存在你的设备上，不会上传
+    "memory.todayTitle": string; // 今天，一起听了 {minutes} 分钟
+    "memory.todayEmpty": string; // 今天还没开始，我一直在这儿等你
+    "memory.todayDetail": string; // {count} 次播放 · 第 {days} 天相伴
+    "memory.careLate": string; // 夜深了，音量调小一点，别吵到明天
+    "memory.careLong": string; // 今天听得有点久，起来走两步，我等你回来
+    "memory.careStreak": string; // 已经第 {days} 天，你还来，我都记得
+    "memory.careFirst": string; // 第一天，慢慢来，歌单还很长
+    "memory.careDefault": string; // 今天想听点什么？我陪你
+    "memory.memories": string; // 翻一张回忆
+    "memory.memoriesHint": string; // 点一下，可以再听一次那天的歌
+    "memory.memoryEmpty": string; // 明天这里会出现今天的你
+    "memory.memoryDaysAgo": string; // {days} 天前
+    "memory.memoryMinutes": string; // 听了 {minutes} 分钟
+    "memory.memoryTop": string; // 最常听是《{song}》
+    "memory.memoryReplay": string; // 再听一次
+    "memory.memoryPlayed": string; // 正在播放《{song}》
+    "memory.moods": string; // 挑一种心情
+    "memory.moodsHint": string; // 从你听过的歌里挑，不猜你的口味
+    "memory.mood.revisit": string; // 陪我久一点的
+    "memory.mood.revisitDesc": string; // 你花时间最多的十首
+    "memory.mood.loop": string; // 循环到饱的
+    "memory.mood.loopDesc": string; // 播放次数最高的十首
+    "memory.mood.fresh": string; // 好久没听的
+    "memory.mood.freshDesc": string; // 上次听已经是很久以前
+    "memory.moodStart": string; // 已帮你排好这组歌
+    "memory.moodEmpty": string; // 多听几首，这里就有得挑了
+    "memory.milestone": string; // 下一枚徽章
+    "memory.milestoneRemain": string; // 还差 {value} {unit}
+    "memory.milestoneNone": string; // 徽章都点亮了，厉害
+    "memory.unit.plays": string; // 次播放
+    "memory.unit.songs": string; // 首歌
+    "memory.unit.days": string; // 天
+    "memory.unit.minutes": string; // 分钟
+    "memory.unit.genres": string; // 种曲风
+    "memory.todayLabel": string; // 今天
+    "memory.todayTogether": string; // 相伴的日子
     "timeline.badgeUnlocked": string; // ✓ 已解锁
     "timeline.badgeLocked": string; // 尚未解锁
     "timeline.badgeTileA11y": string; // {name}徽章，{state}

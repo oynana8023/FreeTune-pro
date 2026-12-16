@@ -20,11 +20,21 @@ import {
     generateShareCaption,
     IBadge,
 } from "@ft/utils/musicInsights";
+import {
+    computeCareLine,
+    computeMemories,
+    computeTodayMoment,
+    memoryTrack,
+    MOOD_PRESETS,
+    pickMoodTracks,
+} from "@ft/utils/musicMemory";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import { extractGenres, extractKeywords } from "@ft/utils/tasteProfile";
 import Toast from "@ft/utils/toast";
 import React, { useMemo, useRef, useState } from "react";
 import { Animated, Pressable, ScrollView, StyleSheet, View } from "react-native";
+
+import TrackPlayer from "@/compat/trackPlayer";
 
 import type { IIconName } from "@ft/base/icon";
 
@@ -48,6 +58,10 @@ const INSIGHT_ICONS: Record<string, IIconName> = {
     avg: "musical-note",
     days: "album-outline",
 };
+
+/** 记忆卡尺寸：竖向卡片，一屏能露出下一张的边，提示可以横滑 */
+const MEMORY_CARD_W = 200;
+const MEMORY_GAP = 14;
 
 const BADGE_ICONS: Record<string, IIconName> = {
     first: "musical-note",
@@ -135,6 +149,22 @@ export default function MusicTimeline() {
     const week = useMemo(() => computeWeekTrend(stats.dailyStats, 7), [stats.dailyStats]);
     const unlockedCount = badges.filter(b => b.unlocked).length;
 
+    // 今天 / 回忆 / 关怀 / 下一枚徽章：都基于本地统计，不联网
+    const todayMoment = useMemo(() => computeTodayMoment(stats), [stats]);
+    const memories = useMemo(() => computeMemories(stats, 12), [stats]);
+    const care = useMemo(
+        () => computeCareLine(stats, streak, todayMoment),
+        [stats, streak, todayMoment],
+    );
+    /** 未解锁里进度最靠前的，就是「下一枚」 */
+    const nextBadge = useMemo(
+        () =>
+            [...badges]
+                .filter(b => !b.unlocked)
+                .sort((a, b) => b.progress - a.progress)[0],
+        [badges],
+    );
+
     const maxWeek = Math.max(1, ...week.map(d => d.minutes));
 
     const bucketData = useMemo(
@@ -169,6 +199,30 @@ export default function MusicTimeline() {
     // 徽章底：解锁用主色、未解锁透明（透明那条已在 StyleSheet）
     const unlockedIconBg = { backgroundColor: palette.accent } as const;
 
+    /** 记忆卡：直接播那天听得最多的那首 */
+    const playMemory = (memory: (typeof memories)[number]) => {
+        const track = memoryTrack(memory);
+        if (!track) {
+            Toast.warn(t("timeline.emptyRank"));
+            return;
+        }
+        void TrackPlayer.play(track);
+        Toast.success(
+            t("memory.memoryPlayed", { song: track.title ?? memory.topTitle ?? "" }),
+        );
+    };
+
+    /** 心情点播：从真实听过的歌里组一组入队 */
+    const startMood = (mood: (typeof MOOD_PRESETS)[number]["id"]) => {
+        const list = pickMoodTracks(stats, mood);
+        if (!list.length) {
+            Toast.warn(t("memory.moodEmpty"));
+            return;
+        }
+        void TrackPlayer.playWithReplacePlayList(list[0]!, list);
+        Toast.success(t("memory.moodStart"));
+    };
+
     const copyShare = () => {
         const text = generateShareCaption(stats, t);
         Clipboard.setString(text);
@@ -192,6 +246,168 @@ export default function MusicTimeline() {
                 <Text style={[styles.heroSub, { color: palette.textSecondary }]}>
                     {t("timeline.subtitle")}
                 </Text>
+
+                {/* 今天：先说一句人话，再给数字 */}
+                <View
+                    style={[
+                        styles.todayCard,
+                        {
+                            backgroundColor: palette.accentSoft,
+                            borderColor: palette.divider,
+                        },
+                    ]}>
+                    <View style={styles.todayTop}>
+                        <Text style={[styles.todayCaption, { color: palette.accentDeep }]}>
+                            {t("memory.todayLabel")}
+                        </Text>
+                        <View style={styles.todayDaysChip}>
+                            <Text style={[styles.todayDaysText, { color: palette.accentDeep }]}>
+                                {t("memory.todayTogether")} · {todayMoment.daysTogether}
+                            </Text>
+                        </View>
+                    </View>
+                    <Text style={[styles.todayTitle, { color: palette.text }]}>
+                        {todayMoment.startedToday
+                            ? t("memory.todayTitle", { minutes: todayMoment.minutes })
+                            : t("memory.todayEmpty")}
+                    </Text>
+                    {todayMoment.startedToday ? (
+                        <Text style={[styles.todayDetail, { color: palette.textSecondary }]}>
+                            {t("memory.todayDetail", {
+                                count: todayMoment.playCount,
+                                days: todayMoment.daysTogether,
+                            })}
+                        </Text>
+                    ) : null}
+                    <View style={styles.careRow}>
+                        <Icon name="heart" size={rpx(28)} color={palette.accent} />
+                        <Text style={[styles.careText, { color: palette.textSecondary }]}>
+                            {t(care.key, care.params)}
+                        </Text>
+                    </View>
+                </View>
+
+                {/* 翻一张回忆：横向卡片，点「再听一次」直接播那天的歌 */}
+                <View style={styles.section}>
+                    <View style={styles.sectionHeader}>
+                        <Text style={[styles.sectionTitle, { color: palette.text }]}>
+                            {t("memory.memories")}
+                        </Text>
+                        <Text style={[styles.sectionHint, { color: palette.textTertiary }]}>
+                            {t("memory.memoriesHint")}
+                        </Text>
+                    </View>
+                    {memories.length ? (
+                        <ScrollView
+                            horizontal
+                            showsHorizontalScrollIndicator={false}
+                            snapToInterval={rpx(MEMORY_CARD_W + MEMORY_GAP)}
+                            snapToAlignment="start"
+                            decelerationRate="fast"
+                            contentContainerStyle={styles.memoryRow}>
+                            {memories.map(memory => (
+                                <View
+                                    key={memory.dateKey}
+                                    style={[
+                                        styles.memoryCard,
+                                        { backgroundColor: palette.surfaceFuse, borderColor: palette.divider },
+                                    ]}>
+                                    <View style={styles.memoryTopRow}>
+                                        <Text style={[styles.memoryDays, { color: palette.accent }]}>
+                                            {t("memory.memoryDaysAgo", { days: memory.daysAgo })}
+                                        </Text>
+                                        <Text style={[styles.memoryDate, { color: palette.textTertiary }]}>
+                                            {memory.dateKey.slice(5)}
+                                        </Text>
+                                    </View>
+                                    <Text style={[styles.memoryMinutes, { color: palette.text }]}>
+                                        {t("memory.memoryMinutes", { minutes: memory.minutes })}
+                                    </Text>
+                                    {memory.topTitle ? (
+                                        <Text
+                                            numberOfLines={2}
+                                            style={[styles.memoryTop, { color: palette.textSecondary }]}>
+                                            {t("memory.memoryTop", { song: memory.topTitle })}
+                                        </Text>
+                                    ) : null}
+                                    {memory.topTitle ? (
+                                        <Pressable
+                                            accessibilityRole="button"
+                                            accessibilityLabel={t("memory.memoryReplay")}
+                                            onPress={() => playMemory(memory)}
+                                            style={({ pressed }) => [
+                                                styles.replayBtn,
+                                                {
+                                                    borderColor: palette.accent,
+                                                    opacity: pressed ? 0.7 : 1,
+                                                },
+                                            ]}>
+                                            <Icon
+                                                name="play-circle-outline"
+                                                size={rpx(26)}
+                                                color={palette.accent}
+                                            />
+                                            <Text style={[styles.replayText, { color: palette.accent }]}>
+                                                {t("memory.memoryReplay")}
+                                            </Text>
+                                        </Pressable>
+                                    ) : null}
+                                </View>
+                            ))}
+                        </ScrollView>
+                    ) : (
+                        <View style={[styles.card, card]}>
+                            <Text style={[styles.emptyTip, { color: palette.textTertiary }]}>
+                                {t("memory.memoryEmpty")}
+                            </Text>
+                        </View>
+                    )}
+                </View>
+
+                {/* 挑一种心情：三个真实维度的组队入口 */}
+                <View style={styles.section}>
+                    <View style={styles.sectionHeader}>
+                        <Text style={[styles.sectionTitle, { color: palette.text }]}>
+                            {t("memory.moods")}
+                        </Text>
+                        <Text style={[styles.sectionHint, { color: palette.textTertiary }]}>
+                            {t("memory.moodsHint")}
+                        </Text>
+                    </View>
+                    <View style={styles.moodColumn}>
+                        {MOOD_PRESETS.map(preset => (
+                            <Pressable
+                                key={preset.id}
+                                accessibilityRole="button"
+                                accessibilityLabel={t(preset.labelKey)}
+                                onPress={() => startMood(preset.id)}
+                                style={({ pressed }) => [
+                                    styles.moodChip,
+                                    {
+                                        backgroundColor: palette.surfaceFuse,
+                                        borderColor: palette.divider,
+                                        opacity: pressed ? 0.75 : 1,
+                                    },
+                                ]}>
+                                <View style={styles.moodChipBody}>
+                                    <Text style={[styles.moodChipLabel, { color: palette.text }]}>
+                                        {t(preset.labelKey)}
+                                    </Text>
+                                    <Text
+                                        numberOfLines={1}
+                                        style={[styles.moodChipDesc, { color: palette.textTertiary }]}>
+                                        {t(preset.descKey)}
+                                    </Text>
+                                </View>
+                                <Icon
+                                    name="play-circle-outline"
+                                    size={rpx(34)}
+                                    color={palette.accent}
+                                />
+                            </Pressable>
+                        ))}
+                    </View>
+                </View>
 
                 {/* 音乐人格卡 */}
                 <Pressable
@@ -327,7 +543,61 @@ export default function MusicTimeline() {
                         </Text>
                     </View>
                     <View style={[styles.card, card]}>
-                        <View style={styles.badgeGrid}>
+                        {nextBadge ? (
+                            <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel={t("memory.milestone")}
+                                onPress={() => setBadgeDetail(nextBadge)}
+                                style={({ pressed }) => [
+                                    styles.milestoneRow,
+                                    { opacity: pressed ? 0.8 : 1 },
+                                ]}>
+                                <View style={styles.milestoneHeaderRow}>
+                                    <View style={styles.milestoneBody}>
+                                        <Text
+                                            style={[
+                                                styles.milestoneCaption,
+                                                { color: palette.textTertiary },
+                                            ]}>
+                                            {t("memory.milestone")}
+                                        </Text>
+                                        <Text
+                                            style={[styles.milestoneTitle, { color: palette.text }]}>
+                                            {t(nextBadge.nameKey, nextBadge.nameParams)}
+                                        </Text>
+                                    </View>
+                                    <Text
+                                        style={[styles.milestoneRemain, { color: palette.accent }]}>
+                                        {nextBadge.remaining
+                                            ? t("memory.milestoneRemain", {
+                                                  value: nextBadge.remaining.value,
+                                                  unit: t(nextBadge.remaining.unitKey),
+                                              })
+                                            : `${Math.round(nextBadge.progress * 100)}%`}
+                                    </Text>
+                                </View>
+                                <View
+                                    style={[
+                                        styles.milestoneBarTrack,
+                                        { backgroundColor: palette.surfaceMuted },
+                                    ]}>
+                                    <View
+                                        style={[
+                                            styles.milestoneBar,
+                                            {
+                                                width: `${Math.max(4, Math.round(nextBadge.progress * 100))}%`,
+                                                backgroundColor: palette.accent,
+                                            },
+                                        ]}
+                                    />
+                                </View>
+                            </Pressable>
+                        ) : (
+                            <Text style={[styles.milestoneAll, { color: palette.accent }]}>
+                                {t("memory.milestoneNone")}
+                            </Text>
+                        )}
+                        <View style={[styles.badgeGrid, { marginTop: rpx(18) }]}>
                             {badges.map(badge => (
                                 <Pressable
                                     key={badge.id}
@@ -842,6 +1112,164 @@ const styles = responsiveStyles(() =>
         fontSize: rpx(24),
         marginTop: rpx(8),
         marginBottom: rpx(28),
+    },
+    todayCard: {
+        borderRadius: rpx(28),
+        borderWidth: StyleSheet.hairlineWidth,
+        padding: rpx(26),
+        marginBottom: rpx(4),
+    },
+    todayTop: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+    },
+    todayCaption: {
+        fontSize: rpx(22),
+        fontWeight: "700",
+        letterSpacing: rpx(2),
+    },
+    todayDaysChip: {
+        paddingHorizontal: rpx(14),
+        paddingVertical: rpx(6),
+        borderRadius: rpx(14),
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: "rgba(0,0,0,0.08)",
+    },
+    todayDaysText: {
+        fontSize: rpx(20),
+    },
+    todayTitle: {
+        fontSize: rpx(40),
+        lineHeight: rpx(56),
+        fontWeight: "800",
+        marginTop: rpx(14),
+    },
+    todayDetail: {
+        fontSize: rpx(22),
+        marginTop: rpx(8),
+    },
+    careRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        marginTop: rpx(18),
+        paddingTop: rpx(16),
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderTopColor: "rgba(0,0,0,0.06)",
+    },
+    careText: {
+        flex: 1,
+        fontSize: rpx(23),
+        lineHeight: rpx(34),
+        marginLeft: rpx(10),
+    },
+    memoryRow: {
+        paddingRight: rpx(32),
+    },
+    memoryCard: {
+        width: rpx(MEMORY_CARD_W),
+        borderRadius: rpx(24),
+        borderWidth: StyleSheet.hairlineWidth,
+        padding: rpx(20),
+        marginRight: rpx(MEMORY_GAP),
+    },
+    memoryTopRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+    },
+    memoryDays: {
+        fontSize: rpx(22),
+        fontWeight: "700",
+    },
+    memoryDate: {
+        fontSize: rpx(18),
+    },
+    memoryMinutes: {
+        fontSize: rpx(30),
+        fontWeight: "700",
+        marginTop: rpx(14),
+    },
+    memoryTop: {
+        fontSize: rpx(21),
+        lineHeight: rpx(30),
+        marginTop: rpx(8),
+        minHeight: rpx(60),
+    },
+    replayBtn: {
+        flexDirection: "row",
+        alignItems: "center",
+        alignSelf: "flex-start",
+        paddingHorizontal: rpx(14),
+        paddingVertical: rpx(8),
+        borderRadius: rpx(18),
+        borderWidth: StyleSheet.hairlineWidth,
+        marginTop: rpx(10),
+    },
+    replayText: {
+        fontSize: rpx(20),
+        marginLeft: rpx(6),
+    },
+    moodColumn: {
+        marginTop: rpx(2),
+    },
+    moodChip: {
+        flexDirection: "row",
+        alignItems: "center",
+        paddingHorizontal: rpx(22),
+        paddingVertical: rpx(16),
+        borderRadius: rpx(20),
+        borderWidth: StyleSheet.hairlineWidth,
+        marginBottom: rpx(10),
+    },
+    moodChipBody: {
+        flex: 1,
+    },
+    moodChipLabel: {
+        fontSize: rpx(26),
+        fontWeight: "600",
+    },
+    moodChipDesc: {
+        fontSize: rpx(20),
+        marginTop: rpx(4),
+    },
+    milestoneRow: {
+        paddingBottom: rpx(16),
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: "rgba(0,0,0,0.06)",
+    },
+    milestoneHeaderRow: {
+        flexDirection: "row",
+        alignItems: "flex-end",
+    },
+    milestoneBody: {
+        flex: 1,
+    },
+    milestoneCaption: {
+        fontSize: rpx(20),
+    },
+    milestoneTitle: {
+        fontSize: rpx(28),
+        fontWeight: "700",
+        marginTop: rpx(4),
+    },
+    milestoneRemain: {
+        fontSize: rpx(22),
+        marginLeft: rpx(12),
+    },
+    milestoneBarTrack: {
+        height: rpx(8),
+        borderRadius: rpx(4),
+        marginTop: rpx(12),
+        overflow: "hidden",
+    },
+    milestoneBar: {
+        height: rpx(8),
+        borderRadius: rpx(4),
+    },
+    milestoneAll: {
+        fontSize: rpx(24),
+        fontWeight: "600",
     },
     personaCard: {
         borderRadius: rpx(28),

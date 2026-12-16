@@ -44,6 +44,8 @@ export interface IBadge {
     unlocked: boolean;
     /** 解锁进度 0~1，用于未解锁时展示 */
     progress: number;
+    /** 还差多少解锁：点进详情/里程碑时不用再猜 */
+    remaining?: { value: number; unitKey: TKey };
 }
 
 export interface IInsight {
@@ -229,6 +231,7 @@ export function computeBadges(stats: IPlayStatsData): IBadge[] {
         condition: boolean,
         progress: number,
         descParams?: TParams,
+        remaining?: { value: number; unitKey: TKey },
     ): IBadge => ({
         id,
         nameKey: `badge.${id}.name` as TKey,
@@ -237,21 +240,36 @@ export function computeBadges(stats: IPlayStatsData): IBadge[] {
         emoji,
         unlocked: condition,
         progress: Math.max(0, Math.min(1, progress)),
+        remaining: condition
+            ? undefined
+            : remaining && remaining.value > 0
+              ? remaining
+              : undefined,
     });
 
     return [
-        badge("first", "🎵", stats.totalPlayCount >= 1, Math.min(1, stats.totalPlayCount / 3)),
-        badge("hour", "⏳", minutes >= 180, minutes / 180),
-        badge("tenhour", "💞", minutes >= 1800, minutes / 1800),
-        badge("collector", "📚", uniqueSongs >= 120, uniqueSongs / 120),
-        badge("loop", "🔁", topPlay >= 40, topPlay / 40),
-        badge("streak7", "🔥", streak >= 14, streak / 14),
-        badge("nightowl", "🦉", nightPlays >= 30, nightPlays / 30),
+        badge("first", "🎵", stats.totalPlayCount >= 1, Math.min(1, stats.totalPlayCount / 3), undefined,
+            { value: Math.max(0, 1 - stats.totalPlayCount), unitKey: "memory.unit.plays" }),
+        badge("hour", "⏳", minutes >= 180, minutes / 180, undefined,
+            { value: Math.max(0, 180 - minutes), unitKey: "memory.unit.minutes" }),
+        badge("tenhour", "💞", minutes >= 1800, minutes / 1800, undefined,
+            { value: Math.max(0, 1800 - minutes), unitKey: "memory.unit.minutes" }),
+        badge("collector", "📚", uniqueSongs >= 120, uniqueSongs / 120, undefined,
+            { value: Math.max(0, 120 - uniqueSongs), unitKey: "memory.unit.songs" }),
+        badge("loop", "🔁", topPlay >= 40, topPlay / 40, undefined,
+            { value: Math.max(0, 40 - topPlay), unitKey: "memory.unit.plays" }),
+        badge("streak7", "🔥", streak >= 14, streak / 14, undefined,
+            { value: Math.max(0, 14 - streak), unitKey: "memory.unit.days" }),
+        badge("nightowl", "🦉", nightPlays >= 30, nightPlays / 30, undefined,
+            { value: Math.max(0, 30 - nightPlays), unitKey: "memory.unit.plays" }),
         badge("earlybird", "🐦", maxHour >= 6 && maxHour <= 8 && stats.totalPlayCount >= 30,
             stats.totalPlayCount >= 30 ? 1 : stats.totalPlayCount / 30,
-            { hour: maxHour }),
-        badge("taste", "🎨", genres.length >= 3, Math.min(1, genres.length / 3)),
-        badge("hundred", "🏅", stats.totalPlayCount >= 300, stats.totalPlayCount / 300),
+            { hour: maxHour },
+            { value: Math.max(0, 30 - stats.totalPlayCount), unitKey: "memory.unit.plays" }),
+        badge("taste", "🎨", genres.length >= 3, Math.min(1, genres.length / 3), undefined,
+            { value: Math.max(0, 3 - genres.length), unitKey: "memory.unit.genres" }),
+        badge("hundred", "🏅", stats.totalPlayCount >= 300, stats.totalPlayCount / 300, undefined,
+            { value: Math.max(0, 300 - stats.totalPlayCount), unitKey: "memory.unit.plays" }),
     ];
 }
 

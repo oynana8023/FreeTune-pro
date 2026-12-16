@@ -24,6 +24,14 @@ export interface IDayStat {
     listenMs: number;
     /** 当日播放次数 */
     playCount: number;
+    /**
+     * 当日听得最多的那首（用于「翻一张回忆」卡片）。
+     * 旧数据没有这几个字段，读取时按缺省处理即可，不需要迁移。
+     */
+    topKey?: string;
+    topTitle?: string;
+    topArtist?: string;
+    topCount?: number;
 }
 
 export interface IPlayStatEntry {
@@ -133,10 +141,18 @@ function normalizeDailyStats(
         Object.keys(raw).forEach(key => {
             const v = raw[key];
             if (typeof v === "object" && v) {
-                result[key] = {
+                const day: IDayStat = {
                     listenMs: Math.max(0, Number(v.listenMs) || 0),
                     playCount: Math.max(0, Number(v.playCount) || 0),
                 };
+                // 「当日最常听」是可选字段：旧数据没有就别凭空造，UI 会退化成只有数字的卡片
+                if (typeof v.topKey === "string" && v.topKey) {
+                    day.topKey = v.topKey;
+                    if (typeof v.topTitle === "string") day.topTitle = v.topTitle;
+                    if (typeof v.topArtist === "string") day.topArtist = v.topArtist;
+                    day.topCount = Math.max(0, Number(v.topCount) || 0);
+                }
+                result[key] = day;
             }
         });
     }
@@ -280,7 +296,17 @@ const PlayStats = {
         const hour = new Date().getHours();
         cache.hourCounts[hour] = (cache.hourCounts[hour] ?? 0) + 1;
         // 每日聚合
-        ensureDay(localDateKey(now)).playCount += 1;
+        const day = ensureDay(localDateKey(now));
+        day.playCount += 1;
+        // 当日听得最多的那首：只记标题/歌手，不存整份曲目，体积可控
+        if (day.topKey === key) {
+            day.topCount = (day.topCount ?? 0) + 1;
+        } else if (!day.topKey || (day.topCount ?? 0) <= entry.playCount) {
+            day.topKey = key;
+            day.topTitle = item.title;
+            day.topArtist = item.artist;
+            day.topCount = Math.max(1, day.topCount ?? 0);
+        }
 
         // 只保留播放最多的前 N 首
         cache.entries.sort((a, b) => b.playCount - a.playCount);
