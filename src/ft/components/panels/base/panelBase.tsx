@@ -91,6 +91,8 @@ export default function (props: IPanelBaseProps) {
             ? Math.min(vw(76), 760)
             : Math.min(vw(46), PANEL_MAX_WIDTH);
     const landscapeHeight = Math.min(vh(88), Math.max(height, vh(70)));
+    // UI 线程 worklet 里不能调用 vh()（JS 函数），必须先在 JS 侧算成常量
+    const landscapeEnterOffset = vh(18);
 
     const backHandlerRef = useRef<NativeEventSubscription | undefined>(undefined);
 
@@ -182,11 +184,12 @@ export default function (props: IPanelBaseProps) {
                     }
                     : {
                         // 横屏卡片从下方轻轻浮起，不再从右侧滑入
-                        translateY: (1 - snapPoint.value) * vh(18),
+                        translateY:
+                            (1 - snapPoint.value) * landscapeEnterOffset,
                     },
             ],
         };
-    }, [orientation, positionMethod]);
+    }, [orientation, positionMethod, landscapeEnterOffset]);
 
     const mountPanel = useCallback(() => {
         setLoading(false);
