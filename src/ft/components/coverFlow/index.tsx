@@ -27,7 +27,8 @@ const DEFAULT_BACKDROP = "#0B0B0C";
  * - 竖屏上下滑、横屏左右滑，轴只由窗口宽高决定；
  * - 滚动位置是唯一的状态源：onScroll 把 offset 写进共享值 scrollX，
  *   每张封面自己算角度/缩放/透明度，全部跑在 UI 线程；
- * - 居中靠实测 padding（面板顶部有标题栏、底部有安全区，不能拿窗口尺寸算）。
+ * - 首尾相接：数据按「三份」平铺，滑进两侧副本后无动画平移一整份，
+ *   画面完全一样所以看不见跳变，观感就是无限循环。
  */
 
 export interface CoverFlowPlaylistProps {
@@ -38,25 +39,24 @@ export interface CoverFlowPlaylistProps {
     onActiveIndexChange?: (index: number) => void;
     /** 低端机 / 车机常亮可关 */
     enableReflection?: boolean;
-    /** 必须是 6 位 hex，倒影渐隐要用它算；且必须与列表底色一致 */
+    /** 必须与列表底色一致，倒影渐隐要用它 */
     backdrop?: string;
 }
 
-interface ICoverFlowListProps
-    extends FlatListProps<IMusic.IMusicItem> {
+interface ICoverFlowListProps extends FlatListProps<IMusic.IMusicItem> {
     ref?: React.Ref<FlatList<IMusic.IMusicItem>>;
 }
 
 /**
  * reanimated 4 把 Animated.FlatList 声明成 FlatListProps<unknown>，
- * renderItem 的 item 会退化成 unknown，每次取字段都要强转。
- * 这里把泛型补回来，只影响类型层，不改运行时。
+ * renderItem 的 item 会退化成 unknown。这里把泛型补回来，只影响类型层。
  */
 const AnimatedFlatList = Animated.createAnimatedComponent(
-    FlatList as unknown as React.ComponentClass<
-        FlatListProps<IMusic.IMusicItem>
-    >,
+    FlatList as unknown as React.ComponentClass<FlatListProps<IMusic.IMusicItem>>,
 ) as unknown as React.ComponentType<ICoverFlowListProps>;
+
+/** 少于这个数量三份平铺会让人分不清「一圈」有多长，于是不做循环 */
+const LOOP_MIN_ITEMS = 3;
 
 export default function CoverFlowPlaylist(props: CoverFlowPlaylistProps) {
     const {
@@ -80,10 +80,26 @@ export default function CoverFlowPlaylist(props: CoverFlowPlaylistProps) {
     );
     const { axis, coverSize, stride, angle, reflectionHeight } = metrics;
 
+    const count = data.length;
+    const loop = count >= LOOP_MIN_ITEMS;
+
+    /**
+     * 三份平铺：左副本 | 中副本（真正可停留的区间）| 右副本。
+     * 平移一整份后内容完全一致，所以看不出跳变。
+     */
+    const displayData = useMemo(() => {
+        if (!loop) return data as IMusic.IMusicItem[];
+        return [...data, ...data, ...data] as IMusic.IMusicItem[];
+    }, [data, loop]);
+    /** 中副本的起始下标 */
+    const baseCopy = loop ? count : 0;
+
     const scrollX = useSharedValue(0);
     const listRef = useRef<FlatList<IMusic.IMusicItem> | null>(null);
     /** 列表可视区（去掉标题栏与安全区后的真实高度/宽度） */
-    const [viewport, setViewport] = useState(axis === "horizontal" ? width : 0);
+    const [viewport, setViewport] = useState(
+        axis === "horizontal" ? width : 0,
+    );
 
     const currentIndex = useMemo(() => {
         if (!currentItem) return 0;
@@ -94,6 +110,28 @@ export default function CoverFlowPlaylist(props: CoverFlowPlaylistProps) {
         );
         return index < 0 ? 0 : index;
     }, [data, currentItem]);
+
+    const activeIndexRef = useRef(currentIndex);
+    const [activeIndex, setActiveIndex] = useState(currentIndex);
+
+    const handleActiveIndex = useCallback(
+        (index: number) => {
+            // 转屏重建列表后要停回用户刚滑到的这张，而不是进面板时的那张
+            activeIndexRef.current = index;
+            setActiveIndex(index);
+            onActiveIndexChange?.(index);
+        },
+        [onActiveIndexChange],
+    );
+
+    /** 绝对下标（三份坐标）→ 业务下标 */
+    const normalise = useCallback(
+        (absolute: number) => {
+            if (!loop) return Math.max(0, Math.min(count - 1, absolute));
+            return (((absolute - baseCopy) % count) + count) % count;
+        },
+        [loop, baseCopy, count],
+    );
 
     /**
      * 封面预取：FlatList 只渲染窗口内的几张，滑到下一张才开始下载，
@@ -129,64 +167,88 @@ export default function CoverFlowPlaylist(props: CoverFlowPlaylistProps) {
         };
     }, [data]);
 
-    const activeIndexRef = useRef(currentIndex);
-    const [activeIndex, setActiveIndex] = useState(currentIndex);
-
-    const handleActiveIndex = useCallback(
-        (index: number) => {
-            setActiveIndex(index);
-            onActiveIndexChange?.(index);
-        },
-        [onActiveIndexChange],
-    );
-
     // 只在此处更新标题索引：onMomentumScrollEnd 在慢拖轻放时不会触发
     useAnimatedReaction(
         () =>
             Math.max(
                 0,
-                Math.min(data.length - 1, Math.round(scrollX.value / stride)),
+                Math.min(
+                    displayData.length - 1,
+                    Math.round(scrollX.value / stride),
+                ),
             ),
-        (index, prev) => {
-            if (prev !== null && index !== prev) {
-                runOnJS(handleActiveIndex)(index);
+        (absolute, prev) => {
+            if (prev !== null && absolute !== prev) {
+                runOnJS(handleActiveIndex)(
+                    loop
+                        ? ((absolute - count) % count + count) % count
+                        : absolute,
+                );
             }
         },
-        [stride, data.length],
+        [stride, displayData.length, loop, count],
     );
 
     /**
      * 轴、可视区、步长任一变化：共享值回到当前曲，再无动画滚回正中。
-     * 转屏必须靠 key={axis} 重建列表（horizontal 是创建期属性），
+     * 转屏靠 key={axis} 重建列表（horizontal 是创建期属性），
      * 重建后不做这一步会停在上一次的位置。
      */
     useEffect(() => {
         if (viewport <= 0) return;
-        const index = activeIndexRef.current;
-        scrollX.value = index * stride;
+        const absolute = activeIndexRef.current + baseCopy;
+        scrollX.value = absolute * stride;
         listRef.current?.scrollToOffset({
-            offset: index * stride,
+            offset: absolute * stride,
             animated: false,
         });
-    }, [axis, stride, viewport, scrollX]);
+    }, [axis, stride, viewport, scrollX, baseCopy]);
 
     // 外部切歌：自动滚过去，但不要抢用户正在拖的手
     useEffect(() => {
         activeIndexRef.current = currentIndex;
         if (viewport <= 0) return;
-        scrollX.value = currentIndex * stride;
+        const absolute = currentIndex + baseCopy;
+        scrollX.value = absolute * stride;
         listRef.current?.scrollToOffset({
-            offset: currentIndex * stride,
+            offset: absolute * stride,
             animated: true,
         });
         setActiveIndex(currentIndex);
-        // currentIndex 变化才滚，stride 变化交给上面的重建逻辑
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [currentIndex]);
+    }, [currentIndex, baseCopy]);
+
+    /**
+     * 首尾相接的「隐形跳」：滑进左/右副本后平移一整份。
+     * 三份内容完全相同，所以这一下只是把同一张图换个坐标，肉眼看不到。
+     * 放在滚动结束（snap 已生效）时做，才不会打断吸附动画。
+     */
+    const recenter = useCallback(
+        (offset: number) => {
+            if (!loop) return;
+            const absolute = Math.round(offset / stride);
+            if (absolute < count / 2) {
+                const target = absolute + count;
+                scrollX.value = target * stride;
+                listRef.current?.scrollToOffset({
+                    offset: target * stride,
+                    animated: false,
+                });
+            } else if (absolute >= count * 2.5) {
+                const target = absolute - count;
+                scrollX.value = target * stride;
+                listRef.current?.scrollToOffset({
+                    offset: target * stride,
+                    animated: false,
+                });
+            }
+        },
+        [loop, count, stride, scrollX],
+    );
 
     const onScroll = useAnimatedScrollHandler(event => {
         scrollX.value =
-            metrics.axis === "horizontal"
+            axis === "horizontal"
                 ? event.contentOffset.x
                 : event.contentOffset.y;
     });
@@ -223,7 +285,7 @@ export default function CoverFlowPlaylist(props: CoverFlowPlaylistProps) {
                     opacityFalloff={metrics.opacityFalloff}
                     reflectionHeight={reflectionHeight}
                     reflectionOpacity={metrics.reflectionOpacity}
-                    onPress={() => handlePress(item, index)}
+                    onPress={() => handlePress(item, normalise(index))}
                 />
             </View>
         ),
@@ -239,6 +301,7 @@ export default function CoverFlowPlaylist(props: CoverFlowPlaylistProps) {
             metrics.reflectionOpacity,
             scrollX,
             handlePress,
+            normalise,
         ],
     );
 
@@ -268,13 +331,14 @@ export default function CoverFlowPlaylist(props: CoverFlowPlaylistProps) {
                 <AnimatedFlatList
                     key={axis}
                     ref={instance => {
-                        listRef.current = instance as unknown as FlatList<IMusic.IMusicItem> | null;
+                        listRef.current =
+                            instance as unknown as FlatList<IMusic.IMusicItem> | null;
                     }}
-                    data={data as IMusic.IMusicItem[]}
+                    data={displayData}
                     horizontal={axis === "horizontal"}
                     // 旋转与倒影会画出单元格边界，开启裁剪会切掉封面右下角
                     removeClippedSubviews={false}
-                    // 窗口收窄：默认 21 屏会把 20 张封面一起发起下载，越翻越慢
+                    // 窗口收窄：默认 21 屏会把全部封面一起发起下载，越翻越慢
                     windowSize={5}
                     initialNumToRender={5}
                     maxToRenderPerBatch={4}
@@ -286,7 +350,7 @@ export default function CoverFlowPlaylist(props: CoverFlowPlaylistProps) {
                     }
                     renderItem={renderItem}
                     getItemLayout={getItemLayout}
-                    initialScrollIndex={currentIndex}
+                    initialScrollIndex={currentIndex + baseCopy}
                     onScrollToIndexFailed={({ index }) => {
                         listRef.current?.scrollToOffset({
                             offset: index * stride,
@@ -303,16 +367,23 @@ export default function CoverFlowPlaylist(props: CoverFlowPlaylistProps) {
                     snapToInterval={stride}
                     snapToAlignment="start"
                     decelerationRate="fast"
-                    // 到头不弹：两端渐隐已经表达了「没有更多」，回弹只会更廉价
+                    // 首尾相接之后本来就没有「到头」，回弹只会显得廉价
                     bounces={false}
                     overScrollMode="never"
+                    onMomentumScrollEnd={e => {
+                        recenter(
+                            axis === "horizontal"
+                                ? e.nativeEvent.contentOffset.x
+                                : e.nativeEvent.contentOffset.y,
+                        );
+                    }}
                     contentContainerStyle={{
                         paddingStart: padding,
                         paddingEnd: padding,
                     }}
                 />
 
-                {/* 两端渐隐：告诉用户「两边还有歌」 */}
+                {/* 两端渐隐：循环后不再是「到头」，只留很淡一层暗示边缘 */}
                 {axis === "horizontal" ? (
                     <>
                         <LinearGradient
@@ -379,7 +450,6 @@ const styles = StyleSheet.create({
         bottom: 0,
     },
     info: {
-        // 横屏歌名落在纯黑区，不铺渐变；竖屏同样不做额外压暗，避免压住封面下沿
         paddingHorizontal: 24,
         paddingTop: 8,
         paddingBottom: 4,

@@ -9,7 +9,7 @@ import usePluginSheetMusicList from "./hooks/usePluginSheetMusicList";
 export default function PluginSheetDetail() {
     const { sheetInfo } = useParams<"plugin-sheet-detail">();
 
-    const [requestState, sheetItem, musicList, getSheetDetail] =
+    const [requestState, sheetItem, musicList, getSheetDetail, loadFullList] =
         usePluginSheetMusicList(sheetInfo as IMusic.IMusicSheetItem);
     return (
         <MusicSheetPage
@@ -20,6 +20,7 @@ export default function PluginSheetDetail() {
             state={requestState}
             onRetry={getSheetDetail}
             onLoadMore={getSheetDetail}
+            loadFullList={loadFullList}
         />
     );
 }

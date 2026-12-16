@@ -22,9 +22,14 @@ interface IProps {
     musicList: IMusic.IMusicItem[] | null;
     canStar?: boolean;
     musicSheet?: IMusic.IMusicSheetItem | null;
+    /**
+     * 分页歌单：点「播放全部」时先拉完剩余页。
+     * 不传则沿用 musicList（本地歌单本来就整表在内存里）。
+     */
+    ensureFullList?: () => Promise<IMusic.IMusicItem[]>;
 }
 export default function (props: IProps) {
-    const { musicList, canStar, musicSheet } = props;
+    const { musicList, canStar, musicSheet, ensureFullList } = props;
 
     const sheetName = musicSheet?.title;
     const sheetId = musicSheet?.id;
@@ -42,24 +47,28 @@ export default function (props: IProps) {
                 style={({ pressed }) => [style.playAll, { opacity: pressed ? 0.6 : 1 }]}
                 accessibilityRole="button"
                 accessibilityLabel={t("playAllBar.title")}
-                onPress={() => {
-                    if (musicList) {
-                        let defaultPlayMusic = musicList[0];
-                        if (
-                            String(TrackPlayer.repeatMode) ===
-                            MusicRepeatMode.SHUFFLE
-                        ) {
-                            defaultPlayMusic =
-                                musicList[
-                                    Math.floor(Math.random() * musicList.length)
-                                ];
-                        }
-                        if (defaultPlayMusic) {
-                            TrackPlayer.playWithReplacePlayList(
-                                defaultPlayMusic,
-                                musicList.filter(Boolean),
-                            );
-                        }
+                onPress={async () => {
+                    // 分页歌单：先补齐剩余页，否则队列只有「已经翻出来的那些」
+                    const full = ensureFullList
+                        ? await ensureFullList().catch(() => musicList)
+                        : musicList;
+                    const list = (full ?? musicList ?? []).filter(Boolean);
+                    if (!list.length) {
+                        return;
+                    }
+                    let defaultPlayMusic = list[0];
+                    if (
+                        String(TrackPlayer.repeatMode) ===
+                        MusicRepeatMode.SHUFFLE
+                    ) {
+                        defaultPlayMusic =
+                            list[Math.floor(Math.random() * list.length)];
+                    }
+                    if (defaultPlayMusic) {
+                        TrackPlayer.playWithReplacePlayList(
+                            defaultPlayMusic,
+                            list,
+                        );
                     }
                 }}>
                 <Icon

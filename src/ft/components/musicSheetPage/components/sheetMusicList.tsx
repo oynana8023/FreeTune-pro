@@ -28,6 +28,8 @@ interface IMusicListProps {
     onLoadMore?: () => void;
     /** 正在播放的歌曲，列表中会高亮并自动滚动定位 */
     highlightMusicItem?: IMusic.IMusicItem | null;
+    /** 拉完歌单剩余页（分页列表点歌/播全部时拿到整张歌单） */
+    loadFullList?: () => Promise<IMusic.IMusicItem[]>;
 }
 
 /**
@@ -47,6 +49,7 @@ export default function SheetMusicList(props: IMusicListProps) {
         onRetry,
         onLoadMore,
         highlightMusicItem,
+        loadFullList,
     } = props;
     const isWide = useIsWideLayout();
     const navigate = useNavigate();
@@ -64,12 +67,15 @@ export default function SheetMusicList(props: IMusicListProps) {
     ) => {
         if (Config.getConfig("basic.clickMusicInAlbum") === "playMusic") {
             TrackPlayer.play(musicItem);
-        } else {
-            TrackPlayer.playWithReplacePlayList(
-                musicItem,
-                currentMusicList ?? [musicItem],
-            );
+            return;
         }
+        // 列表是分页的：点歌时先补齐剩余页，再以整张歌单入队
+        const queue = loadFullList
+            ? loadFullList().then(list => list.length ? list : (currentMusicList ?? [musicItem]))
+            : Promise.resolve(currentMusicList ?? [musicItem]);
+        queue.then(list => {
+            TrackPlayer.playWithReplacePlayList(musicItem, list);
+        });
     };
 
     if (!musicList) {
@@ -98,6 +104,7 @@ export default function SheetMusicList(props: IMusicListProps) {
                                 headerMaxWidthStyle,
                             ]}>
                             <Header
+                                loadFullList={loadFullList}
                                 variant="row"
                                 canStar={canStar}
                                 musicSheet={sheetInfo}

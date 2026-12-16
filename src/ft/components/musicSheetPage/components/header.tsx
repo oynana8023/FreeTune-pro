@@ -18,6 +18,8 @@ interface IHeaderProps {
      * column：折叠内屏 / 平板双栏的左侧栏，封面在上、信息在下
      */
     variant?: "row" | "column";
+    /** 拉完歌单剩余页：分页歌单「播放全部」要拿整张 */
+    loadFullList?: () => Promise<IMusic.IMusicItem[]>;
 }
 
 /**
@@ -28,7 +30,8 @@ interface IHeaderProps {
  */
 export default function Header(props: IHeaderProps) {
     const { t } = useI18N();
-    const { musicSheet, musicList, canStar, variant = "row" } = props;
+    const { musicSheet, musicList, canStar, variant = "row", loadFullList } =
+        props;
     const palette = useConceptPalette();
     const [expanded, setExpanded] = useState(false);
 
@@ -121,6 +124,7 @@ export default function Header(props: IHeaderProps) {
                 canStar={canStar}
                 musicList={musicList}
                 musicSheet={musicSheet}
+                ensureFullList={loadFullList}
             />
         </View>
     );

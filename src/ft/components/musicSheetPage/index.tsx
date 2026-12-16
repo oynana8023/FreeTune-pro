@@ -20,11 +20,21 @@ interface IMusicSheetPageProps {
     state: RequestStateCode;
     onRetry?: () => void;
     onLoadMore?: () => void;
+    /** 把歌单剩余页拉完，供「播放全部 / 点某首」时入队整张歌单 */
+    loadFullList?: () => Promise<IMusic.IMusicItem[]>;
 }
 
 export default function MusicSheetPage(props: IMusicSheetPageProps) {
-    const { navTitle, sheetInfo, musicList, canStar, onLoadMore, onRetry, state } =
-        props;
+    const {
+        navTitle,
+        sheetInfo,
+        musicList,
+        canStar,
+        onLoadMore,
+        onRetry,
+        state,
+        loadFullList,
+    } = props;
 
     return (
         <VerticalSafeAreaView style={globalStyle.fwflex1}>
@@ -41,6 +51,7 @@ export default function MusicSheetPage(props: IMusicSheetPageProps) {
                 state={state}
                 onRetry={onRetry}
                 onLoadMore={onLoadMore}
+                loadFullList={loadFullList}
             />
             <MusicBar />
         </VerticalSafeAreaView>

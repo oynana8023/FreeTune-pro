@@ -1,11 +1,10 @@
 {
-  "version": "0.1.14",
+  "version": "0.1.15",
   "changeLog": [
-    "封面播放列表修复磁吸：snapToAlignment 由 center 改回 start（padding 已把第 i 张居中换算成 i×stride，再二次居中会错位，表现为不磁吸、不跟手）",
-    "封面预取：按并发 6 把队列封面提前塞进原生图片缓存，翻页不再先露占位图",
-    "虚拟化窗口收窄（windowSize 5 / 初始 5 / 每批 4），避免一次发起 20 张下载越翻越慢",
-    "两端不回弹（bounces=false / overScrollMode=never），渐隐已表达「没有更多」",
-    "版本号 0.1.14 / versionCode 11400"
+    "修复「176 首歌单只进 20 首」：歌单详情分页加载，播放全部/点歌现在会先把剩余页拉完（最多 40 页兜底）再整表入队",
+    "封面墙首尾相接：数据三份平铺，滑进两侧副本后无动画平移一整份，内容一致所以看不出跳，观感即无限循环",
+    "转屏重建列表后停回用户刚滑到的那张，而不是进面板时的当前曲",
+    "版本号 0.1.15 / versionCode 11500"
   ],
   "download": [
     "https://github.com/oynana8023/FreeTune-pro/releases"
