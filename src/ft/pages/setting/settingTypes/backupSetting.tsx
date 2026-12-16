@@ -157,9 +157,9 @@ export default function BackupSetting() {
                 return;
             }
             await runRestore(parsed);
-        } catch (e: any) {
+        } catch (e: unknown) {
             errorLog("恢复失败", e);
-            Toast.warn(t("toast.resumeFail", { reason: e?.message ?? e }));
+            Toast.warn(t("toast.resumeFail", { reason: (e as Error | undefined)?.message ?? e }));
         }
     }
 
@@ -177,8 +177,8 @@ export default function BackupSetting() {
                     }
                     closePanel();
                     await runRestore(parsed);
-                } catch (e: any) {
-                    Toast.warn(t("toast.resumeFail", { reason: e?.message ?? e }));
+                } catch (e: unknown) {
+                    Toast.warn(t("toast.resumeFail", { reason: (e as Error | undefined)?.message ?? e }));
                 }
             },
         });
@@ -196,8 +196,8 @@ export default function BackupSetting() {
                 return;
             }
             await runRestore(parsed);
-        } catch (e: any) {
-            Toast.warn(t("toast.resumeFail", { reason: e?.message ?? e }));
+        } catch (e: unknown) {
+            Toast.warn(t("toast.resumeFail", { reason: (e as Error | undefined)?.message ?? e }));
         }
     }
 

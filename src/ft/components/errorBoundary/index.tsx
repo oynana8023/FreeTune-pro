@@ -8,7 +8,7 @@ import { View, StyleSheet, ScrollView, Platform } from "react-native";
 import DeviceInfo from "react-native-device-info";
 
 interface DeviceInfoProps {
-    colors: any;
+    colors: ReturnType<typeof useColors>;
 }
 
 function DeviceInfoSection({ colors }: DeviceInfoProps) {
@@ -89,7 +89,7 @@ interface ErrorBoundaryProps {
 interface ErrorBoundaryState {
     hasError: boolean;
     error: Error | null;
-    errorInfo: any;
+    errorInfo: React.ErrorInfo | null;
 }
 
 class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
@@ -109,7 +109,7 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
         };
     }
 
-    override componentDidCatch(error: Error, errorInfo: any) {
+    override componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
         this.setState({
             error,
             errorInfo,
@@ -130,7 +130,7 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
 
 interface ErrorFallbackProps {
     error: Error | null;
-    errorInfo: any;
+    errorInfo: React.ErrorInfo | null;
 }
 
 function ErrorFallback({ error, errorInfo }: ErrorFallbackProps) {

@@ -134,7 +134,7 @@ export default function useSearch() {
                 try {
                     setSearchResults(
                         produce(draft => {
-                            const prevMediaResult: any = draft[searchType];
+                            const prevMediaResult = draft[searchType];
                             prevMediaResult[_hash] = {
                                 state: newSearch
                                     ? RequestStateCode.PENDING_FIRST_PAGE
@@ -178,11 +178,8 @@ export default function useSearch() {
                     setSearchResults(
                         produce(draft => {
                             const prevMediaResult = draft[searchType];
-                            const prevPluginResult: any = prevMediaResult[
-                                _hash
-                            ] ?? {
-                                data: [],
-                            };
+                            const prevPluginResult =
+                                prevMediaResult[_hash];
                             const currResult = result.data ?? [];
 
                             prevMediaResult[_hash] = {
@@ -195,14 +192,14 @@ export default function useSearch() {
                                 page,
                                 data: newSearch
                                     ? currResult
-                                    : (prevPluginResult.data ?? []).concat(
+                                    : (prevPluginResult?.data ?? []).concat(
                                         currResult,
                                     ),
                             };
                             return draft;
                         }),
                     );
-                } catch (e: any) {
+                } catch (e: unknown) {
                     // 旧一轮请求的失败不要污染新一轮结果
                     if (
                         currentQueryRef.current !== query ||
@@ -210,13 +207,13 @@ export default function useSearch() {
                     ) {
                         return;
                     }
-                    errorLog(i18n.t("search.fail"), e?.message);
+                    errorLog(i18n.t("search.fail"), (e as Error | undefined)?.message);
                     devLog(
                         "error",
                         i18n.t("search.fail"),
                         `Plugin: ${plugin.name} Query: ${query} Page: ${page}`,
                         e,
-                        e?.message,
+                        (e as Error | undefined)?.message,
                     );
                     const currentPageStatus =
                         getDefaultStore().get(pageStatusAtom);

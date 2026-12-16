@@ -180,8 +180,8 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
                         try {
                             await LocalMusicSheet.removeMusic(musicItem, true);
                             Toast.success(t("toast.deleteSuccess"));
-                        } catch (e: any) {
-                            Toast.warn(`${t("panel.musicItemOptions.deleteFailed")} ${e?.message ?? e}`);
+                        } catch (e: unknown) {
+                            Toast.warn(`${t("panel.musicItemOptions.deleteFailed")} ${(e as Error | undefined)?.message ?? e}`);
                         }
                     },
                 });

@@ -5,22 +5,22 @@
  * 例如 `{ [DownloaderEvent.DownloadTaskUpdate]: (task: IDownloadTaskInfo) => void }`。
  * 因此这里按「值类型 = 函数」来推导 emit 的参数列表，与 eventemitter3 行为一致。
  */
-type Listener = (...args: any[]) => void;
+type Listener = (...args: unknown[]) => void;
 
-type EmitArgs<T> = T extends (...args: infer A) => any ? A : [T];
+type EmitArgs<T> = T extends (...args: infer A) => unknown ? A : [T];
 
 export default class EventEmitter<Events extends Record<string, any>> {
     private listeners: Map<keyof Events, Set<Listener>> = new Map();
 
     on<K extends keyof Events>(event: K, fn: Events[K]): this {
         const set = this.listeners.get(event) ?? new Set<Listener>();
-        set.add(fn as Listener);
+        set.add(fn as unknown as Listener);
         this.listeners.set(event, set);
         return this;
     }
 
     once<K extends keyof Events>(event: K, fn: Events[K]): this {
-        const wrap = (...args: any[]) => {
+        const wrap = (...args: unknown[]) => {
             this.off(event, wrap as unknown as Events[K]);
             (fn as Listener)(...args);
         };

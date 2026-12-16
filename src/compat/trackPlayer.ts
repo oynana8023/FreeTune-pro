@@ -64,11 +64,11 @@ function readCurrentMusic(): MusicItem | null {
 
 const trackPlayerCompat = {
     // —— 事件订阅（旧 EventEmitter 形态）——
-    on(event: string, cb: (...args: any[]) => void) {
+    on(event: string, cb: (...args: unknown[]) => void) {
         (bus as any).on(event, cb);
         return trackPlayerCompat;
     },
-    off(event: string, cb?: (...args: any[]) => void) {
+    off(event: string, cb?: (...args: unknown[]) => void) {
         (bus as any).off(event, cb);
         return trackPlayerCompat;
     },

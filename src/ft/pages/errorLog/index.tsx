@@ -96,8 +96,8 @@ export default function SessionLogPage() {
             Toast.success(
                 t(report?.pass ? 'pluginCheck.pass' : 'pluginCheck.fail'),
             );
-        } catch (e: any) {
-            Toast.warn(String(e?.message || e));
+        } catch (e: unknown) {
+            Toast.warn(String((e as Error | undefined)?.message || e));
         } finally {
             setProbing(false);
         }
@@ -122,8 +122,8 @@ export default function SessionLogPage() {
                 sessionLog.formatReport({ version: appVersion, platform: os }),
             );
             Toast.success(t('sessionLog.copied'));
-        } catch (e: any) {
-            Toast.warn(t('sessionLog.copyFailed', { reason: e?.message ?? e }));
+        } catch (e: unknown) {
+            Toast.warn(t('sessionLog.copyFailed', { reason: (e as Error | undefined)?.message ?? e }));
         }
     };
 
@@ -175,8 +175,8 @@ export default function SessionLogPage() {
                 dialogTitle: t('diag.export'),
             });
             Toast.success(t('diag.exported'));
-        } catch (e: any) {
-            Toast.warn(String(e?.message || e));
+        } catch (e: unknown) {
+            Toast.warn(String((e as Error | undefined)?.message || e));
         }
     };
 
@@ -219,8 +219,8 @@ export default function SessionLogPage() {
                 });
             }
             Toast.success(t('crash.exported'));
-        } catch (e: any) {
-            Toast.warn(String(e?.message || e));
+        } catch (e: unknown) {
+            Toast.warn(String((e as Error | undefined)?.message || e));
         }
     };
 
@@ -242,9 +242,9 @@ export default function SessionLogPage() {
                 dialogTitle: t('sessionLog.export'),
             });
             Toast.success(t('sessionLog.exported'));
-        } catch (e: any) {
+        } catch (e: unknown) {
             Toast.warn(
-                t('sessionLog.exportFailed', { reason: e?.message ?? e }),
+                t('sessionLog.exportFailed', { reason: (e as Error | undefined)?.message ?? e }),
             );
         }
     };

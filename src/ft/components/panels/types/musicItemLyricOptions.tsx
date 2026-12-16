@@ -105,10 +105,10 @@ export default function MusicItemLyricOptions(
                     const lyricContent = await readAsStringAsync(pickedDoc);                    await lyricManager.uploadLocalLyric(musicItem, lyricContent);
                     Toast.success(t("toast.settingSuccess"));
                     hidePanel();
-                } catch (e: any) {
+                } catch (e: unknown) {
                     errorLog("歌词操作失败", e);
                     Toast.warn(t("panel.musicItemLyricOptions.settingFail", {
-                        reason: e?.message,
+                        reason: (e as Error | undefined)?.message,
                     }));
                 }
             },
@@ -131,10 +131,10 @@ export default function MusicItemLyricOptions(
                     const lyricContent = await readAsStringAsync(pickedDoc);                    await lyricManager.uploadLocalLyric(musicItem, lyricContent, "translation");
                     Toast.success(t("toast.settingSuccess"));
                     hidePanel();
-                } catch (e: any) {
+                } catch (e: unknown) {
                     errorLog("歌词操作失败", e);
                     Toast.warn(t("panel.musicItemLyricOptions.settingFail", {
-                        reason: e?.message,
+                        reason: (e as Error | undefined)?.message,
                     }));
                 }
             },
@@ -154,10 +154,10 @@ export default function MusicItemLyricOptions(
                 try {
                     lyricManager.removeLocalLyric(musicItem);
                     hidePanel();
-                } catch (e: any) {
+                } catch (e: unknown) {
                     errorLog("歌词操作失败", e);
                     Toast.warn(t("panel.musicItemLyricOptions.deleteFail", {
-                        reason: e?.message,
+                        reason: (e as Error | undefined)?.message,
                     }));
                 }
             },

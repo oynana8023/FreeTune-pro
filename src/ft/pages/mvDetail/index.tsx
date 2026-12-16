@@ -41,6 +41,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
     ActivityIndicator,
     BackHandler,
+    GestureResponderEvent,
     Pressable,
     ScrollView,
     StyleSheet,
@@ -93,6 +94,19 @@ function FullscreenGlyph({ size, active }: { size: number; active: boolean }) {
             />
         </Svg>
     );
+}
+
+interface VideoProgressEvent {
+    currentTime?: number;
+}
+
+interface VideoLoadEvent {
+    duration?: number;
+    naturalSize?: { width?: number; height?: number };
+}
+
+interface VideoErrorEvent {
+    error?: { localizedDescription?: string };
 }
 
 export default function MvDetail() {
@@ -169,8 +183,8 @@ export default function MvDetail() {
             const res = await resolveMvPlayUrl(mvItem);
             setSource({ uri: res.url, headers: res.headers });
             setState("playing");
-        } catch (e: any) {
-            const msg = e?.message ?? String(e);
+        } catch (e: unknown) {
+            const msg = (e as Error | undefined)?.message ?? String(e);
             setFailed(msg);
             setState("error");
             errorLog("MV 取链失败", msg);
@@ -377,7 +391,7 @@ export default function MvDetail() {
     );
 
     /** 手势层：左 40% 上下滑=音量，右 40%=亮度，中间 20% 只做点按开关；边缘按住 320ms 进 2 倍速 */
-    const onGestureGrant = (e: any) => {
+    const onGestureGrant = (e: GestureResponderEvent) => {
         const { locationX, locationY } = e.nativeEvent;
         const zone =
             locationX < width * 0.4
@@ -412,7 +426,7 @@ export default function MvDetail() {
         }
     };
 
-    const onGestureMove = (e: any) => {
+    const onGestureMove = (e: GestureResponderEvent) => {
         const g = gesture.current;
         const dy = e.nativeEvent.locationY - g.startY;
         if (Math.abs(dy) > 10) {
@@ -528,15 +542,15 @@ export default function MvDetail() {
                     rate={rate}
                     playInBackground={false}
                     progressUpdateInterval={250}
-                    onProgress={(e: any) => {
+                    onProgress={(e: VideoProgressEvent) => {
                         if (dragging) return;
                         setCurrent(Number(e?.currentTime ?? 0));
                     }}
-                    onLoad={(e: any) => {
+                    onLoad={(e: VideoLoadEvent) => {
                         setState("playing");
                         setDuration(Number(e?.duration ?? 0));
                         const ns = e?.naturalSize;
-                        if (ns?.width > 0 && ns?.height > 0) {
+                        if (ns && ns.width && ns.height) {
                             setVideoAspect(ns.width / ns.height);
                         }
                     }}
@@ -544,7 +558,7 @@ export default function MvDetail() {
                         setPaused(true);
                         setCurrent(total);
                     }}
-                    onError={(e: any) => {
+                    onError={(e: VideoErrorEvent) => {
                         const msg = e?.error?.localizedDescription ?? t("mv.error");
                         setFailed(String(msg));
                         setState("error");

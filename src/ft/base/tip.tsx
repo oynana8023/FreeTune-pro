@@ -3,7 +3,14 @@ import useColors from "@ft/hooks/useColors";
 import { timingConfig } from "@ft/tokens/commonConst";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import React, { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { View, StyleSheet, LayoutRectangle } from "react-native";
+import {
+    LayoutChangeEvent,
+    LayoutRectangle,
+    StyleProp,
+    StyleSheet,
+    View,
+    ViewStyle,
+} from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
     useSharedValue,
@@ -92,7 +99,15 @@ const calculateTipPosition = (
 };
 
 // 三角形组件
-const Triangle = ({ size, color, style }: { size: number; color: string; style?: any }) => {
+const Triangle = ({
+    size,
+    color,
+    style,
+}: {
+    size: number;
+    color: string;
+    style?: StyleProp<ViewStyle>;
+}) => {
     // 三角形靠 border 宽度画出来，三边宽度都随 size 与配色变化，只能在渲染期算
     const triangleStyle = useMemo(
         () => ({
@@ -163,7 +178,7 @@ const TipPortal = ({
         };
     });
 
-    const handleLayout = useCallback((event: any) => {
+    const handleLayout = useCallback((event: LayoutChangeEvent) => {
         const { width, height } = event.nativeEvent.layout;
         setTipDimensions({ width, height });
     }, []);

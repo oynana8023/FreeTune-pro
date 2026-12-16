@@ -114,8 +114,8 @@ async function fetchForScan(
         const ok = await confirmDomains(text, url.split("/").pop() ?? url, t);
         if (!ok) throw new Error(t("plugin.scan.cancelled"));
         return text;
-    } catch (e: any) {
-        if (e?.message === t("plugin.scan.cancelled")) throw e;
+    } catch (e: unknown) {
+        if ((e as Error | undefined)?.message === t("plugin.scan.cancelled")) throw e;
         // 扫描拿不到源码不该挡住安装：退回原路径，让管理器自己下载并报错
         return null;
     }
@@ -264,11 +264,11 @@ export default function PluginList() {
                         if (/\.zip$/i.test(it.name ?? it.uri)) {
                             try {
                                 return await installPluginsFromZip(it.uri);
-                            } catch (e: any) {
+                            } catch (e: unknown) {
                                 return [
                                     {
                                         success: false,
-                                        message: String(e?.message ?? e),
+                                        message: String((e as Error | undefined)?.message ?? e),
                                     } as IInstallPluginResult,
                                 ];
                             }
@@ -306,12 +306,12 @@ export default function PluginList() {
                                     },
                                 );
                             return [one];
-                        } catch (e: any) {
+                        } catch (e: unknown) {
                             return [
                                 {
                                     success: false,
                                     message:
-                                        e?.message ?? t("plugin.unknownError"),
+                                        (e as Error | undefined)?.message ?? t("plugin.unknownError"),
                                 } as IInstallPluginResult,
                             ];
                         }
@@ -335,10 +335,10 @@ export default function PluginList() {
                     t("toast.installPluginSuccess") + (note ? ` · ${note}` : ""),
                 );
             }
-        } catch (e: any) {
-            trace("插件安装失败", e?.message);
+        } catch (e: unknown) {
+            trace("插件安装失败", (e as Error | undefined)?.message);
             Toast.warn(t("toast.installPluginFail", {
-                reason: e?.message ?? "",
+                reason: (e as Error | undefined)?.message ?? "",
             }));
         }
         setLoading(false);
@@ -534,9 +534,9 @@ export default function PluginList() {
                 });
             }
 
-        } catch (e: any) {
+        } catch (e: unknown) {
             Toast.warn(t("toast.unknownError", {
-                reason: e?.message ?? e,
+                reason: (e as Error | undefined)?.message ?? e,
             }));
         }
         setLoading(false);
@@ -714,13 +714,13 @@ async function installPluginFromUrl(
                 : undefined;
             if (packages) {
                 urls = packages
-                    .flatMap((entry: any) => [resolve(entry?.file), resolve(entry?.url)])
+                    .flatMap((entry: { file?: string; url?: string }) => [resolve(entry?.file), resolve(entry?.url)])
                     .filter((url: string, index: number, all: string[]) =>
                         Boolean(url) && all.indexOf(url) === index,
                     );
             } else {
                 urls = (jsonFile?.plugins ?? [])
-                    .map((_: any) => resolve(_?.url))
+                    .map((_: { url?: string }) => resolve(_?.url))
                     .filter(Boolean);
             }
         } else {
@@ -744,7 +744,7 @@ async function installPluginFromUrl(
                 });
             }),
         );
-    } catch (e: any) {
-        return [{ success: false, message: e?.message, pluginUrl: text }];
+    } catch (e: unknown) {
+        return [{ success: false, message: (e as Error | undefined)?.message, pluginUrl: text }];
     }
 }

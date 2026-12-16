@@ -199,9 +199,9 @@ export function SharePosterBody({
         try {
             const path = await renderPng();
             await task(path);
-        } catch (e: any) {
+        } catch (e: unknown) {
             Toast.warn(
-                t("sharePoster.failed", { reason: e?.message ?? String(e) }),
+                t("sharePoster.failed", { reason: (e as Error | undefined)?.message ?? String(e) }),
             );
         } finally {
             setBusy(false);
@@ -219,9 +219,9 @@ export function SharePosterBody({
                     mimeType: "image/png",
                     dialogTitle: t("sharePoster.share"),
                 });
-            } catch (e: any) {
+            } catch (e: unknown) {
                 Toast.warn(
-                    t("sharePoster.failed", { reason: e?.message ?? String(e) }),
+                    t("sharePoster.failed", { reason: (e as Error | undefined)?.message ?? String(e) }),
                 );
             }
         });

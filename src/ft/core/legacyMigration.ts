@@ -181,8 +181,8 @@ export async function runLegacyMigration(options?: {
             dirsLeft: 0,
             unresolvable: plan.unresolvable,
         };
-    } catch (e: any) {
-        errorLog("legacyMigration failed", e?.message ?? String(e));
+    } catch (e: unknown) {
+        errorLog("legacyMigration failed", (e as Error | undefined)?.message ?? String(e));
         patchState({ phase: "failed" });
         return { ...idleResult(), phase: "failed" };
     } finally {
@@ -237,8 +237,8 @@ async function scanDirs(dirs: string[], timeoutMs: number): Promise<boolean> {
                 }
             });
             localMusic.startScan();
-        } catch (e: any) {
-            errorLog("legacyMigration scan failed", e?.message ?? String(e));
+        } catch (e: unknown) {
+            errorLog("legacyMigration scan failed", (e as Error | undefined)?.message ?? String(e));
             finish(false);
             return;
         }

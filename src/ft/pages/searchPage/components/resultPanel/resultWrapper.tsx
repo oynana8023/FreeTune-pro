@@ -24,7 +24,9 @@ interface IResultWrapperProps<
     searchResult: ISearchResult<T>;
     pluginSearchResultRef: React.MutableRefObject<ISearchResult<T>>;
 }
-function ResultWrapper(props: IResultWrapperProps) {
+function ResultWrapper<T extends ICommon.SupportMediaType = ICommon.SupportMediaType>(
+    props: IResultWrapperProps<T>,
+) {
     const { tab, pluginHash, searchResult, pluginSearchResultRef } = props;
     const search = useSearch();
     const [searchState, setSearchState] = useState<RequestStateCode>(
@@ -33,11 +35,16 @@ function ResultWrapper(props: IResultWrapperProps) {
     const breakpoint = useBreakpoint();
     const query = useAtomValue(queryAtom);
 
-    const ResultComponent = renderMap[tab]!;
-    const data: any = searchResult?.data ?? [];
+    const ResultComponent = renderMap[tab]! as unknown as React.FC<{
+        item: ISearchResult<T>["data"][number];
+        index: number;
+        pluginHash: string;
+        pluginSearchResultRef: React.MutableRefObject<ISearchResult<T>>;
+    }>;
+    const data: ISearchResult<T>["data"] = searchResult?.data ?? [];
 
     const keyExtractor = useCallback(
-        (item: any, i: number) => `${i}-${item.platform}-${item.id}`,
+        (item: ISearchResult<T>["data"][number], i: number) => `${i}-${item.platform}-${item.id}`,
         [],
     );
 
@@ -54,7 +61,7 @@ function ResultWrapper(props: IResultWrapperProps) {
         setSearchState(searchResult?.state ?? RequestStateCode.IDLE);
     }, [searchResult]);
 
-    const renderItem = ({ item, index }: any) => (
+    const renderItem = ({ item, index }: { item: ISearchResult<T>["data"][number]; index: number }) => (
         <ResultComponent
             item={item}
             index={index}

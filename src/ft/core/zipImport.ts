@@ -22,11 +22,11 @@ export async function installPluginsFromZip(
     try {
         const base64 = await readFile(path, "base64");
         zip = await JSZip.loadAsync(base64, { base64: true });
-    } catch (e: any) {
+    } catch (e: unknown) {
         return [
             {
                 success: false,
-                message: i18n.t("plugin.zip.bad", { reason: String(e?.message ?? e) }),
+                message: i18n.t("plugin.zip.bad", { reason: String((e as Error | undefined)?.message ?? e) }),
                 pluginUrl: path,
             },
         ];
@@ -59,12 +59,12 @@ export async function installPluginsFromZip(
                 continue;
             }
             text = await entry.async("string");
-        } catch (e: any) {
+        } catch (e: unknown) {
             results.push({
                 success: false,
                 message: i18n.t("plugin.zip.readFail", {
                     name: entry.name,
-                    reason: String(e?.message ?? e),
+                    reason: String((e as Error | undefined)?.message ?? e),
                 }),
                 pluginUrl: `${path}#${entry.name}`,
             });
@@ -76,10 +76,10 @@ export async function installPluginsFromZip(
                 `${path}#${entry.name}`,
             );
             results.push(one);
-        } catch (e: any) {
+        } catch (e: unknown) {
             results.push({
                 success: false,
-                message: String(e?.message ?? e),
+                message: String((e as Error | undefined)?.message ?? e),
                 pluginUrl: `${path}#${entry.name}`,
             });
         }

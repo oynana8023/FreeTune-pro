@@ -14,6 +14,9 @@ import { vendorOfItem } from "@ft/core/vendor";
 import PluginManager from "@/compat/pluginManager";
 import { getObject, getOrCreateMMKV, setObject } from "@/infra/storage";
 
+import type { PluginMethods } from "@/core/plugin/types";
+import type { MusicItem, PlaylistGroup, PlaylistItemBase } from "@/types";
+
 const STORE = "freetune_diag";
 const KEY = "plugin.probe.v1";
 const STEP_TIMEOUT = 9000;
@@ -72,8 +75,9 @@ async function step(
         const value = await withTimeout(run());
         const ok = value !== undefined && value !== null;
         return { key, label, status: ok ? "ok" : "fail", ms: Date.now() - start, reason: ok ? undefined : "返回空" };
-    } catch (e: any) {
-        return { key, label, status: "fail", ms: Date.now() - start, reason: String(e?.message || e) };
+    } catch (e: unknown) {
+        const reason = e instanceof Error ? e.message : String(e);
+        return { key, label, status: "fail", ms: Date.now() - start, reason };
     }
 }
 
@@ -91,10 +95,10 @@ const VENDOR_NAME: Record<string, string> = {
     qq: "QQ音乐",
 };
 
-type AnyMusic = { id?: string; rawId?: string; source?: string | string[] };
+type AnyMusic = MusicItem & { rawId?: string };
 
 /** 同一个厂商的榜单：按 list 的 id/source 前缀认 */
-function matchVendorList(vendor: string, list: any): boolean {
+function matchVendorList(vendor: string, list: PlaylistItemBase): boolean {
     const probe = `${list?.id ?? ""}|${list?.source ?? ""}`.toLowerCase();
     if (vendor === "netease") return /ne_|ne:|netease/.test(probe);
     if (vendor === "qq") return /qq/.test(probe);
@@ -103,9 +107,9 @@ function matchVendorList(vendor: string, list: any): boolean {
 
 async function probeVendor(
     vendor: string,
-    methods: any,
+    methods: PluginMethods,
     sample: AnyMusic | undefined,
-    groups: any[],
+    groups: PlaylistGroup[],
 ): Promise<VendorProbe> {
     const steps: ProbeStep[] = [];
 
@@ -120,10 +124,10 @@ async function probeVendor(
     let rankSong: AnyMusic | undefined;
     steps.push(
         await step("rank", "榜单", async () => {
-            let list: any;
+            let list: PlaylistItemBase | undefined;
             for (const group of groups) {
-                const arr = group?.data ?? group?.topList ?? group?.list ?? [];
-                const hit = arr.find((it: any) => matchVendorList(vendor, it));
+                const arr = group?.data ?? [];
+                const hit = arr.find(it => matchVendorList(vendor, it));
                 if (hit) {
                     list = hit;
                     break;
@@ -133,7 +137,7 @@ async function probeVendor(
                 throw new Error("该平台没有榜单入口");
             }
             const detail = await methods.getTopListDetail(list, 1);
-            const songs = detail?.musicList ?? detail?.data ?? [];
+            const songs = detail?.musicList ?? [];
             if (!songs.length) {
                 throw new Error("榜单详情为空");
             }
@@ -149,7 +153,7 @@ async function probeVendor(
             if (!candidate) {
                 throw new Error("搜索与榜单都没有该平台的歌，取链未测到");
             }
-            const res = await methods.getMediaSource(candidate, "standard");
+            const res = await methods.getMediaSource(candidate as MusicItem, "standard");
             const url = typeof res === "string" ? res : res?.url;
             if (!url || !/^https?:/.test(String(url))) {
                 throw new Error("取链为空（可能需要登录或该曲无版权）");
@@ -169,7 +173,7 @@ export async function runPluginProbe(platform?: string): Promise<ProbeReport | u
     if (!plugin) {
         return undefined;
     }
-    const methods = plugin.methods as any;
+    const methods = plugin.methods as PluginMethods;
     const steps: ProbeStep[] = [];
     let items: AnyMusic[] = [];
 
@@ -190,7 +194,7 @@ export async function runPluginProbe(platform?: string): Promise<ProbeReport | u
         }),
     );
 
-    let groups: any[] = [];
+    let groups: PlaylistGroup[] = [];
     try {
         groups = (await withTimeout(methods.getTopLists())) ?? [];
     } catch {
@@ -199,14 +203,14 @@ export async function runPluginProbe(platform?: string): Promise<ProbeReport | u
 
     const present = new Set<string>();
     for (const it of items) {
-        const v = vendorOfItem(it as any);
+        const v = vendorOfItem(it as unknown as Parameters<typeof vendorOfItem>[0]);
         if (v) present.add(v);
     }
     // 榜单里出现但搜索没覆盖到的厂商也一起体检
     for (const group of groups) {
-        const arr = group?.data ?? group?.topList ?? group?.list ?? [];
+        const arr = group?.data ?? [];
         for (const it of arr) {
-            const v = vendorOfItem(it as any);
+            const v = vendorOfItem(it as unknown as Parameters<typeof vendorOfItem>[0]);
             if (v) present.add(v);
         }
     }
@@ -216,7 +220,7 @@ export async function runPluginProbe(platform?: string): Promise<ProbeReport | u
 
     const vendors: VendorProbe[] = [];
     for (const vendor of ["kugou", "netease", "qq"].filter(v => present.has(v))) {
-        const sample = items.find(it => vendorOfItem(it as any) === vendor);
+        const sample = items.find(it => vendorOfItem(it as unknown as Parameters<typeof vendorOfItem>[0]) === vendor);
         vendors.push(await probeVendor(vendor, methods, sample, groups));
     }
 

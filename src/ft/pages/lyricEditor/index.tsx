@@ -164,8 +164,8 @@ export default function LyricEditorPage() {
             }
             Toast.success(t("lyricEditor.saved"));
             setOrigin(t("lyricEditor.originCustom"));
-        } catch (e: any) {
-            Toast.warn(t("lyricEditor.saveFailed", { reason: e?.message ?? e }));
+        } catch (e: unknown) {
+            Toast.warn(t("lyricEditor.saveFailed", { reason: (e as Error | undefined)?.message ?? e }));
         } finally {
             setSaving(false);
         }
@@ -191,8 +191,8 @@ export default function LyricEditorPage() {
                             ? t("lyricEditor.originAssociated")
                             : t("lyricEditor.originPlugin"));
                     Toast.success(t("lyricEditor.resetDone"));
-                } catch (e: any) {
-                    Toast.warn(t("lyricEditor.saveFailed", { reason: e?.message ?? e }));
+                } catch (e: unknown) {
+                    Toast.warn(t("lyricEditor.saveFailed", { reason: (e as Error | undefined)?.message ?? e }));
                 }
             },
         });

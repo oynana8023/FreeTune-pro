@@ -36,7 +36,7 @@ export function parseMediaUniqueKey(key: string): ICommon.IMediaBase {
             platform,
             id,
         };
-    } catch (e: any) {
+    } catch (e: unknown) {
         throw e;
     }
 }

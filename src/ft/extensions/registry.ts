@@ -21,6 +21,21 @@ export interface VendorAbilities {
     login?: 'qr' | 'cookie' | 'oauth' | 'none';
 }
 
+/** manifest.json 里单个包的声明（字段都可缺，按实际存在的读） */
+interface IExtensionManifestEntry {
+    id?: string;
+    platform?: string;
+    name?: string;
+    desc?: string;
+    version?: string;
+    file?: string;
+    url?: string;
+    abilities?: string[];
+    accountRoute?: ExtensionPackage["accountRoute"];
+    vendors?: VendorDeclaration[];
+    sha256?: string;
+}
+
 export interface VendorDeclaration {
     id: string;
     name: string;
@@ -147,7 +162,9 @@ export async function resolveRepoManifest(url: string): Promise<RemotePackage[]>
             const canonical = base(branch, file);
             const hit = await fetchTextWithMirrors(canonical);
             if (!hit) continue;
-            let json: any;
+            let json: {
+                packages?: IExtensionManifestEntry[];
+            };
             try {
                 json = JSON.parse(hit.text);
             } catch {
@@ -156,8 +173,8 @@ export async function resolveRepoManifest(url: string): Promise<RemotePackage[]>
             const list = Array.isArray(json?.packages) ? json.packages : [];
             if (!list.length) continue;
             return list
-                .filter((item: any) => item && item.platform && item.version)
-                .map((item: any) => {
+                .filter((item): item is IExtensionManifestEntry => Boolean(item && item.platform && item.version))
+                .map(item => {
                     const pluginFile = String(item.file || `${item.platform}.js`);
                     const canonicalFile = base(branch, `${dir}${pluginFile}`);
                     return {

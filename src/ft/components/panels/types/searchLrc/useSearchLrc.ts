@@ -109,8 +109,12 @@ export default function useSearchLrc() {
                 }
                 {
                     const prev = searchResultStore.getValue();
-                    const prevPluginResult: any = prev.data[_hash] ?? { data: [] };
-                    const currResult = result.data ?? [];
+                    const prevPluginResult = prev.data[_hash] ?? {
+                        state: RequestStateCode.FINISHED,
+                        data: [],
+                        page: 0,
+                    };
+                    const currResult: ILyric.ILyricItem[] = result.data ?? [];
                     searchResultStore.setValue({
                         ...prev,
                         data: {
@@ -120,19 +124,19 @@ export default function useSearchLrc() {
                                 page,
                                 data: newSearch
                                     ? currResult
-                                    : (prevPluginResult.data ?? []).concat(currResult),
+                                    : (prevPluginResult?.data ?? []).concat(currResult),
                             },
                         },
                     });
                 }
-            } catch (e: any) {
-                errorLog("搜索失败", e?.message);
+            } catch (e: unknown) {
+                errorLog("搜索失败", (e as Error | undefined)?.message);
                 devLog(
                     "error",
                     "搜索失败",
                     `Plugin: ${plugin.platform} Query: ${query} Page: ${page}`,
                     e,
-                    e?.message,
+                    (e as Error | undefined)?.message,
                 );
                 /** 如果搜索结果不是本次结果 */
                 if (currentQueryRef.current !== query) {
@@ -140,7 +144,11 @@ export default function useSearchLrc() {
                 }
                 {
                     const prev = searchResultStore.getValue();
-                    const prevPluginResult: any = prev.data[_hash] ?? { data: [] };
+                    const prevPluginResult = prev.data[_hash] ?? {
+                        state: RequestStateCode.FINISHED,
+                        data: [],
+                        page: 0,
+                    };
                     searchResultStore.setValue({
                         ...prev,
                         data: {

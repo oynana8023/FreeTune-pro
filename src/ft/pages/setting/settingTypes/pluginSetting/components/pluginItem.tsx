@@ -52,8 +52,8 @@ function PluginItemInner(props: IPluginItemProps) {
                 try {
                     await pluginManager.updatePlugin(plugin);
                     Toast.success(t("toast.pluginUpdateSuccess"));
-                } catch (e: any) {
-                    Toast.warn(e?.message ?? t("toast.failToUpdatePlugin"));
+                } catch (e: unknown) {
+                    Toast.warn((e as Error | undefined)?.message ?? t("toast.failToUpdatePlugin"));
                 }
             },
             show: !!plugin.instance.srcUrl,
@@ -65,8 +65,8 @@ function PluginItemInner(props: IPluginItemProps) {
                 try {
                     Clipboard.setString(plugin.instance.srcUrl!);
                     Toast.success(t("toast.copiedToClipboard"));
-                } catch (e: any) {
-                    Toast.warn(e?.message ?? t("toast.failToSharePlugin"));
+                } catch (e: unknown) {
+                    Toast.warn((e as Error | undefined)?.message ?? t("toast.failToSharePlugin"));
                 }
             },
             show: !!plugin.instance.srcUrl,
