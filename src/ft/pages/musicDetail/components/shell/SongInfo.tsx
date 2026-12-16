@@ -28,11 +28,11 @@ export default function SongInfo({ onPress }: IProps) {
     const { lyrics } = useLyricState();
 
     const idx = current?.index ?? -1;
-    // 当前句前 2 行 + 当前句 + 后 4 行 = 共 7 行（往下多展示两行）
-    const start = Math.max(0, idx - 2);
+    // 当前句前 3 行 + 当前句 + 后 5 行 = 共 9 行；底部不再靠大留白撑版
+    const start = Math.max(0, idx - 3);
     const lines: { key: number; text: string; active: boolean }[] = [];
     if (idx >= 0 && lyrics?.length) {
-        for (let i = start; i < Math.min(start + 7, lyrics.length); i++) {
+        for (let i = start; i < Math.min(start + 9, lyrics.length); i++) {
             lines.push({
                 key: i,
                 text: lyrics[i]?.lrc ?? "",
@@ -114,7 +114,7 @@ const styles = responsiveStyles(() =>
     },
     subtitle: {
         fontSize: rpx(23),
-        marginTop: rpx(28),
+        marginTop: rpx(18),
         textAlign: "center",
         includeFontPadding: false,
     },

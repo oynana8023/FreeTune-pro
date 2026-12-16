@@ -45,6 +45,7 @@ export default function SearchLrc(props: INewMusicSheetProps) {
 
     return (
         <PanelBase
+            landscapeSize="wide"
             keyboardAvoidBehavior="none"
             height={vmax(80)}
             positionMethod='top'

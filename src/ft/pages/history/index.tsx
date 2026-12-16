@@ -5,6 +5,7 @@ import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
 import MusicItem from "@ft/components/mediaItem/musicItem";
 import MusicBar from "@ft/components/musicBar";
 import musicHistory, { getHistoryPlayedAt, useMusicHistory } from "@ft/core/musicHistory";
+import useOrientation from "@ft/hooks/useOrientation";
 import { useI18N } from "@ft/i18n";
 import { ROUTE_PATH, useNavigate } from "@ft/router";
 import { musicHistorySheetId } from "@ft/tokens/commonConst";
@@ -14,7 +15,7 @@ import { MUSIC_BAR_RESERVE } from "@ft/tokens/uiTokens";
 import rpx from "@ft/utils/rpx";
 import { FlashList } from "@shopify/flash-list";
 import React, { useMemo } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import TrackPlayer from "@/compat/trackPlayer";
 
@@ -41,6 +42,10 @@ export default function History() {
 
     const navigate = useNavigate();
     const { t } = useI18N();
+
+    const orientation = useOrientation();
+    const landscape = orientation === "horizontal";
+    const [groupIndex, setGroupIndex] = React.useState(0);
 
     const nodes = useMemo<IHistoryNode[]>(() => {
         // 有时间的按时间倒序，没有时间的（老版本记录）保持原顺序垫底
@@ -71,6 +76,21 @@ export default function History() {
         untimed.forEach(item => push(item, "更早"));
         return out;
     }, [musicHistoryList]);
+
+    /** 横屏把「日期」抽成左侧导航、右侧只显示当前日期的歌，避免一条长列表横穿屏幕 */
+    const groups = useMemo(() => {
+        const out: { label: string; songs: { item: IMusic.IMusicItem; index: number }[] }[] = [];
+        nodes.forEach(node => {
+            if (node.type === "header") {
+                out.push({ label: node.label, songs: [] });
+            } else {
+                const last = out[out.length - 1];
+                last?.songs.push({ item: node.item, index: node.index });
+            }
+        });
+        return out;
+    }, [nodes]);
+    const activeGroup = groups[Math.min(groupIndex, groups.length - 1)];
 
     return (
         <VerticalSafeAreaView style={globalStyle.fwflex1}>
@@ -108,6 +128,55 @@ export default function History() {
                     <Text style={[styles.emptyText, { color: palette.textTertiary }]}>
                         {t("history.empty")}
                     </Text>
+                </View>
+            ) : landscape ? (
+                <View style={styles.landscapeRow}>
+                    <ScrollView
+                        style={styles.groupRail}
+                        contentContainerStyle={styles.groupRailContent}
+                        showsVerticalScrollIndicator={false}>
+                        {groups.map((group, index) => {
+                            const active = index === (activeGroup ? groups.indexOf(activeGroup) : 0);
+                            return (
+                                <Pressable hitSlop={8}
+                                    key={group.label}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={group.label}
+                                    onPress={() => setGroupIndex(index)}
+                                    style={[
+                                        styles.groupChip,
+                                        {
+                                            borderColor: active ? palette.accent : palette.divider,
+                                            backgroundColor: active ? palette.accentSoft : palette.surfaceFuse,
+                                        },
+                                    ]}>
+                                    <Text style={[styles.groupLabel, { color: active ? palette.accent : palette.text }]}>
+                                        {group.label}
+                                    </Text>
+                                    <Text style={[styles.groupCount, { color: palette.textTertiary }]}>
+                                        {group.songs.length}
+                                    </Text>
+                                </Pressable>
+                            );
+                        })}
+                    </ScrollView>
+                    <FlashList
+                        data={activeGroup?.songs ?? []}
+                        keyExtractor={row => `s-${row.item.platform}-${row.item.id}-${row.index}`}
+                        contentContainerStyle={styles.listContent}
+                        renderItem={({ item: row }) => (
+                            <MusicItem
+                                musicItem={row.item}
+                                index={row.index}
+                                onItemPress={music => TrackPlayer.play(music)}
+                                musicSheet={{
+                                    id: musicHistorySheetId,
+                                    title: t("history.title"),
+                                    musicList: musicHistoryList,
+                                } as IMusic.IMusicSheetItem}
+                            />
+                        )}
+                    />
                 </View>
             ) : (
                 <FlashList
@@ -163,5 +232,39 @@ const styles = StyleSheet.create({
     emptyText: {
         fontSize: rpx(30),
         opacity: 0.8,
+    },
+    // 横屏：左日期栏 + 右当日歌曲
+    landscapeRow: {
+        flex: 1,
+        flexDirection: "row",
+        width: "100%",
+        maxWidth: 1100,
+        alignSelf: "center",
+        paddingHorizontal: rpx(24),
+        paddingTop: rpx(8),
+    },
+    groupRail: {
+        width: rpx(300),
+        marginRight: rpx(24),
+    },
+    groupRailContent: {
+        paddingBottom: rpx(24),
+        rowGap: rpx(12),
+    },
+    groupChip: {
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        paddingHorizontal: rpx(20),
+        height: rpx(76),
+        borderRadius: rpx(18),
+        borderWidth: StyleSheet.hairlineWidth,
+    },
+    groupLabel: {
+        fontSize: rpx(26),
+        fontWeight: "600",
+    },
+    groupCount: {
+        fontSize: rpx(22),
     },
 });

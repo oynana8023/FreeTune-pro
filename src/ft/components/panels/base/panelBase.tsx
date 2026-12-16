@@ -39,11 +39,18 @@ interface IPanelBaseProps {
     height?: number;
     // 定位方式
     positionMethod?: "top" | "bottom";
+    /** 横屏卡片宽度：card=460dp 以内（菜单/输入），wide=76vw 上限 760dp（歌词搜索等列表） */
+    landscapeSize?: "card" | "wide";
     renderBody: (loading: boolean) => JSX.Element;
 }
 
 export default function (props: IPanelBaseProps) {
-    const { height = vh(60), renderBody, positionMethod = "bottom" } = props;
+    const {
+        height = vh(60),
+        renderBody,
+        positionMethod = "bottom",
+        landscapeSize = "card",
+    } = props;
     const snapPoint = useSharedValue(0);
 
     const palette = useConceptPalette();
@@ -79,7 +86,10 @@ export default function (props: IPanelBaseProps) {
      * 横屏统一改成「居中的浮动卡片」：宽度上限 460dp、左右留白，
      * 高度取 70% 视口并封顶 88%，四角同圆角，纵向也居中。
      */
-    const landscapeWidth = Math.min(vw(46), PANEL_MAX_WIDTH);
+    const landscapeWidth =
+        landscapeSize === "wide"
+            ? Math.min(vw(76), 760)
+            : Math.min(vw(46), PANEL_MAX_WIDTH);
     const landscapeHeight = Math.min(vh(88), Math.max(height, vh(70)));
 
     const backHandlerRef = useRef<NativeEventSubscription | undefined>(undefined);

@@ -1,6 +1,7 @@
 import Icon, { IIconName } from "@ft/base/icon";
 import ThemeText from "@ft/base/themeText";
 import { showPanel } from "@ft/components/panels/usePanel";
+import useOrientation from "@ft/hooks/useOrientation";
 import { useI18N } from "@ft/i18n";
 import { useParams } from "@ft/router";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
@@ -23,6 +24,8 @@ export default function Bottom() {
         useAtom(editingMusicListAtom);
     const setMusicListChanged = useSetAtom(musicListChangedAtom);
     const { t } = useI18N();
+    const orientation = useOrientation();
+    const landscape = orientation === "horizontal";
 
     const selectedEditorItems = useMemo(
         () => editingMusicList.filter(_ => _.checked),
@@ -44,7 +47,7 @@ export default function Bottom() {
     }
 
     return (
-        <View style={style.wrapper}>
+        <View style={landscape ? style.wrapperLandscape : style.wrapper}>
             <BottomIcon
                 icon="motion-play"
                 title={t("musicListEditor.addToNextPlay")}
@@ -142,6 +145,11 @@ const style = responsiveStyles(() =>
         flexDirection: "row",
     },
 
+    wrapperLandscape: {
+        width: rpx(190),
+        height: "100%",
+        flexDirection: "column",
+    },
     bottomIconWrapper: {
         flex: 1,
         height: "100%",

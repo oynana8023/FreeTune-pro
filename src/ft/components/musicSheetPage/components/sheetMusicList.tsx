@@ -1,11 +1,12 @@
 import HorizontalSafeAreaView from "@ft/base/horizontalSafeAreaView";
 import { SkeletonMusicSheet } from "@ft/base/skeleton";
 import MusicList from "@ft/components/musicList";
-import { useIsWideLayout } from "@ft/hooks/useOrientation";
+import useOrientation, { useIsWideLayout } from "@ft/hooks/useOrientation";
 import { ROUTE_PATH, useNavigate } from "@ft/router";
 import { RequestStateCode } from "@ft/tokens/commonConst";
 import globalStyle from "@ft/tokens/globalStyle";
 import { MAX_CONTENT_WIDTH } from "@ft/tokens/uiTokens";
+import rpx from "@ft/utils/rpx";
 import React, { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -52,6 +53,9 @@ export default function SheetMusicList(props: IMusicListProps) {
         loadFullList,
     } = props;
     const isWide = useIsWideLayout();
+    const orientation = useOrientation();
+    /** 横屏：左侧信息栏 + 右侧歌曲列表，不再把竖屏头部压在列表上方 */
+    const landscape = orientation === "horizontal";
     const navigate = useNavigate();
     // 宽屏下信息头限宽居中，封面/描述不无限拉伸
     const headerMaxWidth = isWide ? MAX_CONTENT_WIDTH : undefined;
@@ -94,9 +98,23 @@ export default function SheetMusicList(props: IMusicListProps) {
     return (
         <View style={globalStyle.fwflex1}>
             <HorizontalSafeAreaView style={globalStyle.fwflex1}>
+                <View style={landscape ? styles.landscapeRow : undefined}>
+                {landscape ? (
+                    <View style={styles.landscapeSide}>
+                        <Header
+                            loadFullList={loadFullList}
+                            variant="column"
+                            canStar={canStar}
+                            musicSheet={sheetInfo}
+                            musicList={musicList}
+                        />
+                    </View>
+                ) : null}
+                <View style={landscape ? styles.landscapeList : undefined}>
                 <MusicList
                     showIndex
                     Header={
+                        landscape ? undefined : (
                         <View
                             style={[
                                 styles.headerWrap,
@@ -111,6 +129,7 @@ export default function SheetMusicList(props: IMusicListProps) {
                                 musicList={musicList}
                             />
                         </View>
+                        )
                     }
                     onLoadMore={onLoadMore}
                     onRetry={onRetry}
@@ -128,6 +147,8 @@ export default function SheetMusicList(props: IMusicListProps) {
                         });
                     }}
                 />
+                </View>
+                </View>
             </HorizontalSafeAreaView>
         </View>
     );
@@ -146,5 +167,23 @@ const styles = StyleSheet.create({
     },
     headerWrap: {
         width: "100%",
+    },
+    // 横屏双栏：信息栏固定在左，列表吃剩余宽度
+    landscapeRow: {
+        flex: 1,
+        flexDirection: "row",
+        width: "100%",
+        maxWidth: MAX_CONTENT_WIDTH + 420,
+        alignSelf: "center",
+        paddingHorizontal: rpx(24),
+        paddingTop: rpx(16),
+    },
+    landscapeSide: {
+        width: rpx(520),
+        marginRight: rpx(24),
+    },
+    landscapeList: {
+        flex: 1,
+        minWidth: 0,
     },
 });

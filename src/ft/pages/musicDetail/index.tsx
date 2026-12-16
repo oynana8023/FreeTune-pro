@@ -101,9 +101,9 @@ function PortraitPlayerLayout() {
     // PlayerBottom：进度(约 rpx70) + 控制行(rpx160) + 5 图标底栏(rpx80) + padding，预留约 rpx(330)
     const bottomReserve = rpx(330);
     const usableHeight = Math.max(rpx(400), height - headerH - bottomReserve);
-    // 内容组里歌词 7 行约 rpx(300)、间距约 rpx(24)、上下呼吸约 rpx(40)
-    // 收藏/更多已移到底栏，不再占用竖屏中部空间；省下的高度给封面与歌词。
-    const nonCover = rpx(300) + rpx(24) + rpx(40);
+    // 内容组里歌词 9 行约 rpx(390)、间距与上下呼吸约 rpx(40)
+    // 歌词行数提高后同步修正预留，避免封面把歌词挤出屏幕。
+    const nonCover = rpx(390) + rpx(40);
     const coverAllowance = Math.max(rpx(150), usableHeight - nonCover);
     // 宽高双重约束：短屏不让封面挤占歌词，宽屏不让封面按宽度失控放大
     const discSize = Math.max(
@@ -117,8 +117,8 @@ function PortraitPlayerLayout() {
                 onCoverPress={() => navigate(ROUTE_PATH.LYRIC_DETAIL)}
             />
             <View style={styles.portraitCenter}>
-                {/* 上下不等权占位：上 0.8 / 下 1.2，让内容组略微偏上，
-                    既避免封面贴顶，也不把封面压得太低 */}
+                {/* 上大下小的占位：把「封面 + 9 行歌词」整体压向控制区，
+                    歌词与进度条之间只留一段呼吸距，不再堆出半屏空白 */}
                 <View style={styles.topSpacer} />
                 {/* 封面：明确高度 = 直径，杜绝 flex 测量异常 */}
                 <View style={[styles.stage, { height: discSize }]}>
@@ -344,12 +344,12 @@ const styles = responsiveStyles(() =>
         justifyContent: "center",
     },
     topSpacer: {
-        flex: 0.8,
+        flex: 1.35,
         // 允许收缩到 0：矮屏/内容较高时优先让占位块收缩，避免整体溢出
         minHeight: 0,
     },
     bottomSpacer: {
-        flex: 1.2,
+        flex: 0.22,
         minHeight: 0,
     },
     stage: {

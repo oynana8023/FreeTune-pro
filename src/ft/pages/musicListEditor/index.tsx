@@ -2,11 +2,13 @@ import AppBar from "@ft/base/appBar";
 import ConceptBackground from "@ft/base/conceptBackground";
 import StatusBar from "@ft/base/statusBar";
 import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
+import useOrientation from "@ft/hooks/useOrientation";
 import i18n from "@ft/i18n";
 import { useParams } from "@ft/router";
 import globalStyle from "@ft/tokens/globalStyle";
 import { useSetAtom } from "jotai";
 import React, { useEffect } from "react";
+import { StyleSheet, View } from "react-native";
 
 import Body from "./components/body";
 import Bottom from "./components/bottom";
@@ -17,6 +19,8 @@ export default function MusicListEditor() {
 
     const setEditingMusicList = useSetAtom(editingMusicListAtom);
     const setMusicListChanged = useSetAtom(musicListChangedAtom);
+    const orientation = useOrientation();
+    const landscape = orientation === "horizontal";
 
     useEffect(() => {
         setEditingMusicList(
@@ -34,8 +38,22 @@ export default function MusicListEditor() {
             <ConceptBackground />
             <StatusBar />
             <AppBar>{musicSheet?.title ?? i18n.t("common.sheet")}</AppBar>
-            <Body />
-            <Bottom />
+            {landscape ? (
+                <View style={styles.landscapeRow}>
+                    <Body />
+                    <Bottom />
+                </View>
+            ) : (
+                <>
+                    <Body />
+                    <Bottom />
+                </>
+            )}
         </VerticalSafeAreaView>
     );
 }
+
+
+const styles = StyleSheet.create({
+    landscapeRow: { flex: 1, flexDirection: "row" },
+});
