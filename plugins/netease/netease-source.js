@@ -229,7 +229,7 @@ async function albumFull(id) {
 
 module.exports = {
     platform: PLATFORM,
-    version: "1.0.0",
+    version: "1.1.0",
     name: "网易云音源（夏风分包）",
     author: "夏风Pro",
     description:
@@ -631,6 +631,87 @@ module.exports = {
     },
 
     async importMusicSheet(urlLike) {
-        return this.importPlaylist(urlLike);
+        const pack = await this.importPlaylist(urlLike);
+        if (pack && pack.length) return pack;
+        const one = await this.importMusicItem(urlLike);
+        return one ? [one] : null;
+    },
+
+    /* ------------------------------ 歌词搜索 ------------------------------ */
+
+    /**
+     * 按关键词搜歌词候选：网易云没有独立歌词检索，做法是搜歌 → 选中后取词。
+     * 返回的候选带 rawId（歌曲 id），getLyricById 直接按它取。
+     */
+    async searchLyric(keyword, page = 1) {
+        const kw = String(keyword || "").trim();
+        if (!kw) return { isEnd: true, data: [] };
+        const p = Math.max(1, Number(page) || 1);
+        const d = await request("/api/search/get", {
+            params: { s: kw, type: 1, limit: PAGE, offset: (p - 1) * PAGE },
+        });
+        const songs = (((d || {}).result || {}).songs) || [];
+        return {
+            isEnd: songs.length < PAGE,
+            data: songs.map(row => ({
+                id: `${PLATFORM}-lr:${row.id}`,
+                platform: PLATFORM,
+                rawId: String(row.id),
+                title: row.name || "",
+                artist: (row.artists || []).map(a => a.name).filter(Boolean).join("、"),
+                duration: Math.round(Number(row.duration || 0) / 1000),
+            })),
+        };
+    },
+
+    async getLyricById(candidate) {
+        const id = String((candidate && (candidate.rawId || candidate.id)) || "")
+            .replace(new RegExp(`^${PLATFORM}-lr:`), "");
+        if (!id) return null;
+        return this.getLyric({ rawId: id, id: `${PLATFORM}:${id}` });
+    },
+
+    /* ------------------------------ 导出 ------------------------------ */
+
+    /** 同 QQ：没有直链可写，m3u 只带元信息，清单用 txt/json */
+    async exportPlaylist(list, format = "txt") {
+        const items = Array.isArray(list) ? list : [];
+        const fmt = String(format || "txt").toLowerCase();
+        const name = `网易云歌单-${new Date().toISOString().slice(0, 10)}`;
+        if (!items.length) return { name, format: fmt, content: "" };
+        if (fmt === "json") {
+            return {
+                name,
+                format: "json",
+                mime: "application/json",
+                content: JSON.stringify(
+                    items.map(it => ({
+                        platform: it.platform || PLATFORM,
+                        id: it.id,
+                        title: it.title || "",
+                        artist: it.artist || "",
+                        album: it.album || "",
+                        duration: Number(it.duration) || 0,
+                    })),
+                    null,
+                    2,
+                ),
+            };
+        }
+        if (fmt === "m3u") {
+            const lines = ["#EXTM3U"];
+            items.forEach(it => {
+                const sec = Math.max(0, Math.round(Number(it.duration) || 0));
+                lines.push(`#EXTINF:${sec},${it.title || ""} - ${it.artist || ""}`);
+                lines.push(`# 无直链：${it.platform || PLATFORM} / ${it.id || ""}`);
+            });
+            return { name, format: "m3u", mime: "audio/x-mpegurl", content: lines.join("\n") };
+        }
+        return {
+            name,
+            format: "txt",
+            mime: "text/plain",
+            content: items.map(it => `${it.title || ""}${it.artist ? ` - ${it.artist}` : ""}`).join("\n"),
+        };
     },
 };

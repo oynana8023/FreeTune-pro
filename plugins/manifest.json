@@ -1,14 +1,14 @@
 {
   "schema": 2,
-  "version": "3.4.2",
+  "version": "3.5.0",
   "packages": [
     {
       "platform": "kugou-lite",
       "id": "kugou-lite",
       "name": "夏风Pro",
-      "version": "3.4.2",
+      "version": "3.5.0",
       "file": "kugou-lite.js",
-      "desc": "酷狗概念版音源聚合（扫码缺 userid 时用 token 补齐，修 51002）",
+      "desc": "酷狗概念版音源聚合 3.5：修复歌词候选 song/singer 颠倒导致的「永远没词」；新增分享链导入、歌单导出、关键词搜歌词",
       "abilities": [
         "播放（酷狗→网易云）",
         "评论源",
@@ -16,7 +16,10 @@
         "三平台榜单/新碟/歌单",
         "歌手写真",
         "歌词",
-        "签到"
+        "签到",
+        "导入",
+        "导出",
+        "歌词搜索"
       ],
       "accountRoute": "kugou-account",
       "vendors": [
@@ -71,16 +74,16 @@
           }
         }
       ],
-      "sha256": "a1b816c30952c5d011a56c0103a87859fa18647495a80af1c055e6d7a2ed01c3",
-      "size": 114107
+      "sha256": "a2c298688fd0d43688468779099293037d01ef9b70fee4233cb92a0a753c1772",
+      "size": 126966
     },
     {
       "platform": "xf-netease",
       "id": "xf-netease",
       "name": "网易云音源（夏风分包）",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "file": "netease/netease-source.js",
-      "desc": "网易云：搜索/扫码登录/会员取链/歌词含翻译/评论/榜单/歌单/专辑/歌手作品与写真",
+      "desc": "网易云：搜索/扫码登录/会员取链/歌词含翻译/评论/榜单/歌单/专辑/歌手作品与写真；新增歌单导出与歌词搜索",
       "abilities": [
         "搜索",
         "播放",
@@ -92,7 +95,9 @@
         "歌手",
         "写真",
         "登录",
-        "导入"
+        "导入",
+        "导出",
+        "歌词搜索"
       ],
       "accountRoute": "plugin-account",
       "vendors": [
@@ -114,16 +119,16 @@
           }
         }
       ],
-      "sha256": "6aff84877d8f0ce6b13c44922ab114f335c677b8b9edaf87644671ec1aaac4f7",
-      "size": 25077
+      "sha256": "b7a4f85446f69863f03e01ce9bdc3581e23d440036959a07642c3ba7978638ba",
+      "size": 28473
     },
     {
       "platform": "xf-qq",
       "id": "xf-qq",
       "name": "QQ音乐音源（夏风分包）",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "file": "qq/qq-source.js",
-      "desc": "QQ音乐：搜索/Cookie 登录取会员链/歌词/评论/榜单/歌单分类/专辑",
+      "desc": "QQ音乐：搜索（shc→c.y 主备）/Cookie 登录取会员链/歌词/评论/榜单/歌单分类/专辑/链接导入；新增歌词搜索与歌单导出",
       "abilities": [
         "搜索",
         "播放",
@@ -133,7 +138,9 @@
         "歌单",
         "专辑",
         "登录",
-        "导入"
+        "导入",
+        "导出",
+        "歌词搜索"
       ],
       "accountRoute": "plugin-account",
       "vendors": [
@@ -155,8 +162,8 @@
           }
         }
       ],
-      "sha256": "d2d88e59d15ba033e32a9a997de5bb4d6d12334a9661314316274b52f7f737b3",
-      "size": 25463
+      "sha256": "7901705e0e083115814121be19205ac9f9073293de2502879ecf3a35b1753de2",
+      "size": 31858
     }
   ]
 }

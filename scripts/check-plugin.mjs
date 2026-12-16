@@ -32,6 +32,12 @@ const METHOD_NAMES = [
     'getVideoUrl',
     'getAlbumInfo',
     'getArtistWorks',
+    'importMusicSheet',
+    'importPlaylist',
+    'importMusicItem',
+    'searchLyric',
+    'getLyricById',
+    'exportPlaylist',
 ];
 
 const errors = [];
@@ -205,6 +211,19 @@ function checkPlugin(src, fileLabel) {
         infos.push(`缺能力（App 对应入口不显示）: ${missing.join('/')}`);
     }
 
+    // 歌词搜索是「候选 + 取词」两段式：只给搜索不给取词，用户选中后拿不到词，等于白搜
+    if (typeof exported.searchLyric === 'function' && typeof exported.getLyricById !== 'function') {
+        errors.push('实现了 searchLyric 却没实现 getLyricById：候选选中后取不到词');
+    }
+    if (typeof exported.getLyricById === 'function' && typeof exported.searchLyric !== 'function') {
+        warnings.push('有 getLyricById 但没有 searchLyric，歌词搜索入口不会出现');
+    }
+
+    // 导出必须能返回 { name, format, content }，这里只做签名与存在性检查（不联网、不调真实数据）
+    if (typeof exported.exportPlaylist === 'function' && exported.exportPlaylist.length === 0) {
+        warnings.push('exportPlaylist 没有声明 (list, format) 参数，App 会按两参调用');
+    }
+
     if (typeof exported.getMusicMVs === 'function' && typeof exported.getVideoUrl !== 'function') {
         errors.push('实现了 getMusicMVs 却没实现 getVideoUrl：MV 列表会点不动');
     }
@@ -229,6 +248,28 @@ function checkPlugin(src, fileLabel) {
                 }
             });
             infos.push(`vendors: ${exported.vendors.map(v => v.id).join(', ')}`);
+            // 能力声明与实现的一致性：声明 lyric=1 却没有 getLyric，入口会点开报错；
+            // 声明 rank=1 却没有 getTopLists，榜单页必空。这里直接拦在推送前。
+            const abilityMethod = {
+                search: 'search',
+                play: 'getMediaSource',
+                lyric: 'getLyric',
+                comment: 'getMusicComments',
+                mv: 'getMusicMVs',
+                rank: 'getTopLists',
+                sheet: 'getPlaylistInfo',
+                album: 'getAlbumInfo',
+                artist: 'getArtistImages',
+            };
+            exported.vendors.forEach((v, i) => {
+                Object.entries(v?.abilities || {}).forEach(([key, val]) => {
+                    const need = abilityMethod[key];
+                    if (!need || val !== 1) return;
+                    if (typeof exported[need] !== 'function') {
+                        errors.push(`vendors[${i}](${v.id}) 声明 ${key}=1，但插件没有 ${need}()`);
+                    }
+                });
+            });
         }
     } else {
         warnings.push('未声明 vendors（v1 兼容，App 只能按插件级能力显示）');

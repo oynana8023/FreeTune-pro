@@ -65,6 +65,10 @@ module.exports = {
 | `getAlbumInfo(item,page)` | 专辑详情 | 专辑详情页 |
 | `getArtistImages(artist)` | 歌手写真 | 分享图、歌手页 |
 | `importMusicSheet(url)` | 导入歌单 | 导入面板 |
+| `importMusicItem(url)` | 导入单曲 | 粘贴分享链时的单曲识别 |
+| `searchLyric(keyword,page)` | 歌词搜索 | 歌词页「搜歌词」入口 |
+| `getLyricById(candidate)` | 按候选取词 | 歌词搜索选中后取词 |
+| `exportPlaylist(list,format)` | 导出歌单 | 播放列表「导出」入口 |
 
 旧名兼容：`getMusicSheetInfo→getPlaylistInfo`、`getRecommendSheetTags→getRecommendPlaylistTags`、`getRecommendSheetsByTag→getRecommendPlaylistsByTag`。
 
@@ -105,6 +109,54 @@ module.exports = {
 
 导入后 App 立即按 `supportedMethods` 重建能力矩阵：只有播放能力的源，只出现搜索/播放/歌词/封面，
 评论、MV、榜单、歌单、专辑、写真入口全部不显示。
+
+## 6.5 导入 / 导出 / 歌词搜索（协议 v2 增量）
+
+### 导入
+
+`importMusicSheet(url)` / `importPlaylist(url)` / `importMusicItem(url)` 都接受「整段分享文本」，
+插件自己从里面取第一个 http 链接。返回：
+
+- 歌单：`MusicItem[]`（**完整列表**，不要只给第一页）
+- 单曲：`MusicItem | null`
+
+各平台当前支持的链接形态（2026-12 实测）：
+
+| 平台 | 歌单 | 单曲 |
+|---|---|---|
+| QQ音乐 | `y.qq.com/n2/m/share/details/taoge.html?id=`、`/playlist/<disstid>`、`?disstid=` | `songDetail/<songmid>`、`?songmid=&songid=` |
+| 酷狗 | `www.kugou.com/yy/special/single/<id>.html`、`m.kugou.com/share/zlist.html?listid=`、`t1.kugou.com/…`（短链跟随跳转） | `www.kugou.com/mixsong/<hash>.html` |
+| 网易云 | `music.163.com/playlist?id=`、`163cn.tv` / `163cn.link` 短链 | `music.163.com/song?id=`、短链 |
+
+约定：
+
+- `importMusicSheet(url)` 收到单曲链接时也接受，返回只含一条的数组（用户常把单曲粘进「导入歌单」）；
+- 解析不到 id 时返回 `null`，**不得**用猜出来的 id 去请求（会导进别人的歌单）；
+- 导入结果按「歌名归一 + 歌手 + 时长 ±8s」去重，同一链接导两次队列不应变长；
+- 需要登录才能读的歌单，抛 `AUTH_REQUIRED`，不要静默返回空。
+
+### 导出
+
+```js
+exportPlaylist(list, format) // format: 'txt' | 'm3u' | 'json'
+// → { name, format, content, mime? }
+```
+
+- 插件**拿不到稳定直链**（直链有时效、且依赖登录态），因此 `m3u` 只写
+  `#EXTINF` 元信息 + 一行 `# 无直链：<source> / <id>` 注释，不伪造 URL；
+- `txt` 为「歌名 - 歌手」逐行清单；`json` 为结构化清单，供其他工具二次处理；
+- App 落盘位置与命名由 App 决定，插件只负责内容。
+
+### 歌词搜索
+
+```js
+searchLyric(keyword, page) // → { isEnd, data: [{ id, rawId, title, artist, duration, accesskey? }] }
+getLyricById(candidate)    // → { rawLrc, translation? } | null
+```
+
+- 两个方法必须成对出现（只有搜索没有取词 = 用户选中后拿不到词）；
+- 候选里的 `rawId` 是插件自己的取词句柄（酷狗是 lyric id + accesskey，QQ 是 songmid，网易云是歌曲 id）；
+- 取不到词返回 `null`，不要抛错，也不要用别的歌的词顶上。
 
 ## 7. 安全与约束
 

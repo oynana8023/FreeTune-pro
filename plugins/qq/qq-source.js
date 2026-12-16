@@ -108,6 +108,25 @@ async function http(url, opts = {}) {
     return d;
 }
 
+/**
+ * 同一接口的多个可用域名。
+ * QQ 的搜索域历史上在 shc / c.y 之间搬过家，实测两边都可能 200 也可能 500；
+ * 单点写死就会出现「昨天还能搜，今天全空」。这里按顺序试，全挂才报错。
+ */
+async function httpAny(urls, opts = {}) {
+    let last = null;
+    for (const url of urls) {
+        try {
+            return await http(url, opts);
+        } catch (e) {
+            last = e;
+            // 404 / 429 是「明确答复」，换域名没有意义，直接抛
+            if (e && (e.code === "NOT_FOUND" || e.code === "RATE_LIMITED")) throw e;
+        }
+    }
+    throw last || err("接口无响应", "NETWORK_ERROR");
+}
+
 async function musicu(payload) {
     const body = Object.assign(
         { comm: { ct: 24, cv: 4747474, platform: "y.qq.json", uin: loginUin() } },
@@ -295,14 +314,19 @@ async function albumTracks(albummid, songnum) {
     if (Array.isArray(root.getSongInfo)) rows = root.getSongInfo;
     else if (root.getSongInfo && Array.isArray(root.getSongInfo.data)) rows = root.getSongInfo.data;
     else rows = root.list || root.songlist || [];
+    /*
+     * 老接口的专辑信息以前在 root.album，实测 2026-12 已搬到 root.getAlbumInfo
+     * （字段名带 F 前缀：Falbum_name / Falbum_mid）。两种都读，缺哪个都不至于空标题。
+     */
     const album = root.album || {};
+    const flat = root.getAlbumInfo || {};
     return {
         meta: {
             id: `${PLATFORM}-al:${albummid}`,
-            title: album.name || album.albumName || "",
+            title: album.name || album.albumName || flat.Falbum_name || "",
             artwork: albumCover(albummid),
             worksNum: rows.length,
-            description: album.desc || "",
+            description: String(album.desc || flat.Falbum_desc || "").slice(0, 200),
             artist: (album.singer_list || []).map((x) => x.name).join("、"),
         },
         songs: rows.map(songToItem),
@@ -311,7 +335,7 @@ async function albumTracks(albummid, songnum) {
 
 module.exports = {
     platform: PLATFORM,
-    version: "1.0.0",
+    version: "1.1.0",
     name: "QQ音乐音源（夏风分包）",
     author: "夏风Pro",
     description:
@@ -350,7 +374,9 @@ module.exports = {
 
     async getAuthStatus() {
         const jar = parseCookies(userCookie());
-        if (!jar.qm_keystream && !jar.uin && !jar.p_uin) return { loggedIn: false };
+        // 三种凭据任一条存在就算登录过：qm_keystream（网页登录）、uin/p_uin（QQ 号）、wxuin（微信登录）
+        const hasLogin = !!(jar.qm_keystream || jar.uin || jar.p_uin || jar.wxuin);
+        if (!hasLogin) return { loggedIn: false };
         return { loggedIn: true };
     },
 
@@ -375,8 +401,17 @@ module.exports = {
         // 歌单搜索：client_search_cp 已不再返回 disslist（实测 t=2 / remoteplace 都只回 song），
         // 所以不声明 sheet；歌单入口走「推荐歌单」分类，不假装能搜。
         if (type !== "music") return { isEnd: true, data: [] };
-        const d = await http(`${SEARCH_HOST}/soso/fcgi-bin/search_for_qq_cp`, { params: common });
+        // 搜索主备：shc（现用） → c.y client_search_cp（老域，实测仍可用）。
+        // 两边都返回空才算「真的搜不到」，单边空不判死。
+        const d = await httpAny(
+            [
+                `${SEARCH_HOST}/soso/fcgi-bin/search_for_qq_cp`,
+                `${HOST}/soso/fcgi-bin/client_search_cp`,
+            ],
+            { params: common },
+        );
         const songs = (((d.data || {}).song) || {}).list || [];
+        // 搜不到就是搜不到：返回空列表（isEnd=true），不报错——报错会让用户以为接口坏了
         return { isEnd: songs.length < PAGE, data: songs.map(songToItem) };
     },
 
@@ -664,6 +699,112 @@ module.exports = {
     },
 
     async importMusicSheet(urlLike) {
-        return this.importPlaylist(urlLike);
+        // 用户常常把「单曲分享」粘进「导入歌单」，这里兜一层：单曲也当一条歌单收下
+        const pack = await this.importPlaylist(urlLike);
+        if (pack && pack.length) return pack;
+        const one = await this.importMusicItem(urlLike);
+        return one ? [one] : null;
+    },
+
+    /* ------------------------------ 歌词搜索 ------------------------------ */
+
+    /**
+     * 按关键词搜歌词候选。
+     * QQ 没有独立的歌词检索接口，但 soso 的 t=7 会返回「带歌词的歌」列表
+     * （字段：songmid / songname / singer / albumname），选中之后再取词即可。
+     */
+    async searchLyric(keyword, page = 1) {
+        const kw = String(keyword || "").trim();
+        if (!kw) return { isEnd: true, data: [] };
+        const p = Math.max(1, Number(page) || 1);
+        const d = await httpAny(
+            [
+                `${SEARCH_HOST}/soso/fcgi-bin/search_for_qq_cp`,
+                `${HOST}/soso/fcgi-bin/client_search_cp`,
+            ],
+            { params: { w: kw, format: "json", p, n: PAGE, cr: 1, platform: "yqq", t: 7 } },
+        );
+        const rows = (((d.data || {}).lyric) || {}).list || [];
+        return {
+            isEnd: rows.length < PAGE,
+            data: rows.map((row) => {
+                const singers = Array.isArray(row.singer) ? row.singer : [];
+                return {
+                    id: `${PLATFORM}-lr:${row.songmid}`,
+                    platform: PLATFORM,
+                    rawId: String(row.songmid || ""),
+                    rawMid: String(row.songmid || ""),
+                    title: row.songname || "",
+                    artist: singers.map((x) => x.name).filter(Boolean).join("、"),
+                    album: row.albumname || "",
+                    duration: Math.round(Number(row.interval) || 0),
+                };
+            }),
+        };
+    },
+
+    /** 选中候选后取词：候选只带 songmid，不认识就按歌名+歌手搜一次 */
+    async getLyricById(candidate) {
+        const mid = String((candidate && (candidate.rawMid || candidate.rawId)) || "").trim();
+        if (mid) {
+            const d = await http(`${HOST}/lyric/fcgi-bin/fcg_query_lyric_new.fcg`, {
+                params: { songmid: mid, format: "json", nobase64: 1, g_tk: 5381 },
+            });
+            const obj = typeof d === "string" ? stripJsonp(d) : d;
+            const lrc = (obj && obj.lyric) || "";
+            if (String(lrc).trim()) {
+                return obj.trans && String(obj.trans).trim()
+                    ? { rawLrc: lrc, translation: obj.trans }
+                    : { rawLrc: lrc };
+            }
+        }
+        return this.getLyric(candidate);
+    },
+
+    /* ------------------------------ 导出 ------------------------------ */
+
+    /**
+     * 导出播放列表。
+     * 注意：插件只能拿到「歌名/歌手/平台 id」，拿不到可直接播放的直链
+     * （直链有时效、且要登录态），所以 m3u 里不写 URL 行，只写 EXTINF 元信息；
+     * 需要「能直接放」的清单请用 txt/json，交给别的工具去解析。
+     */
+    async exportPlaylist(list, format = "txt") {
+        const items = Array.isArray(list) ? list : [];
+        const fmt = String(format || "txt").toLowerCase();
+        const name = `QQ音乐歌单-${new Date().toISOString().slice(0, 10)}`;
+        if (!items.length) return { name, format: fmt, content: "" };
+        if (fmt === "json") {
+            return {
+                name,
+                format: "json",
+                mime: "application/json",
+                content: JSON.stringify(
+                    items.map((it) => ({
+                        platform: it.platform || PLATFORM,
+                        id: it.id,
+                        title: it.title || "",
+                        artist: it.artist || "",
+                        album: it.album || "",
+                        duration: Number(it.duration) || 0,
+                    })),
+                    null,
+                    2,
+                ),
+            };
+        }
+        if (fmt === "m3u") {
+            const lines = ["#EXTM3U"];
+            items.forEach((it) => {
+                const sec = Math.max(0, Math.round(Number(it.duration) || 0));
+                lines.push(`#EXTINF:${sec},${it.title || ""} - ${it.artist || ""}`);
+                lines.push(`# 无直链：${it.platform || PLATFORM} / ${it.id || ""}`);
+            });
+            return { name, format: "m3u", mime: "audio/x-mpegurl", content: lines.join("\n") };
+        }
+        const text = items
+            .map((it) => `${it.title || ""}${it.artist ? ` - ${it.artist}` : ""}`)
+            .join("\n");
+        return { name, format: "txt", mime: "text/plain", content: text };
     },
 };
