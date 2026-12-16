@@ -139,7 +139,7 @@ function CommentSourceBar(props: {
             {options.map(platform => {
                 const active = platform === props.current;
                 return (
-                    <Pressable
+                    <Pressable hitSlop={8}
                         key={platform || "auto"}
                         onPress={() => props.onChange(platform)}
                         style={[

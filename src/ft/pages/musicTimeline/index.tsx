@@ -33,7 +33,15 @@ import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import { extractGenres, extractKeywords } from "@ft/utils/tasteProfile";
 import Toast from "@ft/utils/toast";
 import React, { useMemo, useRef, useState } from "react";
-import { Animated, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import {
+    Animated,
+    Pressable,
+    ScrollView,
+    StyleProp,
+    StyleSheet,
+    TextStyle,
+    View,
+} from "react-native";
 
 import MusicSheet from "@/compat/musicSheet";
 import TrackPlayer from "@/compat/trackPlayer";
@@ -110,7 +118,7 @@ function CountUp({
     value: number;
     suffix?: string;
     color: string;
-    style?: any;
+    style?: StyleProp<TextStyle>;
 }) {
     const anim = useRef(new Animated.Value(0)).current;
     const [display, setDisplay] = useState(0);
@@ -399,7 +407,7 @@ export default function MusicTimeline() {
                                         </Text>
                                     ) : null}
                                     {memory.topTitle ? (
-                                        <Pressable
+                                        <Pressable hitSlop={8}
                                             accessibilityRole="button"
                                             accessibilityLabel={t("memory.memoryReplay")}
                                             onPress={() => playMemory(memory)}
@@ -421,7 +429,7 @@ export default function MusicTimeline() {
                                         </Pressable>
                                     ) : null}
                                     {memory.topTitle ? (
-                                        <Pressable
+                                        <Pressable hitSlop={8}
                                             accessibilityRole="button"
                                             accessibilityLabel={t("memory.makeSheet")}
                                             onPress={() => createMemorySheet(memory)}
@@ -456,7 +464,7 @@ export default function MusicTimeline() {
                     </View>
                     <View style={styles.moodColumn}>
                         {MOOD_PRESETS.map(preset => (
-                            <Pressable
+                            <Pressable hitSlop={8}
                                 key={preset.id}
                                 accessibilityRole="button"
                                 accessibilityLabel={t(preset.labelKey)}
@@ -502,7 +510,7 @@ export default function MusicTimeline() {
                                 </Text>
                             ))}
                             <View style={styles.moodPreviewActions}>
-                                <Pressable
+                                <Pressable hitSlop={8}
                                     accessibilityRole="button"
                                     onPress={() => previewMood(moodPreview.id)}
                                     style={({ pressed }) => [
@@ -513,7 +521,7 @@ export default function MusicTimeline() {
                                         {t("memory.moodRefresh")}
                                     </Text>
                                 </Pressable>
-                                <Pressable
+                                <Pressable hitSlop={8}
                                     accessibilityRole="button"
                                     onPress={() => startMood(moodPreview.list, true)}
                                     style={({ pressed }) => [
@@ -524,7 +532,7 @@ export default function MusicTimeline() {
                                         {t("memory.moodOnlyOne")}
                                     </Text>
                                 </Pressable>
-                                <Pressable
+                                <Pressable hitSlop={8}
                                     accessibilityRole="button"
                                     onPress={() => startMood(moodPreview.list)}
                                     style={({ pressed }) => [
@@ -545,7 +553,7 @@ export default function MusicTimeline() {
                 </View>
 
                 {/* 音乐人格卡 */}
-                <Pressable
+                <Pressable hitSlop={8}
                     accessibilityRole="button"
                     accessibilityLabel={t("timeline.shareA11y")}
                     onPress={copyShare}
@@ -611,7 +619,7 @@ export default function MusicTimeline() {
                     ] as const).map(([key, labelKey]) => {
                         const active = range === key;
                         return (
-                            <Pressable
+                            <Pressable hitSlop={8}
                                 key={key}
                                 accessibilityRole="button"
                                 accessibilityState={{ selected: active }}
@@ -712,7 +720,7 @@ export default function MusicTimeline() {
                     </View>
                     <View style={[styles.card, card]}>
                         {nextBadge ? (
-                            <Pressable
+                            <Pressable hitSlop={8}
                                 accessibilityRole="button"
                                 accessibilityLabel={t("memory.milestone")}
                                 onPress={() => setBadgeDetail(nextBadge)}
@@ -767,7 +775,7 @@ export default function MusicTimeline() {
                         )}
                         <View style={[styles.badgeGrid, { marginTop: rpx(18) }]}>
                             {badges.map(badge => (
-                                <Pressable
+                                <Pressable hitSlop={8}
                                     key={badge.id}
                                     accessibilityRole="button"
                                     accessibilityLabel={t("timeline.badgeTileA11y", {
@@ -842,7 +850,7 @@ export default function MusicTimeline() {
                             ))}
                         </View>
                         {badgeDetail ? (
-                            <Pressable
+                            <Pressable hitSlop={8}
                                 onPress={() => setBadgeDetail(null)}
                                 style={styles.badgeDetailWrap}>
                                 <Text
@@ -1064,7 +1072,7 @@ export default function MusicTimeline() {
                             {t("timeline.songRanking")}
                         </Text>
                         <View style={styles.tabRow}>
-                            <Pressable
+                            <Pressable hitSlop={8}
                                 accessibilityRole="button"
                                 onPress={() => setRankTab(0)}
                                 style={({ pressed }) => [
@@ -1084,7 +1092,7 @@ export default function MusicTimeline() {
                                     {t("timeline.byCount")}
                                 </Text>
                             </Pressable>
-                            <Pressable
+                            <Pressable hitSlop={8}
                                 accessibilityRole="button"
                                 onPress={() => setRankTab(1)}
                                 style={({ pressed }) => [

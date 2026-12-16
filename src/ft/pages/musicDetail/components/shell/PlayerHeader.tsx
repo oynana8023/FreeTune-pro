@@ -87,7 +87,7 @@ export default function PlayerHeader(props: IProps) {
     return (
         <View style={[styles.header, isWide && styles.headerWide]}>
             {/* 圆形收起按钮：向下箭头 */}
-            <Pressable
+            <Pressable hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel={i18n.t("player.a11y.collapse")}
                 onPress={() => navigation.goBack()}
@@ -113,7 +113,7 @@ export default function PlayerHeader(props: IProps) {
                         style={[styles.title, { color: fg.primary }]}>
                         {musicItem?.title ?? "--"}
                     </Text>
-                    <Pressable
+                    <Pressable hitSlop={8}
                         accessibilityRole="button"
                         accessibilityLabel={i18n.t("player.a11y.quality", {
                             quality: i18n.t(QUALITY_I18N_KEY[quality]),
@@ -147,7 +147,7 @@ export default function PlayerHeader(props: IProps) {
             </View>
 
             {/* 右上角方形封面 */}
-            <Pressable
+            <Pressable hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel={i18n.t("player.a11y.coverToggle")}
                 onPress={onCoverPress}

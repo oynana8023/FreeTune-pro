@@ -35,6 +35,7 @@ import type {
     DownloadSummary,
 } from "@/core/download/transfer/types";
 import type { DeepReadonly, MusicItem } from "@/types";
+import type { ILanguageData } from "@ft/types/core/i18n";
 
 
 type TabKey = "inProgress" | "queued" | "failed" | "completed";
@@ -98,7 +99,7 @@ function RowAction({ label, onPress, dimmed }: {
 }
 
 
-function failureText(reason: DownloadFailureReason | undefined, t: (key: any) => string) {
+function failureText(reason: DownloadFailureReason | undefined, t: (key: keyof ILanguageData) => string) {
     switch (reason) {
     case "network":
         return t("downloading.failure.network");
@@ -288,7 +289,7 @@ export default function DownloadingList() {
                     {tabs.map(item => {
                         const selected = tab === item.key;
                         return (
-                            <Pressable
+                            <Pressable hitSlop={8}
                                 key={item.key}
                                 accessibilityRole="tab"
                                 accessibilityState={{ selected }}
@@ -316,7 +317,7 @@ export default function DownloadingList() {
                     })}
                 </ScrollView>
                 {tab !== "completed" && (showPauseAll || showResumeAll) ? (
-                    <Pressable
+                    <Pressable hitSlop={8}
                         accessibilityRole="button"
                         accessibilityLabel={showPauseAll ? t("downloading.pauseAll") : t("downloading.resumeAll")}
                         onPress={() => {
@@ -377,7 +378,7 @@ export default function DownloadingList() {
                 />
             )}
             {tab !== "completed" && activeData.length > 0 ? (
-                <Pressable
+                <Pressable hitSlop={8}
                     accessibilityRole="button"
                     accessibilityLabel={t("downloading.cancelAll")}
                     onPress={() => {

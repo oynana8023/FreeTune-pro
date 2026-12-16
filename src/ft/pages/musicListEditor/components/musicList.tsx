@@ -68,7 +68,7 @@ export default function MusicList() {
     const setMusicListChanged = useSetAtom(musicListChangedAtom);
 
     const renderItem = useCallback(
-        ({ index, item }: any) => {
+        ({ index, item }: { index?: number; item: IEditorMusicItem }) => {
             return <MusicEditorItem editorMusicItem={item} index={index!} />;
         },
         // eslint-disable-next-line react-hooks/exhaustive-deps -- 上游刻意用该值触发重算，删除会改变刷新时机

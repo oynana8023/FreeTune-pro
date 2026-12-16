@@ -103,7 +103,7 @@ export default function PlayerBottom({ compact = false }: IProps) {
 
             {/* 主播放区：上一首 / 播放 / 下一首 三圆按钮 */}
             <View style={[styles.controls, compact && styles.controlsCompact]}>
-                <Pressable
+                <Pressable hitSlop={8}
                     accessibilityRole="button"
                     accessibilityLabel={t("player.a11y.previous")}
                     onPress={() => TrackPlayer.skipToPrevious()}
@@ -119,7 +119,7 @@ export default function PlayerBottom({ compact = false }: IProps) {
                     />
                 </Pressable>
 
-                <Pressable
+                <Pressable hitSlop={8}
                     accessibilityRole="button"
                     accessibilityLabel={
                 buffering
@@ -163,7 +163,7 @@ export default function PlayerBottom({ compact = false }: IProps) {
                     )}
                 </Pressable>
 
-                <Pressable
+                <Pressable hitSlop={8}
                     accessibilityRole="button"
                     accessibilityLabel={t("player.a11y.next")}
                     onPress={() => TrackPlayer.skipToNext()}
@@ -188,7 +188,7 @@ export default function PlayerBottom({ compact = false }: IProps) {
                 /* 竖屏底栏：收藏 / 更多从歌词下方移到这里，分列评论两侧。
                    顺序：循环 / 收藏 / 评论 / 更多 / 播放列表，等距排列。 */
                 <View style={styles.bottomRowPortrait}>
-                    <Pressable
+                    <Pressable hitSlop={8}
                         accessibilityRole="button"
                         accessibilityLabel={t("player.a11y.loopMode")}
                         onPress={toggleRepeat}
@@ -202,7 +202,7 @@ export default function PlayerBottom({ compact = false }: IProps) {
                             color={fg.primary}
                         />
                     </Pressable>
-                    <Pressable
+                    <Pressable hitSlop={8}
                         accessibilityRole="button"
                         accessibilityLabel={
                     isFavorite
@@ -221,7 +221,7 @@ export default function PlayerBottom({ compact = false }: IProps) {
                         />
                     </Pressable>
                     {supportComment ? (
-                        <Pressable
+                        <Pressable hitSlop={8}
                             accessibilityRole="button"
                             accessibilityLabel={t("common.comment")}
                             onPress={openComment}
@@ -238,7 +238,7 @@ export default function PlayerBottom({ compact = false }: IProps) {
                     ) : (
                         <View style={styles.portraitAction} />
                     )}
-                    <Pressable
+                    <Pressable hitSlop={8}
                         accessibilityRole="button"
                         accessibilityLabel={t("player.a11y.more")}
                         onPress={openSongOptions}
@@ -252,7 +252,7 @@ export default function PlayerBottom({ compact = false }: IProps) {
                             color={fg.primary}
                         />
                     </Pressable>
-                    <Pressable
+                    <Pressable hitSlop={8}
                         accessibilityRole="button"
                         accessibilityLabel={t("player.a11y.playList")}
                         onPress={() => showPanel("PlayList")}
@@ -269,7 +269,7 @@ export default function PlayerBottom({ compact = false }: IProps) {
                 </View>
             ) : compact ? (
                 <View style={styles.bottomRowCompact}>
-                    <Pressable
+                    <Pressable hitSlop={8}
                         accessibilityRole="button"
                         accessibilityLabel={t("player.a11y.loopMode")}
                         onPress={toggleRepeat}
@@ -283,7 +283,7 @@ export default function PlayerBottom({ compact = false }: IProps) {
                             color={fg.primary}
                         />
                     </Pressable>
-                    <Pressable
+                    <Pressable hitSlop={8}
                         accessibilityRole="button"
                         accessibilityLabel={
                     isFavorite
@@ -302,7 +302,7 @@ export default function PlayerBottom({ compact = false }: IProps) {
                         />
                     </Pressable>
                     {supportComment ? (
-                        <Pressable
+                        <Pressable hitSlop={8}
                             accessibilityRole="button"
                             accessibilityLabel={t("player.a11y.comment")}
                             onPress={openComment}
@@ -317,7 +317,7 @@ export default function PlayerBottom({ compact = false }: IProps) {
                             />
                         </Pressable>
                     ) : null}
-                    <Pressable
+                    <Pressable hitSlop={8}
                         accessibilityRole="button"
                         accessibilityLabel={t("player.a11y.more")}
                         onPress={openSongOptions}
@@ -331,7 +331,7 @@ export default function PlayerBottom({ compact = false }: IProps) {
                             color={fg.primary}
                         />
                     </Pressable>
-                    <Pressable
+                    <Pressable hitSlop={8}
                         accessibilityRole="button"
                         accessibilityLabel={t("player.a11y.playList")}
                         onPress={() => showPanel("PlayList")}

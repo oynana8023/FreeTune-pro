@@ -22,7 +22,7 @@ interface ILoadingDialogProps<T extends any = any> {
     /** 可选进度文案 atom：由任务侧实时写入，如「读取标签 25/500」 */
     progressAtom?: Atom<string | null>;
     onResolve?: (data: T, hideDialog: () => void) => void;
-    onReject?: (reason: any, hideDialog: () => void) => void;
+    onReject?: (reason: unknown, hideDialog: () => void) => void;
     onCancel?: (hideDialog: () => void) => void;
 }
 export default function LoadingDialog(props: ILoadingDialogProps) {

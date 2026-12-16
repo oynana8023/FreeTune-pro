@@ -173,7 +173,7 @@ export default class LyricParser {
             return {};
         }
         const metaArr = metaStr.match(metaReg) ?? [];
-        const meta: any = {};
+        const meta: Record<string, string | number> = {};
         let k, v;
         for (const m of metaArr) {
             k = m.substring(1, m.indexOf(":"));

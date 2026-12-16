@@ -143,7 +143,7 @@ export function ToastBaseComponent() {
                         {activeToast.message}
                     </Text>
                     {activeToast.actionText && activeToast.onActionClick ? (
-                        <Pressable
+                        <Pressable hitSlop={8}
                             style={({ pressed }) => [
                                 styles.actionTextContainer,
                                 { backgroundColor: colors.primary },

@@ -80,7 +80,7 @@ export default function LegalConsent({ onDone }: IProps) {
             </ScrollView>
 
             <View style={styles.footer}>
-                <Pressable
+                <Pressable hitSlop={8}
                     style={styles.checkRow}
                     onPress={() => setChecked(v => !v)}
                     accessibilityRole="checkbox"
@@ -100,14 +100,14 @@ export default function LegalConsent({ onDone }: IProps) {
                     </ThemeText>
                 </Pressable>
                 <View style={styles.actions}>
-                    <Pressable
+                    <Pressable hitSlop={8}
                         style={[styles.secondary, { borderColor: palette.divider }]}
                         onPress={refuse}>
                         <ThemeText style={{ color: palette.textSecondary }}>
                             {t('legal.refuse')}
                         </ThemeText>
                     </Pressable>
-                    <Pressable
+                    <Pressable hitSlop={8}
                         style={[
                             styles.primary,
                             { backgroundColor: palette.accent, opacity: checked ? 1 : 0.5 },

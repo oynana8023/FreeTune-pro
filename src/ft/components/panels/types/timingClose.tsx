@@ -87,7 +87,7 @@ export default function TimingClose() {
                         </View>
                     )}
                     <View style={styles.bottomLine}>
-                        <Pressable style={styles.closeAfterPlayContainer} onPress={() => {
+                        <Pressable hitSlop={8} style={styles.closeAfterPlayContainer} onPress={() => {
                             hapticTap();
                             sleepTimer.setWaitForCurrentEnd(!waitForCurrentEnd);
                         }}>

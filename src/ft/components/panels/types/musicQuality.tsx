@@ -67,7 +67,7 @@ export default function MusicQuality(props: IMusicQualityProps) {
                                 type === "play" && key === currentQuality;
                             return (
                                 <Fragment key={`frag-${key}`}>
-                                    <Pressable
+                                    <Pressable hitSlop={8}
                                         key={`btn-${key}`}
                                         accessibilityRole="button"
                                         accessibilityState={{ selected: isCurrent }}

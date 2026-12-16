@@ -268,7 +268,7 @@ export default function FileSelector() {
                     />
                 </>
             )}
-            <Pressable
+            <Pressable hitSlop={8}
                 onPress={async () => {
                     if (checkedItems.length) {
                         const shouldBack = await onAction?.(checkedItems);

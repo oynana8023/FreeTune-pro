@@ -137,7 +137,7 @@ export default function MainPage() {
             {migration.phase === "scanning" ||
             migration.phase === "pending" ||
             migration.phase === "failed" ? (
-                <Pressable
+                <Pressable hitSlop={8}
                     accessibilityRole="button"
                     accessibilityLabel={t("localMusic.migratePending", { count: String(migration.dirsLeft) })}
                     onPress={() => {
@@ -160,7 +160,7 @@ export default function MainPage() {
                 {tabs.map(item => {
                     const selected = tab === item.key;
                     return (
-                        <Pressable
+                        <Pressable hitSlop={8}
                             key={item.key}
                             accessibilityRole="tab"
                             accessibilityState={{ selected }}

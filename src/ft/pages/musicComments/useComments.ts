@@ -9,6 +9,8 @@ import { useCallback, useEffect, useRef } from "react";
 import PluginManager from "@/compat/pluginManager";
 import { effectiveSourceItem } from '@/core/player/originAtom';
 
+import type { Comment, PaginationResponse } from "@/types";
+
 
 const commentsAtom = atom<{
     mediaItem: ICommon.IMediaBase | null;
@@ -127,7 +129,10 @@ export default function useComments(mediaItem: ICommon.IMediaBase) {
         });
 
         try {
-            let result: any = { data: [], isEnd: true };
+            let result: PaginationResponse<Comment> = {
+                data: [],
+                isEnd: true,
+            } as PaginationResponse<Comment>;
             const reasons: string[] = [];
             for (const candidate of usable as any[]) {
                 try {

@@ -622,7 +622,7 @@ export default function MvDetail() {
                                 { bottom: barBottom + rpx(70) },
                             ]}>
                             {[0.5, 0.75, 1, 1.25, 1.5, 2].map(v => (
-                                <Pressable
+                                <Pressable hitSlop={8}
                                     key={v}
                                     accessibilityRole="button"
                                     accessibilityLabel={`${v}x`}
@@ -666,7 +666,7 @@ export default function MvDetail() {
                         <ThemeText style={styles.timeText}>
                             {fmt(current)}
                         </ThemeText>
-                        <Pressable
+                        <Pressable hitSlop={8}
                             style={styles.barHit}
                             onLayout={e => {
                                 barWidthRef.current =
@@ -781,7 +781,7 @@ export default function MvDetail() {
                 <View style={styles.centerMask}>
                     <ThemeText style={styles.maskText}>{t("mv.error")}</ThemeText>
                     <ThemeText style={styles.maskSub}>{failed}</ThemeText>
-                    <Pressable
+                    <Pressable hitSlop={8}
                         accessibilityRole="button"
                         onPress={loadSource}
                         style={[styles.retryBtn, { borderColor: palette.accent }]}>
@@ -803,7 +803,7 @@ export default function MvDetail() {
                             borderColor: palette.divider,
                         },
                     ]}>
-                    <Pressable
+                    <Pressable hitSlop={8}
                         accessibilityRole="button"
                         accessibilityLabel={t("mv.hideComments")}
                         onPress={() => setSheetOpen(false)}
@@ -837,7 +837,7 @@ export default function MvDetail() {
                                     ).map(([platform, label]) => {
                                         const active = mvSource === platform;
                                         return (
-                                            <Pressable
+                                            <Pressable hitSlop={8}
                                                 key={platform}
                                                 disabled={mvSourceBusy}
                                                 onPress={() => {
@@ -916,7 +916,7 @@ export default function MvDetail() {
                                                 styles.relatedRow
                                             }>
                                             {related.map(item => (
-                                                <Pressable
+                                                <Pressable hitSlop={8}
                                                     key={item.id}
                                                     accessibilityRole="button"
                                                     onPress={() =>

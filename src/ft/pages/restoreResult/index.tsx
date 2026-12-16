@@ -153,7 +153,7 @@ export default function RestoreResultPage() {
                     </ThemeText>
                 ) : null}
 
-                <Pressable
+                <Pressable hitSlop={8}
                     accessibilityRole="button"
                     onPress={() => navigate(ROUTE_PATH.SETTING, { type: "backup" })}
                     style={[styles.button, { backgroundColor: palette.accent }]}>

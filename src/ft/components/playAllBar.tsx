@@ -43,7 +43,7 @@ export default function (props: IProps) {
 
     return (
         <View style={style.topWrapper}>
-            <Pressable
+            <Pressable hitSlop={8}
                 style={({ pressed }) => [style.playAll, { opacity: pressed ? 0.6 : 1 }]}
                 accessibilityRole="button"
                 accessibilityLabel={t("playAllBar.title")}

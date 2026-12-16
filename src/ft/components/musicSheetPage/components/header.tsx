@@ -95,7 +95,7 @@ export default function Header(props: IHeaderProps) {
                     </View>
 
                     {description ? (
-                        <Pressable
+                        <Pressable hitSlop={8}
                             accessibilityRole="button"
                             accessibilityLabel={expanded ? t("sheet.collapseDesc") : t("sheet.expandDesc")}
                             onPress={() => setExpanded(prev => !prev)}

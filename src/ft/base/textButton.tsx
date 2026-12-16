@@ -2,11 +2,11 @@ import ThemeText from "@ft/base/themeText";
 import { CustomizedColors } from "@ft/hooks/useColors";
 import rpx from "@ft/utils/rpx";
 import React from "react";
-import { Pressable } from "react-native";
+import { Pressable, StyleProp, ViewStyle } from "react-native";
 
 interface IButtonProps {
     withHorizontalPadding?: boolean;
-    style?: any;
+    style?: StyleProp<ViewStyle>;
     hitSlop?: number;
     children: string;
     fontColor?: keyof CustomizedColors;

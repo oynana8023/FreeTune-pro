@@ -241,7 +241,7 @@ export default function DesktopLyricStyle() {
                                             Math.abs(positionY - p.value) <
                                             0.02;
                                         return (
-                                            <Pressable
+                                            <Pressable hitSlop={8}
                                                 key={p.key}
                                                 accessibilityRole="button"
                                                 accessibilityLabel={t(

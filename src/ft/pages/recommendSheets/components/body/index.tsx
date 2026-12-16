@@ -24,7 +24,13 @@ export default function Body({ expanded, onExpandedChange }: IProps) {
     );
     const { t } = useI18N();
 
-    const renderTabBar = (props: any) => (
+    const renderTabBar = (props: {
+        navigationState: {
+            routes: { key: string; title?: string }[];
+            index: number;
+        };
+        jumpTo: (key: string) => void;
+    }) => (
         <CollapsibleSourceTab
             routes={props.navigationState.routes}
             index={props.navigationState.index}

@@ -39,7 +39,7 @@ export default function PlayRate(props: IPlayRateProps) {
                         {rates.map(key => {
                             return (
                                 <Fragment key={`frag-${key}`}>
-                                    <Pressable
+                                    <Pressable hitSlop={8}
                                         key={`btn-${key}`}
                                         style={style.item}
                                         onPress={() => {

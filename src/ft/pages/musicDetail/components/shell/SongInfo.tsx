@@ -42,7 +42,7 @@ export default function SongInfo({ onPress }: IProps) {
     }
 
     return (
-        <Pressable
+        <Pressable hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel={t("musicDetail.viewLyric")}
             onPress={onPress}

@@ -43,7 +43,7 @@ function CollectionRow({ view, title, subtitle, count, onPress }: {
     const { t } = useI18N();
 
     return (
-        <Pressable
+        <Pressable hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel={`${title} ${t("localMusic.collectionCount", { count })}`}
             onPress={() => {

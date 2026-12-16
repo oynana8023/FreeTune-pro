@@ -15,10 +15,10 @@ import content from "./content";
 import ResultList from "./resultList";
 
 
-const sceneMap: Record<string, React.FC> = {
+const sceneMap = {
     album: BodyContentWrapper,
     music: BodyContentWrapper,
-};
+} as unknown as Record<string, React.FC>;
 
 const routes = [
     {
@@ -74,7 +74,9 @@ export default function Body() {
     );
 }
 
-export function BodyContentWrapper(props: any) {
+export function BodyContentWrapper(props: {
+    route: { key: IArtist.ArtistMediaType };
+}) {
     const tab: IArtist.ArtistMediaType = props.route.key;
     const queryResult = useAtomValue(queryResultAtom);
 
@@ -83,7 +85,13 @@ export function BodyContentWrapper(props: any) {
     if (!Component || !data) {
         return null;
     }
-    const renderItem = ({ item, index }: any) => (
+    const renderItem = ({
+        item,
+        index,
+    }: {
+        item: ICommon.SupportMediaItemBase[IArtist.ArtistMediaType];
+        index: number;
+    }) => (
         <Component item={item} index={index} />
     );
 

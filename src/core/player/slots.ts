@@ -618,11 +618,11 @@ export class SlotController {
                     preferredLocalPath: match?.slot.preferredLocalPath,
                 },
             );
-        } catch (e: any) {
+        } catch (e: unknown) {
             // 解析抛错（不是「拿不到源」而是代码炸了）：写进日志，别静默变成 E_RESOLVE
             sessionLog.record(
                 'error',
-                `取源异常：${targetItem.title} - ${targetItem.artist} · ${String(e?.message ?? e)}`,
+                `取源异常：${targetItem.title} - ${targetItem.artist} · ${e instanceof Error ? e.message : String(e)}`,
             );
             return null;
         }

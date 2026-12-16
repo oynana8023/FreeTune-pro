@@ -42,7 +42,7 @@ export default function ArtistDetail() {
                         icon: "pencil-square",
                         onPress() {
                             navigate(ROUTE_PATH.MUSIC_LIST_EDITOR, {
-                                musicList: queryResult?.music?.data ?? [],
+                                musicList: (queryResult?.music?.data ?? []) as IMusic.IMusicItem[],
                                 musicSheet: {
                                     title: t("artistDetail.musicSheet", {
                                         artist: artistItem.name,

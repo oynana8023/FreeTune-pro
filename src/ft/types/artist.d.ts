@@ -14,5 +14,6 @@ declare namespace IArtist {
         [k: string]: any;
     }
 
-    export type ArtistMediaType = IArtist.ArtistMediaType;
+    /** 歌手页的 Tab 维度：歌曲 / 专辑 */
+    export type ArtistMediaType = "music" | "album";
 }

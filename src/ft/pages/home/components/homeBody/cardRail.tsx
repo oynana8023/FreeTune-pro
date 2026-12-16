@@ -50,7 +50,7 @@ export function MusicCard(props: IMusicCardProps) {
     const size = rpx(220);
 
     return (
-        <Pressable
+        <Pressable hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel={`${musicItem.title}${
                 musicItem.artist ? `，${musicItem.artist}` : ""
@@ -123,7 +123,7 @@ export function SheetCard(props: ISheetCardProps) {
     const size = rpx(220);
 
     return (
-        <Pressable
+        <Pressable hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel={title}
             onPress={onPress}
@@ -182,7 +182,7 @@ export function ActionCard(props: IActionCardProps) {
     const size = rpx(220);
 
     return (
-        <Pressable
+        <Pressable hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel={title}
             onPress={onPress}

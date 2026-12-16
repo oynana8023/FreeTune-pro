@@ -255,17 +255,17 @@ export default function LyricEditorPage() {
                 </View>
 
                 <View style={styles.tabRow}>
-                    <Pressable onPress={() => setTab("original")} style={tabStyle(tab === "original")}>
+                    <Pressable hitSlop={8} onPress={() => setTab("original")} style={tabStyle(tab === "original")}>
                         <ThemeText style={[styles.tabText, { color: tab === "original" ? palette.accent : palette.textSecondary }]}>
                             {t("lyricEditor.tabOriginal")}
                         </ThemeText>
                     </Pressable>
-                    <Pressable onPress={() => setTab("translation")} style={tabStyle(tab === "translation")}>
+                    <Pressable hitSlop={8} onPress={() => setTab("translation")} style={tabStyle(tab === "translation")}>
                         <ThemeText style={[styles.tabText, { color: tab === "translation" ? palette.accent : palette.textSecondary }]}>
                             {t("lyricEditor.tabTranslation")}
                         </ThemeText>
                     </Pressable>
-                    <Pressable onPress={openTimeline} style={tabStyle(tab === "timeline")}>
+                    <Pressable hitSlop={8} onPress={openTimeline} style={tabStyle(tab === "timeline")}>
                         <ThemeText style={[styles.tabText, { color: tab === "timeline" ? palette.accent : palette.textSecondary }]}>
                             {t("lyricEditor.tabTimeline")}
                         </ThemeText>
@@ -286,7 +286,7 @@ export default function LyricEditorPage() {
                             <View
                                 key={`${index}-${line.text}`}
                                 style={[styles.timelineRow, { borderColor: palette.divider }]}>
-                                <Pressable
+                                <Pressable hitSlop={8}
                                     accessibilityRole="button"
                                     accessibilityLabel={t("lyricEditor.seekToLine")}
                                     onPress={() => {
@@ -301,7 +301,7 @@ export default function LyricEditorPage() {
                                     style={[styles.timelineText, { color: palette.text }]}>
                                     {line.text || t("lyricEditor.blankLine")}
                                 </ThemeText>
-                                <Pressable
+                                <Pressable hitSlop={8}
                                     accessibilityRole="button"
                                     accessibilityLabel={t("lyricEditor.alignToPosition")}
                                     onPress={() => shiftLineToPosition(index)}
@@ -310,7 +310,7 @@ export default function LyricEditorPage() {
                                         {t("lyricEditor.align")}
                                     </ThemeText>
                                 </Pressable>
-                                <Pressable
+                                <Pressable hitSlop={8}
                                     accessibilityRole="button"
                                     accessibilityLabel={t("common.delete")}
                                     onPress={() => removeLine(index)}
@@ -343,7 +343,7 @@ export default function LyricEditorPage() {
                     <ThemeText style={[styles.hint, { color: palette.textTertiary }]}>
                         {origin ? `${origin} · ${hint}` : hint}
                     </ThemeText>
-                    <Pressable
+                    <Pressable hitSlop={8}
                         accessibilityRole="button"
                         accessibilityLabel={t("lyricEditor.save")}
                         onPress={onSave}

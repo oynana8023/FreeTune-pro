@@ -111,7 +111,7 @@ function BottomIcon(props: IBottomIconProps) {
     const { icon, title, onPress, color = "text" } = props;
     const palette = useConceptPalette();
     return (
-        <Pressable
+        <Pressable hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel={title}
             onPress={onPress}

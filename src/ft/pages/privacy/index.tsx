@@ -96,13 +96,13 @@ export default function Privacy() {
 
                 <View style={[styles.card, { backgroundColor: palette.surfaceGlass }]}>
                     <ThemeText style={styles.sectionTitle}>{t("privacy.clearTitle")}</ThemeText>
-                    <Pressable
+                    <Pressable hitSlop={8}
                         disabled={!hasLogin}
                         onPress={clearLogin}
                         style={[styles.btn, { borderColor: palette.divider, opacity: hasLogin ? 1 : 0.4 }]}>
                         <ThemeText style={styles.btnText}>{t("privacy.clearLogin")}</ThemeText>
                     </Pressable>
-                    <Pressable
+                    <Pressable hitSlop={8}
                         onPress={clearAll}
                         style={[styles.btn, { borderColor: palette.divider }]}>
                         <ThemeText style={[styles.btnText, { color: palette.warn }]}>

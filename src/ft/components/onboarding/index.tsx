@@ -113,7 +113,7 @@ export default function Onboarding() {
                 </ThemeText>
 
                 <View style={styles.actions}>
-                    <Pressable
+                    <Pressable hitSlop={8}
                         accessibilityRole="button"
                         accessibilityLabel={t("onboarding.skip")}
                         onPress={finish}
@@ -125,7 +125,7 @@ export default function Onboarding() {
                             {t("onboarding.skip")}
                         </ThemeText>
                     </Pressable>
-                    <Pressable
+                    <Pressable hitSlop={8}
                         accessibilityRole="button"
                         accessibilityLabel={
                             isLast ? t("onboarding.done") : t("onboarding.go")

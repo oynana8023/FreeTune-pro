@@ -17,7 +17,7 @@ export default function InstallPluginCta() {
     const palette = useConceptPalette();
 
     return (
-        <Pressable
+        <Pressable hitSlop={8}
             onPress={() => {
                 navigate(ROUTE_PATH.SETTING, { type: 'plugin' });
             }}

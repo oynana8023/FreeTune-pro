@@ -75,7 +75,7 @@ function CoverCardInner(props: ICoverCardProps) {
     });
 
     return (
-        <Pressable onPress={onPress} style={{ width: size, height: size }}>
+        <Pressable hitSlop={8} onPress={onPress} style={{ width: size, height: size }}>
             <Animated.View style={[styles.card, animatedStyle]}>
                 <Image
                     style={styles.cover}

@@ -45,7 +45,7 @@ function SheetList(props: ISheetListProps) {
     const numColumns = breakpoint === "expanded" ? 5 : breakpoint === "medium" ? 4 : 3;
 
     const keyExtractor = useCallback(
-        (item: any, i: number) => `${i}-${item.platform}-${item.id}`,
+        (item: IMusic.IMusicSheetItemBase, i: number) => `${i}-${item.platform}-${item.id}`,
         [],
     );
 

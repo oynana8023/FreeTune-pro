@@ -219,7 +219,7 @@ export default function PermissionSetup() {
                                                       )}
                                             </Text>
                                         </View>
-                                        <Pressable
+                                        <Pressable hitSlop={8}
                                             disabled={granted || busy !== null}
                                             onPress={() => {
                                             runOne(row.id).catch(
@@ -276,7 +276,7 @@ export default function PermissionSetup() {
                             styles.footer,
                             { borderTopColor: palette.divider },
                         ]}>
-                        <Pressable
+                        <Pressable hitSlop={8}
                             onPress={dismissOnboarding}
                             style={({ pressed }) => [
                                 styles.laterBtn,
@@ -290,7 +290,7 @@ export default function PermissionSetup() {
                                 {t('onboarding.later')}
                             </Text>
                         </Pressable>
-                        <Pressable
+                        <Pressable hitSlop={8}
                             onPress={() => {
                             runAll().catch(() => undefined);
                         }}

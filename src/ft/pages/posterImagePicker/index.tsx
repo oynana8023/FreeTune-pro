@@ -68,7 +68,7 @@ export default function PosterImagePicker() {
             ) : images.length ? (
                 <ScrollView contentContainerStyle={styles.grid}>
                     {images.map(image => (
-                        <Pressable
+                        <Pressable hitSlop={8}
                             key={image.id}
                             onPress={() => pick(image.url)}
                             style={styles.cell}>

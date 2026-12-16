@@ -151,7 +151,7 @@ declare namespace IPlugin {
 
     type R = Required<IPluginInstance>;
     export type IPluginInstanceMethods = {
-        [K in keyof R as R[K] extends (...args: any) => any ? K : never]: R[K];
+        [K in keyof R as R[K] extends (...args: unknown[]) => unknown ? K : never]: R[K];
     };
 
     /** 插件其他属性 */

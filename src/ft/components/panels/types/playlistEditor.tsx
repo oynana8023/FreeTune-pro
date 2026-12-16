@@ -125,8 +125,8 @@ export default function PlaylistEditor({ scope = "starred", sheets }: IPlaylistE
                 mimeType: "application/json",
                 dialogTitle: t("playlistEditor.export"),
             });
-        } catch (e: any) {
-            Toast.warn(t("sharePoster.failed", { reason: e?.message ?? e }));
+        } catch (e: unknown) {
+            Toast.warn(t("sharePoster.failed", { reason: e instanceof Error ? e.message : String(e) }));
         }
     };
 
@@ -158,7 +158,7 @@ export default function PlaylistEditor({ scope = "starred", sheets }: IPlaylistE
                         <ThemeText style={styles.empty}>{t("playlistEditor.empty")}</ThemeText>
                     ) : (
                         <>
-                            <Pressable onPress={toggleAll} style={styles.selectAll}>
+                            <Pressable hitSlop={8} onPress={toggleAll} style={styles.selectAll}>
                                 <Checkbox checked={allSelected} />
                                 <ThemeText style={styles.selectAllText}>
                                     {allSelected ? t("common.unselectAll") : t("common.selectAll")}
@@ -174,7 +174,7 @@ export default function PlaylistEditor({ scope = "starred", sheets }: IPlaylistE
                                 {deletable.map(sheet => {
                                     const key = `${sheet.platform}@${sheet.id}`;
                                     return (
-                                        <Pressable key={key} onPress={() => toggle(key)}>
+                                        <Pressable hitSlop={8} key={key} onPress={() => toggle(key)}>
                                             <ListItem withHorizontalPadding>
                                                 <ListItem.ListItemImage
                                                     uri={sheet.artwork ?? sheet.coverImg}

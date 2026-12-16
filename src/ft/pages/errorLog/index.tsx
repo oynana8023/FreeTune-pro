@@ -390,7 +390,7 @@ export default function SessionLogPage() {
                             ]}
                         >
                             <View style={styles.diagHead}>
-                                <Pressable
+                                <Pressable hitSlop={8}
                                     accessibilityRole="button"
                                     disabled={days.length < 2}
                                     onPress={() => {
@@ -628,7 +628,7 @@ export default function SessionLogPage() {
                         {t('crash.reportOff')}
                     </ThemeText>
                     <View style={styles.diagChips}>
-                        <Pressable
+                        <Pressable hitSlop={8}
                             accessibilityRole="button"
                             onPress={onCrashExport}
                             style={[
@@ -653,7 +653,7 @@ export default function SessionLogPage() {
                         <ThemeText fontWeight="bold">
                             {t('diag.probe')}
                         </ThemeText>
-                        <Pressable
+                        <Pressable hitSlop={8}
                             accessibilityRole="button"
                             disabled={probing}
                             onPress={onProbe}

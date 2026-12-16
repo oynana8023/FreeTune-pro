@@ -16,7 +16,7 @@ import { hidePanel } from "../usePanel";
 
 interface IColorPickerProps {
     defaultColor?: string;
-    onSelected?: (color: any) => void;
+    onSelected?: (color: Color) => void;
     closePanelWhenSelected?: boolean;
 }
 

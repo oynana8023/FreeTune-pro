@@ -195,7 +195,7 @@ export default function MusicList(props: IMusicListProps) {
             />              
             {showBadge && (
                 <View style={styles.badge} pointerEvents="box-none">
-                    <Pressable
+                    <Pressable hitSlop={8}
                         accessibilityRole="button"
                         accessibilityLabel={t("musicList.locateCurrent")}
                         style={[styles.badgeButton, { backgroundColor: colors.notification }]}

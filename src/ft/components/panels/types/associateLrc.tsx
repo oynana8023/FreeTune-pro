@@ -62,11 +62,11 @@ export default function AssociateLrc(props: INewMusicSheetProps) {
                                     });
                                     Toast.success(t("panel.associateLrc.toast.success"));
                                     hidePanel();
-                                } catch (e: any) {
-                                    if (e.message !== "CLIPBOARD TIMEOUT") {
+                                } catch (e: unknown) {
+                                    if (!(e instanceof Error && e.message === "CLIPBOARD TIMEOUT")) {
                                         Toast.warn(t("panel.associateLrc.toast.fail"));
                                     }
-                                    errorLog("关联歌词失败", e?.message);
+                                    errorLog("关联歌词失败", e instanceof Error ? e.message : String(e));
                                 }
                             } else {
                                 lyricManager.unassociateLyric(musicItem);

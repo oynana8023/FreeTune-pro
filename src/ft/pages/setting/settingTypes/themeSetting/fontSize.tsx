@@ -37,7 +37,7 @@ export default function FontSizeSetting() {
                             {FONT_SCALE_OPTIONS.map(option => {
                                 const active = option.key === currentScale;
                                 return (
-                                    <Pressable
+                                    <Pressable hitSlop={8}
                                         key={option.key}
                                         accessibilityRole="button"
                                         accessibilityState={{ selected: active }}

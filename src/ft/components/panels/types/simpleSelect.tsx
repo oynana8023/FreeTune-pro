@@ -11,7 +11,7 @@ import { hidePanel } from "../usePanel";
 
 interface ICandidateItem {
     title?: string;
-    value: any;
+    value: string | number;
 }
 
 interface ISimpleSelectProps {

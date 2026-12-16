@@ -34,7 +34,7 @@ function FileItem(props: IProps) {
 
     return (
         <View style={styles.container}>
-            <Pressable
+            <Pressable hitSlop={8}
                 onPress={() => {
                     onItemPress(checked);
                 }}

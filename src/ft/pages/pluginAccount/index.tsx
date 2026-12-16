@@ -421,7 +421,7 @@ export default function PluginAccount() {
                                 t(`pluginAccount.qrPhase.${phase}` as const)
                             }
                         </ThemeText>
-                        <Pressable
+                        <Pressable hitSlop={8}
                             style={[style.button, { backgroundColor: palette.accent }]}
                             onPress={
                                 phase === "loading" ? undefined : startLogin
@@ -469,7 +469,7 @@ export default function PluginAccount() {
                                   />
                               ))
                             : null}
-                        <Pressable
+                        <Pressable hitSlop={8}
                             style={[style.button, style.ghostButton]}
                             onPress={saveCookies}>
                             <ThemeText style={style.ghostButtonText}>
@@ -497,7 +497,7 @@ export default function PluginAccount() {
                                 t(`pluginAccount.wxPhase.${wxPhase}` as const)
                             }
                         </ThemeText>
-                        <Pressable
+                        <Pressable hitSlop={8}
                             style={[style.button, style.ghostButton]}
                             onPress={
                                 wxPhase === "loading" ? undefined : startWx
@@ -517,7 +517,7 @@ export default function PluginAccount() {
                     <View style={[style.card, { backgroundColor: palette.surface }]}>
                         <ThemeText style={style.cardTitle}>{t("pluginAccount.accountOps")}</ThemeText>
                         {canCheckIn ? (
-                            <Pressable
+                            <Pressable hitSlop={8}
                                 style={[style.button, style.ghostButton]}
                                 onPress={checkIn}>
                                 <ThemeText style={style.ghostButtonText}>
@@ -525,7 +525,7 @@ export default function PluginAccount() {
                                 </ThemeText>
                             </Pressable>
                         ) : null}
-                        <Pressable
+                        <Pressable hitSlop={8}
                             style={[style.button, style.ghostButton]}
                             onPress={logout}>
                             <ThemeText style={style.ghostButtonText}>

@@ -454,17 +454,17 @@ export function SharePosterBody({
                             onSelect={next => setOptions({ bgOpacity: Number(next) })}
                         />
                         <View style={styles.imageRow}>
-                            <Pressable onPress={nextImage} style={styles.imageBtn}>
+                            <Pressable hitSlop={8} onPress={nextImage} style={styles.imageBtn}>
                                 <ThemeText style={{ color: palette.accent }}>
                                     {t("poster2.nextImage")}
                                 </ThemeText>
                             </Pressable>
-                            <Pressable onPress={openImagePicker} style={styles.imageBtn}>
+                            <Pressable hitSlop={8} onPress={openImagePicker} style={styles.imageBtn}>
                                 <ThemeText style={{ color: palette.accent }}>
                                     {t("poster2.pickImage")}
                                 </ThemeText>
                             </Pressable>
-                            <Pressable onPress={openLyricPicker} style={styles.imageBtn}>
+                            <Pressable hitSlop={8} onPress={openLyricPicker} style={styles.imageBtn}>
                                 <ThemeText style={{ color: palette.accent }}>
                                     {t("poster2.pickLyric", {
                                         count: String(lyrics.length),
@@ -553,7 +553,7 @@ function ChipRow({
                 {options.map(option => {
                     const active = option.key === value;
                     return (
-                        <Pressable
+                        <Pressable hitSlop={8}
                             key={option.key}
                             onPress={() => onSelect(option.key)}
                             style={[

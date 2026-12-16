@@ -12,10 +12,15 @@ import { IQueryResult, scrollToTopAtom } from "../store/atoms";
 
 const ITEM_HEIGHT = rpx(120);
 
-interface IResultListProps<T = IArtist.ArtistMediaType> {
+interface IResultListProps<
+    T extends IArtist.ArtistMediaType = IArtist.ArtistMediaType,
+> {
     tab: T;
     data: IQueryResult<T>;
-    renderItem: (...args: any) => any;
+    renderItem: (info: {
+        item: ICommon.SupportMediaItemBase[IArtist.ArtistMediaType];
+        index: number;
+    }) => React.ReactElement;
 }
 export default function ResultList(props: IResultListProps) {
     const { data, renderItem, tab } = props;

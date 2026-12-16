@@ -43,7 +43,7 @@ export type RoutePaths = ValueOf<typeof ROUTE_PATH>;
 
 type IRoutes = {
   path: RoutePaths;
-  component: (...args: any[]) => React.ReactElement;
+  component: React.ComponentType<Record<string, never>>;
 };
 
 

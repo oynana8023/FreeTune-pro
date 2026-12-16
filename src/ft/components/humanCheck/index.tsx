@@ -131,7 +131,7 @@ export default function HumanCheck({ visible, onCancel, onPass }: IProps) {
                         </View>
                     </View>
 
-                    <Pressable onPress={onCancel} disabled={passed}>
+                    <Pressable hitSlop={8} onPress={onCancel} disabled={passed}>
                         <ThemeText style={[styles.cancel, { color: palette.textTertiary }]}>
                             {t('human.cancel')}
                         </ThemeText>

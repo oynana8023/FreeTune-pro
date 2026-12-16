@@ -98,7 +98,7 @@ export default function Mine() {
         cover: string | undefined,
         onPress: () => void,
     ) => (
-        <Pressable
+        <Pressable hitSlop={8}
             key={key}
             accessibilityRole="button"
             accessibilityLabel={title}
@@ -178,7 +178,7 @@ export default function Mine() {
             </View>
 
             {/* 音乐时光机：置顶，只展示统计，点进去是统计页而非历史列表 */}
-            <Pressable
+            <Pressable hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel={t("mine.timelineEntry")}
                 onPress={() => navigate(ROUTE_PATH.MUSIC_TIMELINE)}
@@ -295,7 +295,7 @@ export default function Mine() {
             {/* 三个快捷入口：喜欢 / 最近 / 本地 */}
             <View style={styles.quickRow}>
                 {quickEntries.map(entry => (
-                    <Pressable
+                    <Pressable hitSlop={8}
                         key={entry.key}
                         accessibilityRole="button"
                         accessibilityLabel={t(entry.labelKey)}
@@ -342,7 +342,7 @@ export default function Mine() {
                         ).map(tab => {
                             const active = activeTab === tab.key;
                             return (
-                                <Pressable
+                                <Pressable hitSlop={8}
                                     key={tab.key}
                                     accessibilityRole="button"
                                     accessibilityLabel={t(tab.labelKey)}
@@ -434,7 +434,7 @@ export default function Mine() {
                                             ),
                                     ),
                                 )}
-                                <Pressable
+                                <Pressable hitSlop={8}
                                     accessibilityRole="button"
                                     onPress={() =>
                                         navigate(ROUTE_PATH.STARRED_SHEETS)

@@ -4,7 +4,7 @@
  * 回归背景：0.1.2 及以前 methods 里根本没有 loginQrCreate，
  * 账号页 typeof 恒为 false，装了插件也提示「没有登录插件」。
  */
-const state: { plugins: any[] } = { plugins: [] };
+const state: { plugins: { platform: string }[] } = { plugins: [] };
 
 jest.mock("@/compat/pluginManager", () => ({
     __esModule: true,

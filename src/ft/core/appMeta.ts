@@ -6,7 +6,7 @@ class AppMeta {
 
         return metaMMKV.getString(key);
     }
-    private setAppMeta(key: string, value: any) {
+    private setAppMeta(key: string, value: string | number | boolean) {
         const metaMMKV = getOrCreateMMKV("App.meta");
 
         return metaMMKV.set(key, value);

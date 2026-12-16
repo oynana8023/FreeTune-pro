@@ -1,10 +1,12 @@
 import AlbumContentItem from "./albumContentItem";
 import MusicContentItem from "./musicContentItem";
 
-const content: Record<IArtist.ArtistMediaType, (...args: any) => JSX.Element> =
-    {
-        music: MusicContentItem,
-        album: AlbumContentItem,
-    } as const;
+const content: Record<
+    IArtist.ArtistMediaType,
+    React.ComponentType<{ item: unknown; index: number }>
+> = {
+    music: MusicContentItem as unknown as React.ComponentType<{ item: unknown; index: number }>,
+    album: AlbumContentItem as unknown as React.ComponentType<{ item: unknown; index: number }>,
+};
 
 export default content;

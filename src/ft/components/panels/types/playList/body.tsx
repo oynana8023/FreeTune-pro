@@ -33,7 +33,7 @@ function PlayListItemInner(props: IPlayListProps) {
     const { item, isCurrentMusic, index } = props;
 
     return (
-        <Pressable
+        <Pressable hitSlop={8}
             onPress={() => {
                 TrackPlayer.play(item);
             }}

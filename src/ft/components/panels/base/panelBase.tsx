@@ -213,7 +213,7 @@ export default function (props: IPanelBaseProps) {
 
     return (
         <>
-            <Pressable
+            <Pressable hitSlop={8}
                 accessible={false}
                 importantForAccessibility="no-hide-descendants"
                 style={style.maskWrapper}

@@ -153,7 +153,7 @@ export default function MvSection({ refreshToken, onRefreshDone }: IProps) {
                 contentContainerStyle={styles.rail}
             >
                 {visible.map(mv => (
-                    <Pressable
+                    <Pressable hitSlop={8}
                         key={mv.id}
                         onPress={() =>
                             navigate(ROUTE_PATH.MV_DETAIL, {

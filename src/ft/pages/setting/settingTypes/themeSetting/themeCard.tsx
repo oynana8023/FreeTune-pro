@@ -26,7 +26,7 @@ export default function ThemeCard(props: IThemeCardProps) {
 
     return (
         <View>
-            <Pressable
+            <Pressable hitSlop={8}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: !!selected }}
                 accessibilityLabel={title}

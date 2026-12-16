@@ -31,6 +31,8 @@ import { download } from "@/core/download";
 
 import { hidePanel, showPanel } from "../usePanel";
 
+import type { QualityKey } from "@/types";
+
 interface IMusicItemOptionsProps {
     /** 歌曲信息 */
     musicItem: IMusic.IMusicItem;
@@ -244,7 +246,7 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
             onPress: () => {
                 showPanel("MusicQuality", {
                     musicItem,
-                    async onQualityPress(quality: any) {
+                    async onQualityPress(quality: QualityKey) {
                         return TrackPlayer.changeQuality(quality);
                     },
                 });

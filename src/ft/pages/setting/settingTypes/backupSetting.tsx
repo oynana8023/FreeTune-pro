@@ -83,7 +83,7 @@ export default function BackupSetting() {
                 onReject(reason, hideDialog) {
                     hideDialog();
                     resolve(false);
-                    Toast.warn(t("toast.resumeFail", { reason: reason?.message ?? reason }));
+                    Toast.warn(t("toast.resumeFail", { reason: (reason as Error | undefined)?.message ?? reason }));
                 },
             });
         });
@@ -129,7 +129,7 @@ export default function BackupSetting() {
                         onReject(reason, hideDialog) {
                             hideDialog();
                             resolve(false);
-                            Toast.warn(t("toast.backupFail", { reason: reason?.message ?? reason }));
+                            Toast.warn(t("toast.backupFail", { reason: (reason as Error | undefined)?.message ?? reason }));
                         },
                     });
                 });
@@ -223,7 +223,7 @@ export default function BackupSetting() {
             },
             onReject(reason, hideDialog) {
                 hideDialog();
-                Toast.warn(t("toast.backupFail", { reason: reason?.message ?? reason }));
+                Toast.warn(t("toast.backupFail", { reason: (reason as Error | undefined)?.message ?? reason }));
             },
         });
     }

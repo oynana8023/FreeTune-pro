@@ -17,7 +17,7 @@ export default function Fab(props: IFabProps) {
     const colors = useColors();
 
     return (
-        <Pressable
+        <Pressable hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel={accessibilityLabel}
             onPress={onPress}

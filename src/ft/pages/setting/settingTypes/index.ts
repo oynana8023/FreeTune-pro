@@ -7,7 +7,7 @@ import ThemeSetting from "./themeSetting";
 const settingTypes: Record<
     string,
     {
-        component: (...args: any) => JSX.Element;
+        component: React.ComponentType<Record<string, never>>;
         showNav?: boolean;
         i18nKey: string;
     }

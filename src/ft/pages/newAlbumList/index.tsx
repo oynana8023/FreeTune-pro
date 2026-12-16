@@ -139,7 +139,7 @@ export default function NewAlbumList() {
                           ? t("newAlbum.sourceEmpty")
                           : null;
                     return (
-                        <Pressable
+                        <Pressable hitSlop={8}
                             key={key}
                             onPress={() => setSource(key)}
                             style={[
@@ -187,7 +187,7 @@ export default function NewAlbumList() {
                     ListEmptyComponent={<Empty content={t("newAlbum.empty")} />}
                     contentContainerStyle={styles.listContent}
                     renderItem={({ item }) => (
-                        <Pressable
+                        <Pressable hitSlop={8}
                             style={styles.cell}
                             onPress={() =>
                                 navigate(ROUTE_PATH.ALBUM_DETAIL, {

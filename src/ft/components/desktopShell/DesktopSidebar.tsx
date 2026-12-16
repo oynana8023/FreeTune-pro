@@ -1,5 +1,4 @@
 import Text from "@ft/base/appText";
-import { breakpoints } from "@/design/tokens/breakpoints";
 import FastImage from "@ft/base/fastImage";
 import Icon, { IIconName } from "@ft/base/icon";
 import { useI18N } from "@ft/i18n";
@@ -22,6 +21,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 
 import TrackPlayer, { useCurrentMusic, useMusicState } from "@/compat/trackPlayer";
+import { breakpoints } from "@/design/tokens/breakpoints";
 
 
 import { sidebarCollapsedAtom, setSidebarCollapsed } from "./sidebarAtom";
@@ -150,7 +150,7 @@ const NavItem = memo(function NavItemInner({
     const color = active ? palette.accent : palette.textSecondary;
 
     return (
-        <Pressable
+        <Pressable hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel={collapsed ? label : undefined}
             accessibilityState={{ selected: active }}
@@ -288,7 +288,7 @@ function DesktopSidebar() {
                     styles.brandWrap,
                     { borderBottomColor: palette.divider },
                 ]}>
-                <Pressable
+                <Pressable hitSlop={8}
                     accessibilityRole="button"
                     accessibilityLabel={
                         collapsed ? t("sidebar.expand") : t("sidebar.collapse")
@@ -350,7 +350,7 @@ function DesktopSidebar() {
                             borderColor: palette.divider,
                         },
                     ]}>
-                    <Pressable
+                    <Pressable hitSlop={8}
                         accessibilityRole="button"
                         accessibilityLabel={
                             controlsOpen
@@ -390,7 +390,7 @@ function DesktopSidebar() {
                     {controlsOpen ? (
                         <View style={styles.miniControls}>
                             {controlsOpen ? (
-                                <Pressable
+                                <Pressable hitSlop={8}
                                     accessibilityRole="button"
                                     accessibilityLabel={t("sidebar.previous")}
                                     onPress={() => TrackPlayer.skipToPrevious()}
@@ -406,7 +406,7 @@ function DesktopSidebar() {
                                 </Pressable>
                             ) : null}
                             {controlsOpen ? (
-                                <Pressable
+                                <Pressable hitSlop={8}
                                     accessibilityRole="button"
                                     accessibilityLabel={
                                         paused
@@ -433,7 +433,7 @@ function DesktopSidebar() {
                                 </Pressable>
                             ) : null}
                             {controlsOpen ? (
-                                <Pressable
+                                <Pressable hitSlop={8}
                                     accessibilityRole="button"
                                     accessibilityLabel={t("sidebar.next")}
                                     onPress={() => TrackPlayer.skipToNext()}

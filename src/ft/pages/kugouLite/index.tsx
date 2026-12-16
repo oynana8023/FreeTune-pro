@@ -17,6 +17,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import pluginManager from "@/compat/pluginManager";
+import { sessionLog } from "@/core/sessionLog";
 import AccountLinkPanel from "@/ft/components/accountLinkPanel";
 import PluginLoginQr from "@/ft/components/pluginLoginQr";
 import { EXTENSION_PLATFORM, pushCookieToPlugin, resolveInstalledPlatform } from "@/ft/extensions/kugouLite";
@@ -27,7 +28,6 @@ import {
     readCookie,
     saveCookie,
 } from "@/ft/extensions/kugouLite/api";
-import { sessionLog } from "@/core/sessionLog";
 
 
 
@@ -460,7 +460,7 @@ export default function KugouLiteAccount() {
                         </ThemeText>
                     ) : null}
                                <View style={styles.row}>
-                        <Pressable
+                        <Pressable hitSlop={8}
                             disabled={checking}
                             onPress={handleCheckIn}
                             style={[styles.secondaryBtn, { borderColor: palette.divider }]}>
@@ -473,7 +473,7 @@ export default function KugouLiteAccount() {
                             )}
                         </Pressable>
                         {loggedIn ? (
-                            <Pressable
+                            <Pressable hitSlop={8}
                                 onPress={handleSyncAuth}
                                 style={[styles.secondaryBtn, { borderColor: palette.divider }]}>
                                 <ThemeText style={styles.secondaryText}>
@@ -482,7 +482,7 @@ export default function KugouLiteAccount() {
                             </Pressable>
                         ) : null}
                         {loggedIn ? (
-                            <Pressable
+                            <Pressable hitSlop={8}
                                 onPress={handleLogout}
                                 style={[styles.secondaryBtn, { borderColor: palette.divider }]}>
                                 <ThemeText style={styles.secondaryText}>
@@ -508,7 +508,7 @@ export default function KugouLiteAccount() {
                                 {t("kugouLite.qrTitle")}
                             </ThemeText>
                             {qrPhase === "idle" || qrPhase === "expired" ? (
-                                <Pressable
+                                <Pressable hitSlop={8}
                                     onPress={startQrLogin}
                                     style={[styles.primaryBtn, { backgroundColor: palette.accent }]}>
                                     <ThemeText style={styles.primaryText}>
@@ -534,7 +534,7 @@ export default function KugouLiteAccount() {
                                             ? t("kugouLite.qrConfirm")
                                             : t("kugouLite.qrScan")}
                                     </ThemeText>
-                                    <Pressable onPress={cancelQr}>
+                                    <Pressable hitSlop={8} onPress={cancelQr}>
                                         <ThemeText style={[styles.linkText, { color: palette.accent }]}>
                                             {t("kugouLite.cancel")}
                                         </ThemeText>
@@ -554,7 +554,7 @@ export default function KugouLiteAccount() {
                                 {t("kugouLite.wxTitle")}
                             </ThemeText>
                             {wxPhase === "idle" || wxPhase === "expired" ? (
-                                <Pressable
+                                <Pressable hitSlop={8}
                                     onPress={startWxLogin}
                                     style={[styles.primaryBtn, { backgroundColor: palette.accent }]}>
                                     <ThemeText style={styles.primaryText}>
@@ -575,7 +575,7 @@ export default function KugouLiteAccount() {
                                             ? t("kugouLite.wxConfirm")
                                             : t("kugouLite.wxScan")}
                                     </ThemeText>
-                                    <Pressable onPress={cancelWx}>
+                                    <Pressable hitSlop={8} onPress={cancelWx}>
                                         <ThemeText style={[styles.linkText, { color: palette.accent }]}>
                                             {t("kugouLite.cancel")}
                                         </ThemeText>

@@ -88,7 +88,7 @@ export default function GateSheet() {
                         ]}>
                         {t(spec.descKey)}
                     </Text>
-                    <Pressable
+                    <Pressable hitSlop={8}
                         onPress={handleGo}
                         disabled={busy}
                         style={({ pressed }) => [
@@ -113,7 +113,7 @@ export default function GateSheet() {
                             </Text>
                         )}
                     </Pressable>
-                    <Pressable
+                    <Pressable hitSlop={8}
                         onPress={dismissGate}
                         style={({ pressed }) => [
                             styles.later,

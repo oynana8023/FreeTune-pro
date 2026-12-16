@@ -1,4 +1,4 @@
-export function safeStringify(raw: any): string {
+export function safeStringify(raw: unknown): string {
     try {
         return JSON.stringify(raw);
     } catch {

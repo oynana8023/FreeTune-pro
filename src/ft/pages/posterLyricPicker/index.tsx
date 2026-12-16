@@ -92,7 +92,7 @@ export default function PosterLyricPicker() {
                     {allLines.map((line, index) => {
                         const active = picked.includes(line);
                         return (
-                            <Pressable
+                            <Pressable hitSlop={8}
                                 key={`${index}-${line}`}
                                 onPress={() => toggle(line)}
                                 style={[

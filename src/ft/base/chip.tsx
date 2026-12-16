@@ -16,7 +16,7 @@ export default function Chip(props: IChipProps) {
     const colors = useColors();
 
     return (
-        <Pressable
+        <Pressable hitSlop={8}
             onPress={onPress}
             style={[
                 styles.container,

@@ -157,7 +157,7 @@ export default function (props: IPanelFullScreenProps) {
     return (
         <>
             {hasMask ? (
-                <Pressable
+                <Pressable hitSlop={8}
                     accessible={false}
                     importantForAccessibility="no-hide-descendants"
                     style={style.maskWrapper}

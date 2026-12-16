@@ -72,8 +72,9 @@ export function compareVersion(a: string, b: string): number {
 }
 
 /** 把 Release 接口的 json 归一成结构（纯函数，便于单测） */
-export function extractRelease(json: any): IAppRelease | null {
-    const tag = String(json?.tag_name ?? "").trim();
+export function extractRelease(json: unknown): IAppRelease | null {
+    const data = (json ?? {}) as Record<string, unknown>;
+    const tag = String(data.tag_name ?? "").trim();
     const version = tag.replace(/^v/i, "");
     if (!version || !/^[0-9]/.test(version)) {
         return null;
@@ -81,9 +82,9 @@ export function extractRelease(json: any): IAppRelease | null {
     return {
         version,
         tag: tag || `v${version}`,
-        name: String(json?.name ?? "").trim() || tag || `v${version}`,
-        url: String(json?.html_url ?? "").trim() || RELEASE_PAGE,
-        notes: String(json?.body ?? "").trim(),
+        name: String(data.name ?? "").trim() || tag || `v${version}`,
+        url: String(data.html_url ?? "").trim() || RELEASE_PAGE,
+        notes: String(data.body ?? "").trim(),
     };
 }
 

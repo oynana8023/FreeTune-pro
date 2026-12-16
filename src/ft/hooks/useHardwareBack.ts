@@ -3,7 +3,7 @@ import { BackHandler, NativeEventSubscription } from "react-native";
 
 export default function (
     onHardwareBackPress: () => boolean | null | undefined,
-    deps: any[] = [],
+    deps: unknown[] = [],
 ) {
     const backHandlerRef = useRef<NativeEventSubscription | undefined>(undefined);
     useEffect(() => {

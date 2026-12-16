@@ -303,7 +303,7 @@ function WidePlayerLayout() {
             </View>
 
             {/* 返回键：浮在左上角，与歌名同一条水平线起排 */}
-            <Pressable
+            <Pressable hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel={i18n.t("common.back")}
                 onPress={() => navigation.goBack()}

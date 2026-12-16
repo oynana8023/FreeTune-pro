@@ -141,7 +141,7 @@ function FeaturedSongRow({
     const isFavorite = useFavorite(song);
 
     return (
-        <Pressable
+        <Pressable hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel={t("featured.viewA11y", {
                 title: `${song.title} · ${song.artist ?? t("timeline.unknownArtist")}`,
@@ -382,7 +382,7 @@ export default function FeaturedRanks({ ranks }: IProps) {
                                     </Text>
                                 </View>
                             </View>
-                            <Pressable
+                            <Pressable hitSlop={8}
                                 accessibilityRole="button"
                                 accessibilityLabel={t("featured.viewA11y", {
                                     title:

@@ -17,7 +17,14 @@ import PersistStatus from "@ft/utils/persistStatus";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import { musicIsPaused } from "@ft/utils/trackUtils";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { LayoutRectangle, StyleSheet, View , Platform } from "react-native";
+import {
+    LayoutRectangle,
+    NativeScrollEvent,
+    NativeSyntheticEvent,
+    Platform,
+    StyleSheet,
+    View,
+} from "react-native";
 import { FlatList, Gesture, GestureDetector, TapGestureHandler } from "react-native-gesture-handler";
 
 import TrackPlayer, { useCurrentMusic, useMusicState } from "@/compat/trackPlayer";
@@ -222,7 +229,7 @@ export default function Lyric(props: IProps) {
         dragShownRef.current = false;
     };
 
-    const onScroll = (e: any) => {
+    const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
         if (dragShownRef.current) {
             const offset =
                 e.nativeEvent.contentOffset.y +

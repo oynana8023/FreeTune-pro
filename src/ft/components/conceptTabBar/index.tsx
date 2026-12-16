@@ -37,7 +37,7 @@ export default function ConceptTabBar({ tab, onChange, onPlayPress }: IProps) {
         const active = tab === key;
         const color = active ? palette.accent : palette.textTertiary;
         return (
-            <Pressable
+            <Pressable hitSlop={8}
                 key={key}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
@@ -74,7 +74,7 @@ export default function ConceptTabBar({ tab, onChange, onPlayPress }: IProps) {
             {renderItem("discover", t("tab.discover"), "home-outline")}
 
             <View style={styles.centerSlot}>
-                <Pressable
+                <Pressable hitSlop={8}
                     accessibilityRole="button"
                     accessibilityLabel={t("tab.openPlayer")}
                     onPress={onPlayPress}

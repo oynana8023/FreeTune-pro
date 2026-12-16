@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet, Text } from "react-native";
+import { StyleProp, StyleSheet, Text, ViewStyle } from "react-native";
 import { act, create, ReactTestRenderer } from "react-test-renderer";
 
 import TabLabel from "./tabLabel";
@@ -22,7 +22,7 @@ describe("TabLabel", () => {
 
     const flat = (t: ReactTestRenderer) =>
         StyleSheet.flatten(
-            (t.root.findAllByType(Text)[0] as unknown as { props: { style?: any } }).props.style,
+            (t.root.findAllByType(Text)[0] as unknown as { props: { style?: StyleProp<ViewStyle> } }).props.style,
         ) as Record<string, any>;
 
     afterEach(() => {

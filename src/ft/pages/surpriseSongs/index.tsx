@@ -99,7 +99,7 @@ export default function SurpriseSongs() {
     ) => {
         const topThree = index < 3;
         return (
-            <Pressable
+            <Pressable hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel={t("surprise.a11ySong", { title: item.title, artist: item.artist ?? t("banner.unknownArtist") })}
                 onPress={() => {
@@ -161,7 +161,7 @@ export default function SurpriseSongs() {
                     {t("surprise.sub", { count: 30 })}
                 </Text>
                 <View style={styles.headerActions}>
-                    <Pressable
+                    <Pressable hitSlop={8}
                         accessibilityRole="button"
                         accessibilityLabel={t("surprise.playAll")}
                         onPress={playAll}
@@ -178,7 +178,7 @@ export default function SurpriseSongs() {
                             {t("surprise.playAll")}
                         </Text>
                     </Pressable>
-                    <Pressable
+                    <Pressable hitSlop={8}
                         accessibilityRole="button"
                         accessibilityLabel={t("surprise.refresh")}
                         onPress={refresh}

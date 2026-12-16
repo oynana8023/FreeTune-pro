@@ -117,7 +117,7 @@ export default function GenreBlindBoxCard({ refreshToken = 0, onRefreshDone }: I
     if (!current) return null;
 
     return (
-        <Pressable
+        <Pressable hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel={t("home.genreBlindBox")}
             onPress={playAll}
@@ -127,7 +127,7 @@ export default function GenreBlindBoxCard({ refreshToken = 0, onRefreshDone }: I
             ]}>
             <View style={[styles.card, { backgroundColor: palette.surfaceMuted }]}>
                 {/* 左：封面（点封面换一批，阻止冒泡到整卡播放） */}
-                <Pressable
+                <Pressable hitSlop={8}
                     accessibilityRole="button"
                     accessibilityLabel={t("home.genreBlindBox.switch")}
                     onPress={changeOne}
@@ -214,7 +214,7 @@ export default function GenreBlindBoxCard({ refreshToken = 0, onRefreshDone }: I
                             style={[styles.desc, { color: palette.textSecondary }]}>
                             {t(current.descKey)}
                         </Text>
-                        <Pressable
+                        <Pressable hitSlop={8}
                             accessibilityRole="button"
                             accessibilityLabel={t("home.genreBlindBox")}
                             onPress={playAll}

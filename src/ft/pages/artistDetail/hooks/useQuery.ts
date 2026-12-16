@@ -50,9 +50,10 @@ export default function useQueryArtist(pluginHash: string) {
                             // 首页
                             draft[type]!.data = result?.data ?? [];
                         } else {
-                            draft[type]!.data = (draft[type]!.data ?? []).concat(
-                                result?.data ?? [],
-                            );
+                            draft[type]!.data = [
+                                ...(draft[type]!.data ?? []),
+                                ...(result?.data ?? []),
+                            ] as typeof draft[typeof type]["data"];
                         }
                     }),
                 );

@@ -372,7 +372,7 @@ function SortableFlatListItemInner(props: ISortableFlatListItemProps) {
     return (
         <View style={styleRef.current.viewWrapper}>
             {renderItem({ item, index })}
-            <Pressable
+            <Pressable hitSlop={8}
                 onTouchStart={() => {
                     if (activeRef.current !== -1) {
                         return;
@@ -444,7 +444,7 @@ const FakeFlatListItem = forwardRef(function (
                 backgroundColor ? { backgroundColor } : {},
             ]}>
             {item ? renderItem({ item, index: -1 }) : null}
-            <Pressable style={styleRef.current.btn}>
+            <Pressable hitSlop={8} style={styleRef.current.btn}>
                 <Icon
                     name="bars-3"
                     size={iconSizeConst.normal}

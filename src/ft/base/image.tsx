@@ -1,9 +1,9 @@
 import React from "react";
-import { Image, ImageProps } from "react-native";
+import { Image, ImageProps, ImageSourcePropType } from "react-native";
 
 interface IImageProps extends ImageProps {
     uri?: string | null;
-    emptySrc?: any;
+    emptySrc?: ImageSourcePropType;
 }
 export default function (props: Omit<IImageProps, "source">) {
     const { uri, emptySrc } = props;

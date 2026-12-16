@@ -195,7 +195,7 @@ export default function CollapsibleSourceTab({
                         routes.map((route, i) => {
                             const active = i === index;
                             return (
-                                <Pressable
+                                <Pressable hitSlop={8}
                                     key={route.key}
                                     accessibilityRole="button"
                                     accessibilityLabel={route.title ?? t("source.unknown")}

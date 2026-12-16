@@ -11,7 +11,10 @@ import { ROUTE_PATH, useNavigate } from "@ft/router";
 import promptAppUpdate from "@ft/utils/appUpdatePrompt";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import timeformat from "@ft/utils/timeformat";
-import { DrawerContentScrollView } from "@react-navigation/drawer";
+import {
+    DrawerContentComponentProps,
+    DrawerContentScrollView,
+} from "@react-navigation/drawer";
 import React, { memo } from "react";
 import { BackHandler, Platform, StyleSheet, View } from "react-native";
 import { default as DeviceInfo, default as deviceInfoModule } from "react-native-device-info";
@@ -28,7 +31,7 @@ interface ISettingOptions {
     onPress?: () => void;
 }
 
-function HomeDrawer(props: any) {
+function HomeDrawer(props: DrawerContentComponentProps) {
     const navigate = useNavigate();
     function navigateToSetting(settingType: string) {
         navigate(ROUTE_PATH.SETTING, {
