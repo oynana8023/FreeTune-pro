@@ -201,7 +201,7 @@ export const configDefaults: Partial<ConfigSchema> = {
     'basic.downloadQualityOrder': 'asc',
     'basic.useCelluarNetworkDownload': false,
     'basic.downloadPath': '',
-    'lyric.autoSearchLyric': false,
+    'lyric.autoSearchLyric': true,
     'lyric.fontSize': 'standard',
     'lyric.showTranslation': false,
     'floatingLyric.enabled': false,

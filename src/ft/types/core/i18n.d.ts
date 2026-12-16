@@ -856,6 +856,7 @@ export interface ILanguageData {
     "basicSettings.minDuration.value": string;
     "basicSettings.autoScan": string;
     "panel.musicItemOptions.sharePoster": string;
+    "panel.musicItemOptions.shareSong": string;
     "panel.musicItemOptions.playMv": string;
     "musicComment.hot": string;
     "basicSettings.appWidget.background": string;

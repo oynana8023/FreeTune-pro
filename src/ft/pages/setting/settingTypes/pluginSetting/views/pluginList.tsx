@@ -564,8 +564,23 @@ export default function PluginList() {
                             ListFooterComponent={<View style={style.blank} />}
                             data={plugins ?? []}
                             keyExtractor={_ => _.hash}
-                            renderItem={({ item: plugin }) => (
-                                <PluginItem key={plugin.hash} plugin={plugin} />
+                            renderItem={({ item: plugin, index }) => (
+                                <PluginItem
+                                    key={plugin.hash}
+                                    plugin={plugin}
+                                    orderIndex={index}
+                                    orderTotal={(plugins ?? []).length}
+                                    onMoveOrder={direction => {
+                                        const list = [...(plugins ?? [])];
+                                        const target = index + direction;
+                                        if (target < 0 || target >= list.length) {
+                                            return;
+                                        }
+                                        [list[index], list[target]] = [list[target]!, list[index]!];
+                                        PluginManager.setPluginOrder(list);
+                                        Toast.success(t("toast.saveSuccess"));
+                                    }}
+                                />
                             )}
                         />
                     )}

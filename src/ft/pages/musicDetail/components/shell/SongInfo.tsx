@@ -28,11 +28,13 @@ export default function SongInfo({ onPress }: IProps) {
     const { lyrics } = useLyricState();
 
     const idx = current?.index ?? -1;
-    // 当前句前 3 行 + 当前句 + 后 5 行 = 共 9 行；底部不再靠大留白撑版
-    const start = Math.max(0, idx - 3);
+    // 当前句前 4 行 + 当前句 + 后 7 行 = 共 12 行；把歌词与进度条之间的大留白换成实际歌词
+    // 播放头落在第一句歌词之前（前奏）时 idx 是 -1：这时仍要从第 1 行开始铺满预览，
+    // 否则歌词已经加载好却因为没有「当前句」直接显示“暂无歌词”。
+    const start = idx >= 0 ? Math.max(0, idx - 4) : 0;
     const lines: { key: number; text: string; active: boolean }[] = [];
-    if (idx >= 0 && lyrics?.length) {
-        for (let i = start; i < Math.min(start + 9, lyrics.length); i++) {
+    if (lyrics?.length) {
+        for (let i = start; i < Math.min(start + 12, lyrics.length); i++) {
             lines.push({
                 key: i,
                 text: lyrics[i]?.lrc ?? "",

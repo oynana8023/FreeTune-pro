@@ -1339,5 +1339,6 @@
   "memory.unit.minutes": "minutes",
   "memory.unit.genres": "genres",
   "memory.todayLabel": "Today",
-  "memory.todayTogether": "Days together"
+  "memory.todayTogether": "Days together",
+  "panel.musicItemOptions.shareSong": "Share song"
 }

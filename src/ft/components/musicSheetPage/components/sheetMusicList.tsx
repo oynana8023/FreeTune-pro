@@ -98,7 +98,7 @@ export default function SheetMusicList(props: IMusicListProps) {
     return (
         <View style={globalStyle.fwflex1}>
             <HorizontalSafeAreaView style={globalStyle.fwflex1}>
-                <View style={landscape ? styles.landscapeRow : undefined}>
+                <View style={landscape ? styles.landscapeRow : styles.portraitRow}>
                 {landscape ? (
                     <View style={styles.landscapeSide}>
                         <Header
@@ -110,7 +110,7 @@ export default function SheetMusicList(props: IMusicListProps) {
                         />
                     </View>
                 ) : null}
-                <View style={landscape ? styles.landscapeList : undefined}>
+                <View style={landscape ? styles.landscapeList : styles.portraitList}>
                 <MusicList
                     showIndex
                     Header={
@@ -186,4 +186,7 @@ const styles = StyleSheet.create({
         flex: 1,
         minWidth: 0,
     },
+    // 竖屏：多包了一层 View 后必须自己吃满高度，否则 FlashList 高度为 0，整页白板
+    portraitRow: { flex: 1 },
+    portraitList: { flex: 1, minHeight: 0 },
 });

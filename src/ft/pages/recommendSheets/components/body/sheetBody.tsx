@@ -5,7 +5,7 @@ import useRecommendList from "@ft/pages/recommendSheets/hooks/useRecommendListTa
 import globalStyle from "@ft/tokens/globalStyle";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import { normalizeSheetTags } from "@ft/utils/sheetTags";
-import React, { memo, useMemo, useState } from "react";
+import React, { memo, useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
 
@@ -37,6 +37,22 @@ function SheetBody(props: IProps) {
     // 所有tag（音源可能返回扁平数组或分组，统一归一化后再用）
     const rawTags = useRecommendList(hash);
     const tags = useMemo(() => normalizeSheetTags(rawTags), [rawTags]);
+
+    /*
+     * 首屏默认值是「默认」（id 为空），标签异步回来后必须切到真正的第一个标签。
+     * 之前 firstTag 永远停在默认值：按钮显示「默认」，请求带的 tag.id 是空串，
+     * 插件按 id 解析失败直接返回空数组 —— 页面就是一块「什么都没有」的白板。
+     */
+    useEffect(() => {
+        if (selectedTag.id !== "") {
+            return;
+        }
+        const first = tags.pinned[0] ?? tags.flat[0];
+        if (first) {
+            setSelectedTag(first as unknown as ICommon.IUnique);
+            setFirstTag(first as unknown as ICommon.IUnique);
+        }
+    }, [tags, selectedTag.id]);
 
     return (
         <View style={globalStyle.fwflex1}>

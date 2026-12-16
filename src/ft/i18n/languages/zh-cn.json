@@ -1339,5 +1339,6 @@
   "memory.unit.minutes": "分钟",
   "memory.unit.genres": "种曲风",
   "memory.todayLabel": "今天",
-  "memory.todayTogether": "相伴的日子"
+  "memory.todayTogether": "相伴的日子",
+  "panel.musicItemOptions.shareSong": "分享歌曲"
 }

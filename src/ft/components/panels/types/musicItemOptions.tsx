@@ -20,7 +20,7 @@ import { getMediaExtraProperty } from "@ft/utils/mediaExtra";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import Toast from "@ft/utils/toast";
 import React from "react";
-import { StyleSheet, View } from "react-native";
+import { Share, StyleSheet, View } from "react-native";
 import { FlatList } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -42,8 +42,6 @@ interface IMusicItemOptionsProps {
     /** 来源 */
     from?: string;
 }
-
-const ITEM_HEIGHT = rpx(96);
 
 interface IOption {
     icon: IIconName;
@@ -147,6 +145,18 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
             show: mvSupported,
             title: t("panel.musicItemOptions.playMv"),
             onPress: openMv,
+        },
+        {
+            icon: "share",
+            title: t("panel.musicItemOptions.shareSong"),
+            onPress: () => {
+                // 系统分享只带歌名/歌手，不拼平台链接，避免把用户引到站外
+                hidePanel();
+                void Share.share({
+                    title: musicItem.title,
+                    message: `${musicItem.title} - ${musicItem.artist ?? ""}`,
+                }).catch(() => undefined);
+            },
         },
         {
             icon: "album-outline",
@@ -272,6 +282,10 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
         },
     ];
 
+    // 先过滤再进列表：FlatList 的 data 里留 show:false 也会占一行（横屏两列还会占半格），
+    // 空行会把下面的项顶出可视区，表现就是「菜单里少了分享歌曲/歌词关联」。
+    const visibleOptions = options.filter(item => item.show !== false);
+
     return (
         <PanelBase
             renderBody={() => (
@@ -302,12 +316,7 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
                             columnWrapperStyle={
                                 landscape ? style.columnWrapper : undefined
                             }
-                            data={options}
-                            getItemLayout={(_, index) => ({
-                                length: ITEM_HEIGHT,
-                                offset: ITEM_HEIGHT * index,
-                                index,
-                            })}
+                            data={visibleOptions}
                             ListFooterComponent={<View style={style.footer} />}
                             style={[
                                 style.listWrapper,
@@ -316,8 +325,7 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
                                 },
                             ]}
                             keyExtractor={_ => _.title}
-                            renderItem={({ item }) =>
-                                item.show !== false ? (
+                            renderItem={({ item }) => (
                                     <ListItem
                                         withHorizontalPadding
                                         heightType="small"
@@ -330,8 +338,7 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
                                         />
                                         <ListItem.Content title={item.title} />
                                     </ListItem>
-                                ) : null
-                            }
+                            )}
                         />
                     </View>
                 </>

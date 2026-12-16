@@ -161,6 +161,7 @@ export default function History() {
                         })}
                     </ScrollView>
                     <FlashList
+                        style={styles.historyList}
                         data={activeGroup?.songs ?? []}
                         keyExtractor={row => `s-${row.item.platform}-${row.item.id}-${row.index}`}
                         contentContainerStyle={styles.listContent}
@@ -246,6 +247,10 @@ const styles = StyleSheet.create({
     groupRail: {
         width: rpx(300),
         marginRight: rpx(24),
+    },
+    historyList: {
+        flex: 1,
+        minWidth: 0,
     },
     groupRailContent: {
         paddingBottom: rpx(24),

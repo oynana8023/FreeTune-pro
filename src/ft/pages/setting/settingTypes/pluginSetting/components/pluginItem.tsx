@@ -13,7 +13,7 @@ import Clipboard from "@ft/utils/clipboard";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
 import Toast from "@ft/utils/toast";
 import React, { memo } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import pluginManager, { Plugin, usePluginEnabled } from "@/compat/pluginManager";
 import { EXTENSION_PACKAGES } from "@/ft/extensions/registry";
@@ -24,6 +24,10 @@ import type { ILegacyPlugin } from "@ft/core/legacyPlugin";
 
 interface IPluginItemProps {
     plugin: Plugin | ILegacyPlugin;
+    /** 在「音源顺序」里的位置（0 起）；-1 表示不显示排序控件 */
+    orderIndex?: number;
+    orderTotal?: number;
+    onMoveOrder?: (direction: -1 | 1) => void;
 }
 
 interface IOption {
@@ -34,7 +38,7 @@ interface IOption {
 }
 
 function PluginItemInner(props: IPluginItemProps) {
-    const { plugin: rawPlugin } = props;
+    const { plugin: rawPlugin, orderIndex = -1, orderTotal = 0, onMoveOrder } = props;
     const plugin =
         "raw" in rawPlugin ? rawPlugin : toLegacyPlugin(rawPlugin);
     const colors = useColors();
@@ -263,6 +267,13 @@ function PluginItemInner(props: IPluginItemProps) {
             ]}>
             <View style={styles.header}>
                 <View style={styles.headerPluginContainer}>
+                    {orderIndex >= 0 ? (
+                        <View style={styles.orderBadge}>
+                            <ThemeText style={styles.orderBadgeText}>
+                                {`${orderIndex + 1}`}
+                            </ThemeText>
+                        </View>
+                    ) : null}
                     <ThemeText
                         numberOfLines={1}
                         fontSize="title">
@@ -278,6 +289,26 @@ function PluginItemInner(props: IPluginItemProps) {
                     }
 
                 </View>
+                {orderIndex >= 0 && orderTotal > 1 ? (
+                    <View style={styles.orderActions}>
+                        <Pressable
+                            hitSlop={8}
+                            disabled={orderIndex === 0}
+                            accessibilityRole="button"
+                            onPress={() => onMoveOrder?.(-1)}
+                            style={[styles.orderButton, orderIndex === 0 && styles.orderButtonDisabled]}>
+                            <ThemeText style={styles.orderButtonText}>{"↑"}</ThemeText>
+                        </Pressable>
+                        <Pressable
+                            hitSlop={8}
+                            disabled={orderIndex === orderTotal - 1}
+                            accessibilityRole="button"
+                            onPress={() => onMoveOrder?.(1)}
+                            style={[styles.orderButton, orderIndex === orderTotal - 1 && styles.orderButtonDisabled]}>
+                            <ThemeText style={styles.orderButtonText}>{"↓"}</ThemeText>
+                        </Pressable>
+                    </View>
+                ) : null}
                 <ThemeSwitch
                     value={enabled}
                     onValueChange={val => {
@@ -366,12 +397,47 @@ function PluginItemInner(props: IPluginItemProps) {
 }
 
 const PluginItem = memo(PluginItemInner, (prev, curr) => {
-    return prev.plugin === curr.plugin;
+    // 顺序变了但插件对象没变，也必须重渲染：序号和上下移按钮的可用态都依赖 index
+    return (
+        prev.plugin === curr.plugin &&
+        prev.orderIndex === curr.orderIndex &&
+        prev.orderTotal === curr.orderTotal
+    );
 });
 export default PluginItem;
 
 const styles = responsiveStyles(() =>
     StyleSheet.create({
+    orderBadge: {
+        minWidth: rpx(40),
+        height: rpx(40),
+        paddingHorizontal: rpx(8),
+        borderRadius: rpx(20),
+        alignItems: "center",
+        justifyContent: "center",
+        marginRight: rpx(12),
+    },
+    orderBadgeText: {
+        fontSize: rpx(22),
+        fontWeight: "700",
+    },
+    orderActions: {
+        flexDirection: "row",
+        alignItems: "center",
+        marginRight: rpx(8),
+    },
+    orderButton: {
+        width: rpx(52),
+        height: rpx(52),
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    orderButtonDisabled: {
+        opacity: 0.25,
+    },
+    orderButtonText: {
+        fontSize: rpx(30),
+    },
     container: {
         flex: 1,
         borderRadius: rpx(8),
