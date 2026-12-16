@@ -1,14 +1,14 @@
 {
   "schema": 2,
-  "version": "3.5.0",
+  "version": "3.5.1",
   "packages": [
     {
       "platform": "kugou-lite",
       "id": "kugou-lite",
       "name": "夏风Pro",
-      "version": "3.5.0",
+      "version": "3.5.1",
       "file": "kugou-lite.js",
-      "desc": "酷狗概念版音源聚合 3.5：修复歌词候选 song/singer 颠倒导致的「永远没词」；新增分享链导入、歌单导出、关键词搜歌词",
+      "desc": "酷狗概念版音源聚合 3.5.1：修复歌词候选 song/singer 颠倒导致的「永远没词」；新增分享链导入、歌单导出、关键词搜歌词",
       "abilities": [
         "播放（酷狗→网易云）",
         "评论源",
@@ -74,16 +74,16 @@
           }
         }
       ],
-      "sha256": "a2c298688fd0d43688468779099293037d01ef9b70fee4233cb92a0a753c1772",
-      "size": 126966
+      "sha256": "944e5709586fd9c451b9e1634f664e53983d5c671aef23b0b72f4c28d9f81a1f",
+      "size": 129576
     },
     {
       "platform": "xf-netease",
       "id": "xf-netease",
       "name": "网易云音源（夏风分包）",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "file": "netease/netease-source.js",
-      "desc": "网易云：搜索/扫码登录/会员取链/歌词含翻译/评论/榜单/歌单/专辑/歌手作品与写真；新增歌单导出与歌词搜索",
+      "desc": "网易云：搜索/扫码登录/会员取链/歌词含翻译/评论/榜单/歌单/专辑/歌手作品与写真；歌词搜索兼容旧版搜索面板",
       "abilities": [
         "搜索",
         "播放",
@@ -119,14 +119,14 @@
           }
         }
       ],
-      "sha256": "b7a4f85446f69863f03e01ce9bdc3581e23d440036959a07642c3ba7978638ba",
-      "size": 28473
+      "sha256": "74d0a3f3ed44dc9c34a9abcc9381ae3c0672ace4c3a178eb01fa22e8424c06d9",
+      "size": 28550
     },
     {
       "platform": "xf-qq",
       "id": "xf-qq",
       "name": "QQ音乐音源（夏风分包）",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "file": "qq/qq-source.js",
       "desc": "QQ音乐：搜索（shc→c.y 主备）/Cookie 登录取会员链/歌词/评论/榜单/歌单分类/专辑/链接导入；新增歌词搜索与歌单导出",
       "abilities": [
@@ -162,8 +162,8 @@
           }
         }
       ],
-      "sha256": "7901705e0e083115814121be19205ac9f9073293de2502879ecf3a35b1753de2",
-      "size": 31858
+      "sha256": "75e395e0581622fd445096cd1aaf1cd217c6180119da423161c9e6c84ed53e7f",
+      "size": 31935
     }
   ]
 }

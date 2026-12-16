@@ -229,13 +229,13 @@ async function albumFull(id) {
 
 module.exports = {
     platform: PLATFORM,
-    version: "1.1.0",
+    version: "1.1.1",
     name: "网易云音源（夏风分包）",
     author: "夏风Pro",
     description:
         "网易云：搜索（歌曲/专辑/歌手/歌单）/扫码登录/会员取链/歌词含翻译/评论/官方与特色榜单/歌单分类/专辑/歌手作品与写真/链接导入",
     defaultSearchType: "music",
-    supportedSearchType: ["music", "album", "artist", "sheet"],
+    supportedSearchType: ["music", "album", "artist", "sheet", "lyric"],
     userVariables: [
         {
             key: "cookie",
@@ -336,6 +336,7 @@ module.exports = {
         if (!kw) return { isEnd: true, data: [] };
         const p = Math.max(1, Number(page) || 1);
         const offset = (p - 1) * PAGE;
+        if (type === "lyric") return await this.searchLyric(kw, p);
         if (type === "album") {
             const d = await request("/api/search/get/web", {
                 params: { s: kw, type: 10, offset, limit: PAGE },

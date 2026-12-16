@@ -335,13 +335,13 @@ async function albumTracks(albummid, songnum) {
 
 module.exports = {
     platform: PLATFORM,
-    version: "1.1.0",
+    version: "1.1.1",
     name: "QQ音乐音源（夏风分包）",
     author: "夏风Pro",
     description:
         "QQ音乐：搜索（歌曲/专辑/歌单）/Cookie 登录取会员链/歌词/评论/官方榜与特色榜/歌单分类/专辑/链接导入",
     defaultSearchType: "music",
-    supportedSearchType: ["music", "album"],
+    supportedSearchType: ["music", "album", "lyric"],
     userVariables: [
         {
             key: "cookie",
@@ -400,6 +400,7 @@ module.exports = {
         }
         // 歌单搜索：client_search_cp 已不再返回 disslist（实测 t=2 / remoteplace 都只回 song），
         // 所以不声明 sheet；歌单入口走「推荐歌单」分类，不假装能搜。
+        if (type === "lyric") return await this.searchLyric(kw, p);
         if (type !== "music") return { isEnd: true, data: [] };
         // 搜索主备：shc（现用） → c.y client_search_cp（老域，实测仍可用）。
         // 两边都返回空才算「真的搜不到」，单边空不判死。

@@ -154,6 +154,9 @@ searchLyric(keyword, page) // → { isEnd, data: [{ id, rawId, title, artist, du
 getLyricById(candidate)    // → { rawLrc, translation? } | null
 ```
 
+- **兼容老 App**：歌词搜索面板实际调用的是 `search(keyword, page, "lyric")`（FreeTune 旧协议），
+  并且要求 `supportedSearchType` 里含 `lyric`，否则面板会显示「没有支持搜索歌词的插件」。
+  所以三个方法都要：`search` 的 `lyric` 分支 + `searchLyric`（新协议）+ `getLyric` 能吃候选对象；
 - 两个方法必须成对出现（只有搜索没有取词 = 用户选中后拿不到词）；
 - 候选里的 `rawId` 是插件自己的取词句柄（酷狗是 lyric id + accesskey，QQ 是 songmid，网易云是歌曲 id）；
 - 取不到词返回 `null`，不要抛错，也不要用别的歌的词顶上。

@@ -1517,6 +1517,11 @@ async function kgLyricAnonymous(musicItem) {
  */
 async function getLyricUncached(musicItem) {
     const raw = String((musicItem && musicItem.id) || "");
+    // 从「搜索歌词」候选来的：id 里已经带 lyricid + accesskey，直接下载，别再按歌名猜
+    const lr = /^kg-lyric:(\d+):(.+)$/.exec(raw);
+    if (lr) {
+        return kgLyricDownload(lr[1], lr[2], String((musicItem && musicItem.title) || ""));
+    }
     const vendor = vendorOf(musicItem);
     // 网易云：按 id 直取；id 不可用时在同一平台内按歌名+歌手严格找回
     if (vendor === "netease" || /^(?:netease|ne_song):/i.test(raw)) {
@@ -1592,17 +1597,63 @@ async function searchLyric(keyword, page = 1) {
         headers: { "User-Agent": UA, Referer: "https://www.kugou.com/" },
         timeout: 10_000,
     });
-    const list = (res.data && res.data.candidates) || [];
+    let list = (res.data && res.data.candidates) || [];
+    // 歌词站对「只有歌名」的关键词经常返回空（实测「成全」0 条、「成全 刘若英」有），
+    // 空的时候拿歌名去搜歌，补上歌手再搜一次；最多补 4 首，别把接口打爆。
+    if (!list.length && !/\s/.test(kw)) {
+        try {
+            const found = await searchSong(kw, 1, 4);
+            const extra = [];
+            for (const song of found.data.slice(0, 4)) {
+                if (!song.title || !song.artist) continue;
+                const q = `${song.title} ${song.artist}`;
+                const r2 = await axios({
+                    url: "https://lyrics.kugou.com/search",
+                    method: "GET",
+                    params: { ver: 1, man: "yes", client: "pc", keyword: q },
+                    headers: { "User-Agent": UA, Referer: "https://www.kugou.com/" },
+                    timeout: 8_000,
+                });
+                const c2 = (r2.data && r2.data.candidates) || [];
+                const best = c2[0];
+                if (best) {
+                    extra.push({
+                        id: best.id,
+                        accesskey: best.accesskey,
+                        song: best.song || song.title,
+                        singer: best.singer || song.artist,
+                        album: best.album || song.album || "",
+                        duration: Number(best.duration) || song.duration || 0,
+                    });
+                }
+            }
+            list = extra;
+        } catch {
+            /* 补搜失败就维持空结果 */
+        }
+        // 补搜命中同一首只留一条
+        const seen = new Set();
+        list = list.filter(c => {
+            const key = `${c.id}`;
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        });
+    }
     return {
         isEnd: true,
         data: list.map(c => ({
-            id: `kg-lyric:${c.id}`,
+            // accesskey 必须塞进 id：App 选中候选后只拿这个对象去 getLyric，
+            // 没有 accesskey 就下载不了，等于「搜得到词、点了没反应」
+            id: `kg-lyric:${c.id}:${c.accesskey || ""}`,
             platform: "kugou-lite",
             source: "kugou",
             rawId: String(c.id),
             accesskey: c.accesskey,
             title: c.song || "",
             artist: c.singer || "",
+            album: c.album || "",
+            artwork: "",
             duration: Number(c.duration) || 0,
         })),
     };
@@ -3189,11 +3240,11 @@ async function importMusicSheet(urlLike) {
 
 module.exports = {
     platform: "kugou-lite",
-    version: "3.5.0",
+    version: "3.5.1",
     author: "FreeTune",
-    description: "夏风Pro 3.5（歌词修复 + 导入导出 + 歌词搜索）：修正酷狗歌词候选 song/singer 颠倒导致的「永远没词」；新增分享链导入、歌单导出、按关键词搜歌词",
+    description: "夏风Pro 3.5.1（歌词修复 + 导入导出 + 歌词搜索）：修正酷狗歌词候选 song/singer 颠倒导致的「永远没词」；新增分享链导入、歌单导出、按关键词搜歌词",
     defaultSearchType: "music",
-    supportedSearchType: ["music", "album", "artist", "sheet", "mv"],
+    supportedSearchType: ["music", "album", "artist", "sheet", "mv", "lyric"],
     // 协议 v2：声明本包里的"平台"及各平台具备的能力。
     // App 只按这张表显示板块；某平台没有的能力，对应入口直接不出现。
     vendors: [
@@ -3244,6 +3295,10 @@ module.exports = {
             }
             if (type === "mv") {
                 return await searchMv(keyword, currentPage, pagesize);
+            }
+            // App 的「搜索歌词」面板走的是 search(q, page, 'lyric')，不是单独的 searchLyric
+            if (type === "lyric") {
+                return await searchLyric(keyword, currentPage);
             }
             return await searchSong(keyword, currentPage, pagesize);
         } catch (error) {
