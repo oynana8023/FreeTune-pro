@@ -11,6 +11,7 @@ import StatusBar from "@ft/base/statusBar";
 import ThemeText from "@ft/base/themeText";
 import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
 import { getAuthProvider, pluginSupportsAuth } from "@ft/core/authProvider";
+import { useI18N } from "@ft/i18n";
 import { useParams } from "@ft/router";
 import { useConceptPalette } from "@ft/tokens/conceptTokens";
 import rpx, { responsiveStyles } from "@ft/utils/rpx";
@@ -26,12 +27,11 @@ import {
 } from "react-native";
 
 import pluginManager, { useSortedPlugins } from "@/compat/pluginManager";
-import AccountLinkPanel from "@/ft/components/accountLinkPanel";
 import { sessionLog } from "@/core/sessionLog";
-import { pushCredential } from "@/ft/core/accountLink";
-import { pushCredentialToPlugin } from "@/ft/core/pluginAccountStore";
+import AccountLinkPanel from "@/ft/components/accountLinkPanel";
 import PluginLoginQr from "@/ft/components/pluginLoginQr";
-import {
+import { pushCredential } from "@/ft/core/accountLink";
+import { pushCredentialToPlugin ,
     clearAccount,
     readAccount,
     saveAccount,
@@ -44,6 +44,7 @@ const QR_TIMEOUT = 180_000;
 
 export default function PluginAccount() {
     const { platform = "" } = useParams<"plugin-account">();
+    const { t } = useI18N();
     const palette = useConceptPalette();
     const plugins = useSortedPlugins();
     const plugin = plugins.find(item => item.platform === platform);
@@ -382,7 +383,7 @@ export default function PluginAccount() {
             <ScrollView
                 style={style.scroll}
                 contentContainerStyle={style.scrollContent}>
-                <View style={style.card}>
+                <View style={[style.card, { backgroundColor: palette.surface }]}>
                     <ThemeText style={style.cardTitle}>
                         {loggedIn
                             ? `已登录${status.nickname ? ` · ${status.nickname}` : ""}`
@@ -397,15 +398,14 @@ export default function PluginAccount() {
                 </View>
 
                 {!canQrLogin ? (
-                    <View style={style.card}>
+                    <View style={[style.card, { backgroundColor: palette.surface }]}>
                         <ThemeText style={style.cardHint}>
-                            该插件没有提供扫码登录方法（loginQrCreate / loginQrPoll），
-                            App 不会替它猜接口。
+                            {t("pluginAccount.noQrMethod")}
                         </ThemeText>
                     </View>
                 ) : (
-                    <View style={style.card}>
-                        <ThemeText style={style.cardTitle}>扫码登录</ThemeText>
+                    <View style={[style.card, { backgroundColor: palette.surface }]}>
+                        <ThemeText style={style.cardTitle}>{t("pluginAccount.qrLogin")}</ThemeText>
                         {content || qrImage ? (
                             <View style={style.qrBox}>
                                 <PluginLoginQr
@@ -418,13 +418,7 @@ export default function PluginAccount() {
                         ) : null}
                         <ThemeText style={style.cardHint}>
                             {
-                                {
-                                    idle: "点下面的按钮获取二维码",
-                                    loading: "正在获取二维码…",
-                                    waiting: "等待扫码…",
-                                    scanned: "已扫码，请在手机上确认",
-                                    expired: "二维码已过期，请重新获取",
-                                }[phase]
+                                t(`pluginAccount.qrPhase.${phase}` as const)
                             }
                         </ThemeText>
                         <Pressable
@@ -433,10 +427,10 @@ export default function PluginAccount() {
                                 phase === "loading" ? undefined : startLogin
                             }>
                             {phase === "loading" ? (
-                                <ActivityIndicator size="small" color="#FFFFFF" />
+                                <ActivityIndicator size="small" color={palette.onAccent} />
                             ) : (
-                                <ThemeText style={style.buttonText}>
-                                    {content ? "重新获取二维码" : "生成二维码"}
+                                <ThemeText style={[style.buttonText, { color: palette.onAccent }]}>
+                                    {content ? t("pluginAccount.qrRefresh") : t("pluginAccount.qrCreate")}
                                 </ThemeText>
                             )}
                         </Pressable>
@@ -444,10 +438,10 @@ export default function PluginAccount() {
                 )}
 
                 {cookieVars.length ? (
-                    <View style={style.card}>
-                        <ThemeText style={style.cardTitle}>Cookie / 凭据导入</ThemeText>
+                    <View style={[style.card, { backgroundColor: palette.surface }]}>
+                        <ThemeText style={style.cardTitle}>{t("pluginAccount.cookieTitle")}</ThemeText>
                         <ThemeText style={style.cardHint}>
-                            插件声明了凭据变量，可手工粘贴（适合扫码不稳的平台）。内容只存本机，按插件分开保存。
+                            {t("pluginAccount.cookieHint")}
                         </ThemeText>
                         {cookieLoaded
                             ? cookieVars.map(item => (
@@ -467,7 +461,7 @@ export default function PluginAccount() {
                                       placeholder={
                                           item.name || item.hint || item.key
                                       }
-                                      placeholderTextColor="rgba(0,0,0,0.35)"
+                                      placeholderTextColor={palette.textTertiary}
                                       multiline
                                       autoCapitalize="none"
                                       autoCorrect={false}
@@ -479,15 +473,15 @@ export default function PluginAccount() {
                             style={[style.button, style.ghostButton]}
                             onPress={saveCookies}>
                             <ThemeText style={style.ghostButtonText}>
-                                保存凭据
+                                {t("pluginAccount.cookieSave")}
                             </ThemeText>
                         </Pressable>
                     </View>
                 ) : null}
 
                 {canWxLogin ? (
-                    <View style={style.card}>
-                        <ThemeText style={style.cardTitle}>微信扫码登录</ThemeText>
+                    <View style={[style.card, { backgroundColor: palette.surface }]}>
+                        <ThemeText style={style.cardTitle}>{t("pluginAccount.wxLogin")}</ThemeText>
                         {wxContent || wxQrImage ? (
                             <View style={style.qrBox}>
                                 <PluginLoginQr
@@ -500,13 +494,7 @@ export default function PluginAccount() {
                         ) : null}
                         <ThemeText style={style.cardHint}>
                             {
-                                {
-                                    idle: "点下面的按钮获取微信二维码",
-                                    loading: "正在获取…",
-                                    waiting: "请用微信扫码",
-                                    scanned: "已扫码，请在微信里确认",
-                                    expired: "二维码已过期，请重新获取",
-                                }[wxPhase]
+                                t(`pluginAccount.wxPhase.${wxPhase}` as const)
                             }
                         </ThemeText>
                         <Pressable
@@ -518,7 +506,7 @@ export default function PluginAccount() {
                                 <ActivityIndicator size="small" />
                             ) : (
                                 <ThemeText style={style.ghostButtonText}>
-                                    {wxContent ? "重新获取微信二维码" : "生成微信二维码"}
+                                    {wxContent ? t("pluginAccount.wxRefresh") : t("pluginAccount.wxCreate")}
                                 </ThemeText>
                             )}
                         </Pressable>
@@ -526,14 +514,14 @@ export default function PluginAccount() {
                 ) : null}
 
                 {loggedIn ? (
-                    <View style={style.card}>
-                        <ThemeText style={style.cardTitle}>账号操作</ThemeText>
+                    <View style={[style.card, { backgroundColor: palette.surface }]}>
+                        <ThemeText style={style.cardTitle}>{t("pluginAccount.accountOps")}</ThemeText>
                         {canCheckIn ? (
                             <Pressable
                                 style={[style.button, style.ghostButton]}
                                 onPress={checkIn}>
                                 <ThemeText style={style.ghostButtonText}>
-                                    手动签到
+                                    {t("pluginAccount.checkIn")}
                                 </ThemeText>
                             </Pressable>
                         ) : null}
@@ -541,7 +529,7 @@ export default function PluginAccount() {
                             style={[style.button, style.ghostButton]}
                             onPress={logout}>
                             <ThemeText style={style.ghostButtonText}>
-                                退出登录
+                                {t("pluginAccount.logout")}
                             </ThemeText>
                         </Pressable>
                     </View>
@@ -582,7 +570,6 @@ const style = responsiveStyles(() =>
             gap: rpx(20),
         },
         card: {
-            backgroundColor: "#FFFFFF",
             borderRadius: rpx(20),
             padding: rpx(24),
             gap: rpx(16),
@@ -618,7 +605,6 @@ const style = responsiveStyles(() =>
         },
         buttonText: {
             fontSize: rpx(28),
-            color: "#FFFFFF",
         },
         ghostButton: {
             backgroundColor: "transparent",

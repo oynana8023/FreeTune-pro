@@ -252,6 +252,29 @@ export interface ILanguageData {
     "sheetDetail.deleteSheetContent": string; // 确定删除该歌单吗？
 
     // 历史记录相关
+    "pluginAccount.qrLogin": string;
+    "pluginAccount.noQrMethod": string;
+    "pluginAccount.qrPhase.idle": string;
+    "pluginAccount.qrPhase.loading": string;
+    "pluginAccount.qrPhase.waiting": string;
+    "pluginAccount.qrPhase.scanned": string;
+    "pluginAccount.qrPhase.expired": string;
+    "pluginAccount.qrRefresh": string;
+    "pluginAccount.qrCreate": string;
+    "pluginAccount.cookieTitle": string;
+    "pluginAccount.cookieHint": string;
+    "pluginAccount.cookieSave": string;
+    "pluginAccount.wxLogin": string;
+    "pluginAccount.wxPhase.idle": string;
+    "pluginAccount.wxPhase.loading": string;
+    "pluginAccount.wxPhase.waiting": string;
+    "pluginAccount.wxPhase.scanned": string;
+    "pluginAccount.wxPhase.expired": string;
+    "pluginAccount.wxRefresh": string;
+    "pluginAccount.wxCreate": string;
+    "pluginAccount.accountOps": string;
+    "pluginAccount.checkIn": string;
+    "pluginAccount.logout": string;
     "history.empty": string; // 播放记录为空
     "history.title": string; // 历史记录
     "history.clearHistory": string; // 清除历史记录
