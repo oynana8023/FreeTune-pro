@@ -8,9 +8,9 @@
  * - 条目数上限 MAX_ENTRIES、总体积上限 MAX_BYTES，超出后按时间从旧到新淘汰；
  * - 启动/写入时 opportunistic 清理，代价极低（ key 数量通常个位数）。
  */
-import getOrCreateMMKV from "@ft/utils/getOrCreateMMKV";
+import { getOrCreateMMKV } from '@/infra/storage';
 
-const store = getOrCreateMMKV("App.QueryCache", true);
+const store = getOrCreateMMKV('App.QueryCache', 'cache');
 
 /**
  * 受保护的核心缓存 key 前缀：首页秒出依赖这三份数据。
@@ -18,9 +18,9 @@ const store = getOrCreateMMKV("App.QueryCache", true);
  * 否则启动首页就会变空。淘汰时一律跳过这些前缀。
  */
 const PROTECTED_PREFIXES = [
-    "discover.surpriseSongs.",
-    "discover.recommendSheets.",
-    "discover.topList.",
+    'discover.surpriseSongs.',
+    'discover.recommendSheets.',
+    'discover.topList.',
     // 注意：不含 discover.topListCover. —— 封面是派生数据，可优先淘汰
 ];
 const isProtected = (key: string) =>
@@ -45,7 +45,7 @@ export function readEnvelope<T>(key: string): ICacheEnvelope<T> | null {
         const raw = store.getString(key);
         if (!raw) return null;
         const parsed = JSON.parse(raw) as ICacheEnvelope<T>;
-        if (!parsed || typeof parsed.ts !== "number" || !("data" in parsed)) {
+        if (!parsed || typeof parsed.ts !== 'number' || !('data' in parsed)) {
             return null;
         }
         return parsed;
@@ -123,7 +123,7 @@ export function trimCache(force = false, protectKey?: string): void {
             let ts = 0;
             try {
                 const parsed = JSON.parse(raw);
-                if (typeof parsed?.ts === "number") ts = parsed.ts;
+                if (typeof parsed?.ts === 'number') ts = parsed.ts;
                 else {
                     store.remove(key);
                     continue;

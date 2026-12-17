@@ -1,11 +1,12 @@
 import { exists, unlink } from '@dr.pogodin/react-native-fs';
 import { addFileScheme } from '@ft/utils/fileUtils';
-import getOrCreateMMKV from '@ft/utils/getOrCreateMMKV';
 import { safeParse } from '@ft/utils/jsonUtil';
 import { getMediaUniqueKey } from '@ft/utils/mediaKey';
 
+import { getOrCreateMMKV } from '@/infra/storage';
+
 // Internal Method
-const mediaCacheStore = getOrCreateMMKV('cache.MediaCache', true);
+const mediaCacheStore = getOrCreateMMKV('cache.MediaCache', 'cache');
 
 // 最多缓存800条数据
 const maxCacheCount = 800;

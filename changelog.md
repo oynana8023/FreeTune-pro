@@ -6,6 +6,11 @@
 
 ## [Unreleased]
 
+## [0.1.31] - 2026-12-17
+
+### 优化
+- 收口 MMKV 双实现：legacy `ft/utils/getOrCreateMMKV` 的 8 个消费方统一迁到 `infra/storage`（persist/cache 分桶口径一致），删除旧实现及其只被它使用的 mmkv 路径常量；目录与实例 id 不变，历史数据零迁移可读。
+
 ## [0.1.30] - 2026-12-17
 
 ### 优化

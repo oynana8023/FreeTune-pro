@@ -1,21 +1,20 @@
-import getOrCreateMMKV from "@ft/utils/getOrCreateMMKV";
+import { getOrCreateMMKV } from '@/infra/storage';
 
 class AppMeta {
     private getAppMeta(key: string) {
-        const metaMMKV = getOrCreateMMKV("App.meta");
+        const metaMMKV = getOrCreateMMKV('App.meta');
 
         return metaMMKV.getString(key);
     }
     private setAppMeta(key: string, value: string | number | boolean) {
-        const metaMMKV = getOrCreateMMKV("App.meta");
+        const metaMMKV = getOrCreateMMKV('App.meta');
 
         return metaMMKV.set(key, value);
     }
 
-
     /// 歌单的版本号
     get musicSheetVersion(): number {
-        const version = this.getAppMeta("MusicSheetVersion");
+        const version = this.getAppMeta('MusicSheetVersion');
         if (version?.length) {
             return +version;
         }
@@ -23,11 +22,11 @@ class AppMeta {
     }
 
     setMusicSheetVersion(version: number) {
-        this.setAppMeta("MusicSheetVersion", "" + version);
+        this.setAppMeta('MusicSheetVersion', '' + version);
     }
 
     get historySheetVersion(): number {
-        const version = this.getAppMeta("HistorySheetVersion");
+        const version = this.getAppMeta('HistorySheetVersion');
         if (version?.length) {
             return +version;
         }
@@ -35,7 +34,7 @@ class AppMeta {
     }
 
     setHistorySheetVersion(version: number) {
-        this.setAppMeta("HistorySheetVersion", "" + version);
+        this.setAppMeta('HistorySheetVersion', '' + version);
     }
 }
 

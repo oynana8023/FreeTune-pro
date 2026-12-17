@@ -2,8 +2,9 @@
  * 轻量 KV 存储 → 上游 MMKV（同步，比 AsyncStorage 快且无需额外原生依赖）。
  * 对外保持异步签名，调用方无需改。
  */
-import getOrCreateMMKV from '@ft/utils/getOrCreateMMKV';
 import { errorLog } from '@ft/utils/log';
+
+import { getOrCreateMMKV } from '@/infra/storage';
 
 const store = getOrCreateMMKV('App.FreeTuneStorage');
 
@@ -24,7 +25,9 @@ export async function getStorage<T = unknown>(key: string): Promise<T | null> {
     }
 }
 
-export async function getMultiStorage<T = unknown>(keys: string[]): Promise<(T | null)[]> {
+export async function getMultiStorage<T = unknown>(
+    keys: string[],
+): Promise<(T | null)[]> {
     return keys.map(key => {
         try {
             const raw = store.getString(key);

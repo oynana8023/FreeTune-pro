@@ -2,42 +2,43 @@
  * 全局持久化的状态
  */
 
-import getOrCreateMMKV from "@ft/utils/getOrCreateMMKV";
-import { useEffect, useState } from "react";
+import { useEffect, useState } from 'react';
 
-import { safeParse } from "./jsonUtil";
+import { getOrCreateMMKV } from '@/infra/storage';
+
+import { safeParse } from './jsonUtil';
 
 // Internal Method
 const getStore = () => {
-    return getOrCreateMMKV("App.PersistStatus");
+    return getOrCreateMMKV('App.PersistStatus');
 };
 
 interface IPersistStatus {
     /** 当前的音乐 */
-    "music.musicItem": IMusic.IMusicItem;
+    'music.musicItem': IMusic.IMusicItem;
     /** 进度 */
-    "music.progress": number;
+    'music.progress': number;
     /** 模式 */
-    "music.repeatMode": string;
+    'music.repeatMode': string;
     /** 列表 */
-    "music.playList": IMusic.IMusicItem[];
+    'music.playList': IMusic.IMusicItem[];
     /** 速度 */
-    "music.rate": number;
+    'music.rate': number;
     /** 音质 */
-    "music.quality": IMusic.IQualityKey;
+    'music.quality': IMusic.IQualityKey;
     /** 语言设置 */
-    "app.language": string;
+    'app.language': string;
     /** 上次更新插件的时间 */
-    "app.pluginUpdateTime": number;
+    'app.pluginUpdateTime': number;
     /** 缓存的定时关闭自定义时间（分钟） */
     /** 歌词-是否启用翻译 */
-    "lyric.showTranslation": boolean;
+    'lyric.showTranslation': boolean;
     /** 歌词-详情页字体大小 */
-    "lyric.detailFontSize": number;
+    'lyric.detailFontSize': number;
     /** 桌面/横屏侧栏是否折叠（折叠后只显示图标） */
-    "ui.desktopSidebarCollapsed": boolean;
+    'ui.desktopSidebarCollapsed': boolean;
     /** GitHub 镜像记忆：`owner/repo/branch` → { host, ts }（命中过的可用主机） */
-    "ext.mirrorHostMap": Record<string, { host: string; ts: number }>;
+    'ext.mirrorHostMap': Record<string, { host: string; ts: number }>;
 }
 
 function set<K extends keyof IPersistStatus>(
@@ -80,7 +81,7 @@ function useValue<K extends keyof IPersistStatus>(
         return () => {
             sub.remove();
         };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 上游按需裁剪依赖以控制重取时机；补齐需真机回归
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- 上游按需裁剪依赖以控制重取时机；补齐需真机回归
     }, []);
 
     return state;

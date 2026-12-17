@@ -1,9 +1,10 @@
 /**
  * 媒体资源的附加属性
  */
-import getOrCreateMMKV from '@ft/utils/getOrCreateMMKV';
 import { getMediaUniqueKey } from '@ft/utils/mediaKey';
 import { useEffect, useState } from 'react';
+
+import { getOrCreateMMKV } from '@/infra/storage';
 
 import { safeParse } from './jsonUtil';
 

@@ -1,8 +1,8 @@
+import i18n from '@ft/i18n';
+import { safeParse, safeStringify } from '@ft/utils/jsonUtil';
+import { atom, getDefaultStore, useAtomValue } from 'jotai';
 
-import i18n from "@ft/i18n";
-import getOrCreateMMKV from "@ft/utils/getOrCreateMMKV";
-import { safeParse, safeStringify } from "@ft/utils/jsonUtil";
-import { atom, getDefaultStore, useAtomValue } from "jotai";
+import { getOrCreateMMKV } from '@/infra/storage';
 
 /**
  * 播放统计（"听歌时光机"的数据源）
@@ -74,14 +74,14 @@ const MAX_ENTRIES = 200;
 const MAX_DAYS = 366;
 const FLUSH_DELAY = 4000;
 
-const statsStore = getOrCreateMMKV("music.PlayStats");
+const statsStore = getOrCreateMMKV('music.PlayStats');
 
 /** 本地日期键 YYYY-MM-DD（不用 toISOString，避免 UTC 时区偏移） */
 export function localDateKey(ts: number = Date.now()): string {
     const d = new Date(ts);
     const y = d.getFullYear();
-    const m = `${d.getMonth() + 1}`.padStart(2, "0");
-    const day = `${d.getDate()}`.padStart(2, "0");
+    const m = `${d.getMonth() + 1}`.padStart(2, '0');
+    const day = `${d.getDate()}`.padStart(2, '0');
     return `${y}-${m}-${day}`;
 }
 
@@ -138,19 +138,21 @@ function normalizeDailyStats(
     entries: IPlayStatEntry[],
 ): Record<string, IDayStat> {
     const result: Record<string, IDayStat> = {};
-    if (raw && typeof raw === "object") {
+    if (raw && typeof raw === 'object') {
         Object.keys(raw).forEach(key => {
             const v = raw[key];
-            if (typeof v === "object" && v) {
+            if (typeof v === 'object' && v) {
                 const day: IDayStat = {
                     listenMs: Math.max(0, Number(v.listenMs) || 0),
                     playCount: Math.max(0, Number(v.playCount) || 0),
                 };
                 // 「当日最常听」是可选字段：旧数据没有就别凭空造，UI 会退化成只有数字的卡片
-                if (typeof v.topKey === "string" && v.topKey) {
+                if (typeof v.topKey === 'string' && v.topKey) {
                     day.topKey = v.topKey;
-                    if (typeof v.topTitle === "string") day.topTitle = v.topTitle;
-                    if (typeof v.topArtist === "string") day.topArtist = v.topArtist;
+                    if (typeof v.topTitle === 'string')
+                        day.topTitle = v.topTitle;
+                    if (typeof v.topArtist === 'string')
+                        day.topArtist = v.topArtist;
                     day.topCount = Math.max(0, Number(v.topCount) || 0);
                 }
                 result[key] = day;
@@ -174,8 +176,10 @@ function load(): IPlayStatsData {
         return cache;
     }
     initialized = true;
-    const raw = statsStore.getString("stats");
-    const parsed = raw ? (safeParse(raw) as Partial<IPlayStatsData> | null) : null;
+    const raw = statsStore.getString('stats');
+    const parsed = raw
+        ? (safeParse(raw) as Partial<IPlayStatsData> | null)
+        : null;
     if (parsed && Array.isArray(parsed.entries)) {
         const entries = parsed.entries;
         cache = {
@@ -215,13 +219,13 @@ function load(): IPlayStatsData {
  * 只做一次（写 `historySeeded` 标记），之后一切以真实播放为准。
  */
 function seedFromHistory() {
-    if (statsStore.getBoolean("historySeeded")) {
+    if (statsStore.getBoolean('historySeeded')) {
         return;
     }
     let history: IMusic.IMusicItem[] = [];
     try {
-        const historyStore = getOrCreateMMKV("music.MusicHistory");
-        const raw = historyStore.getString("history");
+        const historyStore = getOrCreateMMKV('music.MusicHistory');
+        const raw = historyStore.getString('history');
         const parsed = raw ? safeParse(raw) : null;
         if (Array.isArray(parsed)) {
             history = parsed as IMusic.IMusicItem[];
@@ -229,7 +233,7 @@ function seedFromHistory() {
     } catch {
         history = [];
     }
-    statsStore.set("historySeeded", true);
+    statsStore.set('historySeeded', true);
     if (!history.length) {
         return;
     }
@@ -240,9 +244,9 @@ function seedFromHistory() {
         if (cache.playedTrackKeys.includes(key)) return;
         cache.entries.push({
             key,
-            platform: item.platform ?? "local",
+            platform: item.platform ?? 'local',
             id: item.id,
-            title: item.title ?? "",
+            title: item.title ?? '',
             artist: item.artist,
             artwork: item.artwork,
             playCount: 1,
@@ -270,7 +274,7 @@ function flush() {
         clearTimeout(flushTimer);
         flushTimer = null;
     }
-    statsStore.set("stats", safeStringify(cache));
+    statsStore.set('stats', safeStringify(cache));
     // 只在刷盘时推给 UI，避免每秒重渲染
     getDefaultStore().set(playStatsAtom, {
         ...cache,
@@ -290,7 +294,7 @@ function scheduleFlush() {
 }
 
 function entryKey(item: IMusic.IMusicItem) {
-    return `${item.platform ?? "local"}@${item.id}`;
+    return `${item.platform ?? 'local'}@${item.id}`;
 }
 
 /** 确保某日聚合项存在 */
@@ -320,7 +324,7 @@ const PlayStats = {
         if (!entry) {
             entry = {
                 key,
-                platform: item.platform ?? "local",
+                platform: item.platform ?? 'local',
                 id: item.id,
                 title: item.title,
                 artist: item.artist,
@@ -431,24 +435,28 @@ export function formatListenDuration(ms: number): string {
     const totalMinutes = Math.floor(ms / 60000);
     if (totalMinutes < 1) {
         return ms > 0
-            ? i18n.t("musicTimeline.duration.lessThanMinute")
-            : i18n.t("musicTimeline.duration.zero");
+            ? i18n.t('musicTimeline.duration.lessThanMinute')
+            : i18n.t('musicTimeline.duration.zero');
     }
     if (totalMinutes < 60) {
-        return i18n.t("musicTimeline.duration.minutes", { count: totalMinutes });
+        return i18n.t('musicTimeline.duration.minutes', {
+            count: totalMinutes,
+        });
     }
     const hours = Math.floor(totalMinutes / 60);
     const minutes = totalMinutes % 60;
     return minutes
-        ? i18n.t("musicTimeline.duration.hours", { h: hours, m: minutes })
-        : i18n.t("musicTimeline.duration.hoursOnly", { h: hours });
+        ? i18n.t('musicTimeline.duration.hours', { h: hours, m: minutes })
+        : i18n.t('musicTimeline.duration.hoursOnly', { h: hours });
 }
 
 /** 紧凑格式：用于徽章/小卡片，如 "1.2万分钟" */
 export function formatCompactDuration(ms: number): string {
     const minutes = Math.floor(ms / 60000);
     if (minutes < 10000) return `${minutes}`;
-    return i18n.t("musicTimeline.duration.tenThousand", { value: (minutes / 10000).toFixed(1) });
+    return i18n.t('musicTimeline.duration.tenThousand', {
+        value: (minutes / 10000).toFixed(1),
+    });
 }
 
 export default PlayStats;

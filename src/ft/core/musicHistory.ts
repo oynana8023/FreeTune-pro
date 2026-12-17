@@ -1,24 +1,23 @@
-import { musicHistorySheetId } from "@ft/tokens/commonConst";
-import getOrCreateMMKV from "@ft/utils/getOrCreateMMKV";
-import { safeParse, safeStringify } from "@ft/utils/jsonUtil";
-import { isSameMediaItem } from "@ft/utils/mediaUtils";
-import { getStorage } from "@ft/utils/storage";
-import { atom, getDefaultStore, useAtomValue } from "jotai";
+import { musicHistorySheetId } from '@ft/tokens/commonConst';
+import { safeParse, safeStringify } from '@ft/utils/jsonUtil';
+import { isSameMediaItem } from '@ft/utils/mediaUtils';
+import { getStorage } from '@ft/utils/storage';
+import { atom, getDefaultStore, useAtomValue } from 'jotai';
 
-import appMeta from "./appMeta";
+import { getOrCreateMMKV } from '@/infra/storage';
 
-import type { IAppConfig } from "@ft/types/core/config";
-import type { IMusicHistory } from "@ft/types/core/musicHistory.js";
-import type { IInjectable } from "@ft/types/infra";
+import appMeta from './appMeta';
 
-
+import type { IAppConfig } from '@ft/types/core/config';
+import type { IMusicHistory } from '@ft/types/core/musicHistory.js';
+import type { IInjectable } from '@ft/types/infra';
 
 /** 归一化：全角/空格/大小写/常见标点差异，不影响「是不是同一首」的判断 */
 function normText(value?: string) {
-    return String(value ?? "")
+    return String(value ?? '')
         .toLowerCase()
-        .replace(/\s+/g, "")
-        .replace(/[·・、,，.。!！?？'"“”‘’()（）[\]【】]/g, "");
+        .replace(/\s+/g, '')
+        .replace(/[·・、,，.。!！?？'"“”‘’()（）[\]【】]/g, '');
 }
 
 /**
@@ -43,18 +42,22 @@ function isLikelySameSong(a: IMusic.IMusicItem, b: IMusic.IMusicItem) {
 const musicHistoryAtom = atom<IMusic.IMusicItem[]>([]);
 
 /** 播放时间戳单独存一张表：history 存的是歌本身，不能往里塞业务字段（插件也会回写 item） */
-const HISTORY_TIME_KEY = "historyTimes";
+const HISTORY_TIME_KEY = 'historyTimes';
 const itemKey = (item: IMusic.IMusicItem) => `${item.platform}@${item.id}`;
 
 function readHistoryTimes(): Record<string, number> {
-    return (safeParse(musicHistoryStore.getString(HISTORY_TIME_KEY) ?? "{}") as Record<string, number>) ?? {};
+    return (
+        (safeParse(
+            musicHistoryStore.getString(HISTORY_TIME_KEY) ?? '{}',
+        ) as Record<string, number>) ?? {}
+    );
 }
 
 /** 某首歌上次播放时间（毫秒），老数据没有则返回 0 */
 export function getHistoryPlayedAt(item: IMusic.IMusicItem): number {
     return readHistoryTimes()[itemKey(item)] ?? 0;
 }
-const musicHistoryStore = getOrCreateMMKV("music.MusicHistory");
+const musicHistoryStore = getOrCreateMMKV('music.MusicHistory');
 
 class MusicHistory implements IMusicHistory, IInjectable {
     private configService!: IAppConfig;
@@ -72,7 +75,10 @@ class MusicHistory implements IMusicHistory, IInjectable {
             await this.migrateToMMKV();
         }
 
-        let history = (safeParse(musicHistoryStore.getString("history") ?? "[]") as IMusic.IMusicItem[]) ?? [];
+        let history =
+            (safeParse(
+                musicHistoryStore.getString('history') ?? '[]',
+            ) as IMusic.IMusicItem[]) ?? [];
         // 老数据里可能已经躺了跨源重复条目：装载时顺手合并一次，列表不再出现两条一模一样的歌
         if (history.length > 1) {
             const kept: IMusic.IMusicItem[] = [];
@@ -83,7 +89,7 @@ class MusicHistory implements IMusicHistory, IInjectable {
             });
             if (kept.length !== history.length) {
                 history = kept;
-                musicHistoryStore.set("history", safeStringify(kept));
+                musicHistoryStore.set('history', safeStringify(kept));
             }
         }
         getDefaultStore().set(musicHistoryAtom, history);
@@ -93,8 +99,8 @@ class MusicHistory implements IMusicHistory, IInjectable {
         const newMusicHistory = [
             musicItem,
             ...this.history.filter(item => !isLikelySameSong(item, musicItem)),
-        ].slice(0, this.configService.getConfig("basic.maxHistoryLen") ?? 50);
-        
+        ].slice(0, this.configService.getConfig('basic.maxHistoryLen') ?? 50);
+
         // 记下这次播放时间，并按新列表裁剪掉已淘汰条目的时间戳，防止表无限增长
         const times = readHistoryTimes();
         times[itemKey(musicItem)] = Date.now();
@@ -104,37 +110,39 @@ class MusicHistory implements IMusicHistory, IInjectable {
         });
         musicHistoryStore.set(HISTORY_TIME_KEY, safeStringify(times));
 
-        musicHistoryStore.set("history", safeStringify(newMusicHistory));
+        musicHistoryStore.set('history', safeStringify(newMusicHistory));
         getDefaultStore().set(musicHistoryAtom, newMusicHistory);
     }
 
     async removeMusic(musicItem: IMusic.IMusicItem) {
-        const newMusicHistory = this.history
-            .filter(item => !isSameMediaItem(item, musicItem));
-        
-        musicHistoryStore.set("history", safeStringify(newMusicHistory));
+        const newMusicHistory = this.history.filter(
+            item => !isSameMediaItem(item, musicItem),
+        );
+
+        musicHistoryStore.set('history', safeStringify(newMusicHistory));
         getDefaultStore().set(musicHistoryAtom, newMusicHistory);
     }
 
     async clearMusic() {
-        musicHistoryStore.set("history", safeStringify([]));
+        musicHistoryStore.set('history', safeStringify([]));
         getDefaultStore().set(musicHistoryAtom, []);
     }
 
     async setHistory(newHistory: IMusic.IMusicItem[]) {
-        musicHistoryStore.set("history", safeStringify(newHistory));
+        musicHistoryStore.set('history', safeStringify(newHistory));
         getDefaultStore().set(musicHistoryAtom, newHistory);
     }
 
     async migrateToMMKV() {
-        const history = await getStorage<IMusic.IMusicItem[]>(musicHistorySheetId);
+        const history = await getStorage<IMusic.IMusicItem[]>(
+            musicHistorySheetId,
+        );
         if (history?.length) {
-            musicHistoryStore.set("history", safeStringify(history));
+            musicHistoryStore.set('history', safeStringify(history));
         }
         appMeta.setHistorySheetVersion(1);
     }
 }
-
 
 export function useMusicHistory() {
     return useAtomValue(musicHistoryAtom);
@@ -142,4 +150,3 @@ export function useMusicHistory() {
 
 const musicHistory = new MusicHistory();
 export default musicHistory;
-
