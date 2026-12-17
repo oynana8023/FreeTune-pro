@@ -158,8 +158,10 @@ export function gitHubRepoToRaw(
 ): { owner: string; repo: string; branch: string } | null {
     const cleaned = path
         .replace(/https?:\/\//, '')
+        .replace(/^www\./i, '')
         .replace(/\.git$/, '')
-        .replace(/\/tree\//, '/');
+        .replace(/\/tree\//, '/')
+        .replace(/\/+$/, '');
     const parts = cleaned.split('/');
     if (parts[0] !== 'github.com' && parts[0] !== 'raw.githubusercontent.com') {
         return null;
@@ -184,7 +186,11 @@ export function gitHubRepoToRaw(
 function giteeRepoToRaw(
     path: string,
 ): { owner: string; repo: string; branch: string } | null {
-    const cleaned = path.replace(/https?:\/\//, '').replace(/\.git$/, '');
+    const cleaned = path
+        .replace(/https?:\/\//, '')
+        .replace(/^www\./i, '')
+        .replace(/\.git$/, '')
+        .replace(/\/+$/, '');
     const parts = cleaned.split('/');
     if (parts[0] !== 'gitee.com' || parts.length < 3) {
         return null;

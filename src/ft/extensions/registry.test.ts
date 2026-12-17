@@ -29,6 +29,16 @@ describe('gitHubRepoToRaw（仓库地址 → owner/repo/branch）', () => {
         });
     });
 
+    it('剥离 www. 前缀与尾部斜杠后正常解析', () => {
+        expect(
+            gitHubRepoToRaw('https://www.github.com/oynana8023/FreeTune-pro/'),
+        ).toEqual({
+            owner: 'oynana8023',
+            repo: 'FreeTune-pro',
+            branch: 'main',
+        });
+    });
+
     it('raw.githubusercontent.com 地址取第 4 段作分支', () => {
         expect(
             gitHubRepoToRaw(
