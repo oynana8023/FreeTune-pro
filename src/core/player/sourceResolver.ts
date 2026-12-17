@@ -3,6 +3,7 @@ import CryptoJS from 'crypto-js';
 import { URL as WhatwgURL } from 'react-native-url-polyfill';
 
 import { vendorOfItem } from '@/core/player/vendor';
+import { supportsDash } from '@/infra/device';
 import { getNetworkClass, onNetworkClassChange } from '@/infra/network';
 import { delay, TimeoutError, withTimeout } from '@/infra/timer';
 import { StreamType, type AudioSource } from '@/native/audioEngine';
@@ -161,7 +162,6 @@ function getQualityFallbackOrder(
 /**
  * 按 URL 后缀判流类型：.m3u8→hls、.mpd→dash、其余→progressive
  * 先手动剥掉 query/fragment 再看后缀，不依赖 RN 简化的 URL 实现（它对大写 scheme / 协议相对 URL 会漏判）
- * TODO iOS 引擎暂不支持 DASH，.mpd 在 iOS 会 E_UNSUPPORTED；需要时按平台能力跳过 dash 候选
  */
 function detectStreamType(url: string): StreamType {
     const clean = (url.split('#')[0]?.split('?')[0] ?? '').toLowerCase();
@@ -172,6 +172,14 @@ function detectStreamType(url: string): StreamType {
         return StreamType.Dash;
     }
     return StreamType.Progressive;
+}
+
+/**
+ * 当前平台引擎是否不支持该候选流：DASH 在不支持平台（iOS 引擎暂不支持）上跳过该候选，
+ * 交回退链找 hls / progressive，避免开播即 E_UNSUPPORTED 后再陷类型纠正循环
+ */
+function isUnsupportedStream(url: string): boolean {
+    return !supportsDash && detectStreamType(url) === StreamType.Dash;
 }
 
 /** 旧插件的 cacheControl → maxAge 映射：cache=永久(-1)、no-store=不缓存(0)、其余(含 no-cache)=默认 */
@@ -808,6 +816,10 @@ export class SourceResolver {
             }
             const ms = result.source;
             const source = buildAudioSource(ms);
+            if (source && isUnsupportedStream(source.url)) {
+                // 平台引擎不支持该流（iOS 不播 DASH）：这一档跳过，换下一档/下一级回退
+                continue;
+            }
             if (source) {
                 return {
                     resolved: {
@@ -941,7 +953,7 @@ export class SourceResolver {
             // 内嵌音源（source[q]，可能带 headers）优先
             const embed = item.source?.[q];
             const embedSource = embed ? buildAudioSource(embed) : null;
-            if (embed && embedSource) {
+            if (embed && embedSource && !isUnsupportedStream(embedSource.url)) {
                 return {
                     resolved: {
                         source: embedSource,
@@ -957,7 +969,7 @@ export class SourceResolver {
                 typeof qualityUrl === 'string'
                     ? buildAudioSource({ url: qualityUrl })
                     : null;
-            if (qualitySource) {
+            if (qualitySource && !isUnsupportedStream(qualitySource.url)) {
                 return {
                     resolved: {
                         source: qualitySource,
@@ -971,7 +983,7 @@ export class SourceResolver {
             typeof item.url === 'string'
                 ? buildAudioSource({ url: item.url })
                 : null;
-        if (direct) {
+        if (direct && !isUnsupportedStream(direct.url)) {
             return {
                 resolved: {
                     source: direct,

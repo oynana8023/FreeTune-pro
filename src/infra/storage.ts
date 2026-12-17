@@ -7,12 +7,18 @@ import { safeParse, safeStringify } from '@/utils/json';
 /** 持久化 MMKV 目录：对齐 legacy ${basePath}/mmkv，Android 升级用户零迁移读到 legacy 数据 */
 const MMKV_DIR = `${basePath}/mmkv`;
 
-/** 已建实例缓存：同 id 复用一个 MMKV，避免重复创建 */
+/** cache-only MMKV 目录：可再生、可淘汰的临时数据放这里，与持久化数据分桶 */
+const MMKV_CACHE_DIR = `${basePath}/cache/mmkv`;
+
+/** MMKV 存储变体：persist=跨会话保留；cache=可再生，清缓存可丢 */
+export type MMKVVariant = 'persist' | 'cache';
+
+/** 已建实例缓存：`变体:id` 复用一个 MMKV，避免重复创建 */
 const instances = new Map<string, MMKV>();
 
-/** 已打开实例和旧明文文件的 ID；仅剩哈希文件时无法反推原 ID */
+/** 枚举持久化目录下已落盘的 store id（cache 变体可再生、不参与枚举）；仅剩哈希文件时无法反推原 ID */
 async function listMMKVIds(): Promise<string[]> {
-    const ids = new Set(instances.keys());
+    const ids = new Set<string>();
     if (await exists(MMKV_DIR)) {
         const entries = await readDir(MMKV_DIR);
         const names = new Set(
@@ -28,15 +34,19 @@ async function listMMKVIds(): Promise<string[]> {
 }
 
 /**
- * 按 id 取/建 MMKV 实例（同 id 复用）
- * id 是持久化契约（沿用 legacy），改了毁用户数据
+ * 按 id 取/建 MMKV 实例（同变体+id 复用）
+ * id 是持久化契约（沿用 legacy），改了毁用户数据；cache 变体用于可再生临时数据
  */
-export function getOrCreateMMKV(id: string): MMKV {
-    let mmkv = instances.get(id);
+export function getOrCreateMMKV(
+    id: string,
+    variant: MMKVVariant = 'persist',
+): MMKV {
+    const key = `${variant}:${id}`;
+    let mmkv = instances.get(key);
     if (!mmkv) {
-        // TODO cache-only MMKV（regenerable、不外露）后续走内部路径（默认 filesDir/mmkv 或 cachesDir），加 cache 变体参数区分
-        mmkv = createMMKV({ id, path: MMKV_DIR });
-        instances.set(id, mmkv);
+        const dir = variant === 'cache' ? MMKV_CACHE_DIR : MMKV_DIR;
+        mmkv = createMMKV({ id, path: dir });
+        instances.set(key, mmkv);
     }
     return mmkv;
 }

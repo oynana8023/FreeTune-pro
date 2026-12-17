@@ -1,6 +1,6 @@
 import { exists, readDir } from '@dr.pogodin/react-native-fs';
 
-import { listMMKVIds } from './storage';
+import { getOrCreateMMKV, listMMKVIds } from './storage';
 
 jest.mock('@dr.pogodin/react-native-fs', () => ({
     exists: jest.fn(),
@@ -26,6 +26,20 @@ it('仅枚举有 crc 配对的数据文件，保留 id 本身的 crc 后缀', as
         'MediaExtra.demo',
         'MediaExtra.ends.crc',
     ]);
+});
+
+it('cache 变体走 cache/mmkv 目录，且与持久化实例按变体分桶复用', () => {
+    const { createMMKV } = jest.requireMock('react-native-mmkv') as {
+        createMMKV: jest.Mock;
+    };
+    createMMKV.mockClear();
+    createMMKV.mockImplementation(() => ({ id: 'stub' }));
+    getOrCreateMMKV('X', 'persist');
+    getOrCreateMMKV('X', 'cache');
+    getOrCreateMMKV('X', 'persist'); // 同变体复用，不再建实例
+    expect(createMMKV).toHaveBeenCalledTimes(2);
+    expect(createMMKV.mock.calls[0][0].path).toBe('/test-private/mmkv');
+    expect(createMMKV.mock.calls[1][0].path).toBe('/test-private/cache/mmkv');
 });
 
 it('从未创建的存储目录为空，读取权限失败则抛出', async () => {

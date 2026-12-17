@@ -25,6 +25,12 @@ export const buildNumber: string = DeviceInfo.getBuildNumber();
 /** 运行平台 */
 export const os: 'android' | 'ios' = Platform.OS === 'ios' ? 'ios' : 'android';
 
+/**
+ * 原生引擎是否支持 DASH（.mpd 切片流）。
+ * iOS 引擎暂不支持 DASH：解析到 .mpd 候选时按平台能力跳过，避免开播即 E_UNSUPPORTED 后再陷类型纠正循环。
+ */
+export const supportsDash: boolean = os === 'android';
+
 /** 系统版本（Android 版本号 / iOS 版本号）；仅用于诊断呈现 */
 export const osVersion: string = DeviceInfo.getSystemVersion();
 

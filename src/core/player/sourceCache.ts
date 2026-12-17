@@ -59,7 +59,7 @@ const PERMANENT_MS = Number.MAX_SAFE_INTEGER;
  */
 const ENTRY_FORMAT = 2;
 
-/** 缓存 MMKV store id（TODO 待 infra 支持后迁到可再生、不外露的内部 cache 路径） */
+/** 缓存 MMKV store id：可再生临时数据，走 infra 的 cache 变体目录（cache/mmkv），与持久化数据分桶 */
 const CACHE_STORE_ID = 'Cache.MediaSource';
 
 /**
@@ -153,7 +153,7 @@ function isValidEntry(value: unknown): value is CacheEntry {
  * · 写穿 MMKV + 启动水合：永久 / 未过期的源重启后仍在 → 稳定 CDN 源可离线播、类型回种免重学
  */
 export class SourceCache {
-    readonly #mmkv = getOrCreateMMKV(CACHE_STORE_ID);
+    readonly #mmkv = getOrCreateMMKV(CACHE_STORE_ID, 'cache');
     /** 内存索引，Map 插入序 = 近用序（队首最旧） */
     readonly #entries = new Map<string, CacheEntry>();
     /**
@@ -308,7 +308,9 @@ export class SourceCache {
             maxAgeMs,
             format: ENTRY_FORMAT,
             ...(resolved.approximate ? { approximate: true } : {}),
-            ...(resolved.originSource ? { originSource: resolved.originSource } : {}),
+            ...(resolved.originSource
+                ? { originSource: resolved.originSource }
+                : {}),
             ...(resolved.swapped ? { swapped: true } : {}),
             ...(resolved.originArtwork
                 ? { originArtwork: resolved.originArtwork }

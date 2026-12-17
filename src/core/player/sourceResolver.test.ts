@@ -41,6 +41,9 @@ jest.mock('@/infra/storage', () => ({
     setObject: () => true,
 }));
 
+// 测试环境按「不支持 DASH」的平台跑：验证 .mpd 候选被按能力跳过（hls / progressive 照常出声）
+jest.mock('@/infra/device', () => ({ supportsDash: false }));
+
 jest.mock('@/infra/network', () => ({
     getNetworkClass: () => mockFetchNetwork(),
     onNetworkClassChange: (cb: (n: NetworkClass) => void) => {
@@ -1059,5 +1062,47 @@ describe('缓存键是否精确', () => {
             source: { source: { url: 'https://cdn/ne.mp3' } },
         });
         expect(search).toHaveBeenCalled();
+    });
+});
+
+describe('平台流能力（DASH 跳过）', () => {
+    function pluginWith(getMediaSource: jest.Mock): Plugin {
+        return {
+            platform: 'demo',
+            supportedMethods: new Set(['getMediaSource']),
+            methods: { getMediaSource },
+            definition: {},
+        } as unknown as Plugin;
+    }
+
+    it('不支持 DASH：.mpd 候选跳过，下一档拿到 progressive 才出声', async () => {
+        const getMediaSource = jest
+            .fn()
+            .mockResolvedValueOnce({ url: 'https://cdn/a.mpd' })
+            .mockResolvedValueOnce({ url: 'https://cdn/high.mp3' });
+        const { resolver } = createResolver({
+            plugin: pluginWith(getMediaSource),
+        });
+
+        const outcome = await resolver.resolve(item, 'standard');
+
+        expect(outcome.ok).toBe(true);
+        expect(getMediaSource.mock.calls.map(c => c[1])).toEqual([
+            'standard',
+            'high',
+        ]);
+    });
+
+    it('全是 DASH：平台不支持则判无源，不把 .mpd 交给出声引擎', async () => {
+        const getMediaSource = jest
+            .fn()
+            .mockResolvedValue({ url: 'https://cdn/a.mpd' });
+        const { resolver } = createResolver({
+            plugin: pluginWith(getMediaSource),
+        });
+
+        const outcome = await resolver.resolve(item, 'standard');
+
+        expect(outcome.ok).toBe(false);
     });
 });
