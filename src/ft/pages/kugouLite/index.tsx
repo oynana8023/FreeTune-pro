@@ -4,36 +4,56 @@
  * 三块：登录（酷狗扫码 / 微信扫码）、登录态与签到、退出登录。
  * 登录成功把 token 写进插件变量并做一次取链自检，确保“能登录”等于“真能播”。
  */
-import AppBar from "@ft/base/appBar";
-import ConceptBackground from "@ft/base/conceptBackground";
-import StatusBar from "@ft/base/statusBar";
-import ThemeText from "@ft/base/themeText";
-import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
-import { useI18N } from "@ft/i18n";
-import { useConceptPalette } from "@ft/tokens/conceptTokens";
-import rpx, { responsiveStyles } from "@ft/utils/rpx";
-import Toast from "@ft/utils/toast";
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import AppBar from '@ft/base/appBar';
+import ConceptBackground from '@ft/base/conceptBackground';
+import StatusBar from '@ft/base/statusBar';
+import ThemeText from '@ft/base/themeText';
+import VerticalSafeAreaView from '@ft/base/verticalSafeAreaView';
+import { useI18N } from '@ft/i18n';
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
+import { MAX_CONTENT_WIDTH } from '@ft/tokens/uiTokens';
+import rpx, { responsiveStyles } from '@ft/utils/rpx';
+import Toast from '@ft/utils/toast';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+    ActivityIndicator,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    View,
+} from 'react-native';
 
-import pluginManager from "@/compat/pluginManager";
-import { sessionLog } from "@/core/sessionLog";
-import AccountLinkPanel from "@/ft/components/accountLinkPanel";
-import PluginLoginQr from "@/ft/components/pluginLoginQr";
-import { EXTENSION_PLATFORM, pushCookieToPlugin, resolveInstalledPlatform } from "@/ft/extensions/kugouLite";
-import { dailyCheckIn, fetchAccount, getAuthStatus, qrCapability, qrCreate, qrPoll, qrUnavailableText, wxLogin, wxQrCreate, wxQrPoll } from "@/ft/extensions/kugouLite/accountBridge";
+import pluginManager from '@/compat/pluginManager';
+import { sessionLog } from '@/core/sessionLog';
+import AccountLinkPanel from '@/ft/components/accountLinkPanel';
+import PluginLoginQr from '@/ft/components/pluginLoginQr';
+import {
+    EXTENSION_PLATFORM,
+    pushCookieToPlugin,
+    resolveInstalledPlatform,
+} from '@/ft/extensions/kugouLite';
+import {
+    dailyCheckIn,
+    fetchAccount,
+    getAuthStatus,
+    qrCapability,
+    qrCreate,
+    qrPoll,
+    qrUnavailableText,
+    wxLogin,
+    wxQrCreate,
+    wxQrPoll,
+} from '@/ft/extensions/kugouLite/accountBridge';
 import {
     clearCookie,
     lastCheckIn,
     readCookie,
     saveCookie,
-} from "@/ft/extensions/kugouLite/api";
+} from '@/ft/extensions/kugouLite/api';
 
+import type { AccountInfo, KugouCookie } from '@/ft/extensions/kugouLite/api';
 
-
-import type { AccountInfo, KugouCookie } from "@/ft/extensions/kugouLite/api";
-
-type QrPhase = "idle" | "loading" | "waiting" | "scan-confirm" | "expired";
+type QrPhase = 'idle' | 'loading' | 'waiting' | 'scan-confirm' | 'expired';
 
 const POLL_INTERVAL = 2000;
 const QR_TIMEOUT = 180_000;
@@ -46,16 +66,15 @@ export default function KugouLiteAccount() {
     const [account, setAccount] = useState<AccountInfo | null>(null);
     const [checking, setChecking] = useState(false);
 
-    const [qrPhase, setQrPhase] = useState<QrPhase>("idle");
-    const [_qrKey, setQrKey] = useState("");
-    const [qrContent, setQrContent] = useState("");
-    const [qrImage, setQrImage] = useState("");
+    const [qrPhase, setQrPhase] = useState<QrPhase>('idle');
+    const [_qrKey, setQrKey] = useState('');
+    const [qrContent, setQrContent] = useState('');
+    const [qrImage, setQrImage] = useState('');
     const qrStartedAt = useRef(0);
     const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-
-    const [wxPhase, setWxPhase] = useState<QrPhase>("idle");
-    const [wxContent, setWxContent] = useState("");
+    const [wxPhase, setWxPhase] = useState<QrPhase>('idle');
+    const [wxContent, setWxContent] = useState('');
     const wxStartedAt = useRef(0);
     const wxTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -74,20 +93,26 @@ export default function KugouLiteAccount() {
         const platform = resolveInstalledPlatform();
         const plugin = platform ? pluginManager.getByPlatform(platform) : null;
         if (!plugin) {
-            Toast.warn("没找到已启用的酷狗插件，请到「插件管理」安装或启用");
+            Toast.warn('没找到已启用的酷狗插件，请到「插件管理」安装或启用');
             return;
         }
         // 登录态自检挂在扩展面（plugin.ext）：协议 methods 里没有这个方法，
         // 以前在这里判 methods.getAuthStatus 恒为 false，于是任何插件都报「不支持自检」。
-        const ext = (plugin as {
-            ext?: Record<string, (...args: unknown[]) => unknown> | null;
-        } | null)?.ext;
-        const implemented = typeof ext?.getAuthStatus === "function";
-        const declared = plugin.supportedMethods?.has("getAuthStatus") === true;
+        const ext = (
+            plugin as {
+                ext?: Record<string, (...args: unknown[]) => unknown> | null;
+            } | null
+        )?.ext;
+        const implemented = typeof ext?.getAuthStatus === 'function';
+        const declared = plugin.supportedMethods?.has('getAuthStatus') === true;
         if (!implemented) {
             sessionLog.record(
-                "auth",
-                `同步登录态失败 · ${platform ?? "无平台"} · 原因=插件未实现 getAuthStatus（扩展方法缺失），declared=${String(declared)} · 修法=换用实现了该方法的插件版本，或让插件补上该方法`,
+                'auth',
+                `同步登录态失败 · ${
+                    platform ?? '无平台'
+                } · 原因=插件未实现 getAuthStatus（扩展方法缺失），declared=${String(
+                    declared,
+                )} · 修法=换用实现了该方法的插件版本，或让插件补上该方法`,
             );
             Toast.warn(
                 `插件没有「登录态自检」接口（getAuthStatus 未实现）：登录态已写给它，但没法回读校验。请换用新版插件，或直接点重试播放`,
@@ -111,32 +136,44 @@ export default function KugouLiteAccount() {
             if (status?.hasToken && status.useridMissing) {
                 // token 到了插件，但 userid 是 0：网关按「token 与 userid 必须配对」校验，一律 51002
                 sessionLog.record(
-                    "auth",
-                    `同步登录态部分成功 · token=${String(status.tokenLength ?? 0)} 位，但 userid=0（插件缺 userid） · 本地 userid=${local?.userid ?? "-"} · 修法=退出登录后重新扫码；或把音源插件更新到 3.4.2（会用 token 补 userid）`,
+                    'auth',
+                    `同步登录态部分成功 · token=${String(
+                        status.tokenLength ?? 0,
+                    )} 位，但 userid=0（插件缺 userid） · 本地 userid=${
+                        local?.userid ?? '-'
+                    } · 修法=退出登录后重新扫码；或把音源插件更新到 3.4.2（会用 token 补 userid）`,
                 );
                 Toast.warn(
-                    "token 已经送到插件，但缺 userid：服务端会判 51002。请点「退出登录」后重新扫码；或到插件管理把酷狗音源更新到 3.4.2",
+                    'token 已经送到插件，但缺 userid：服务端会判 51002。请点「退出登录」后重新扫码；或到插件管理把酷狗音源更新到 3.4.2',
                 );
             } else if (status?.hasToken) {
                 sessionLog.record(
-                    "auth",
-                    `同步登录态成功 · 来源=${status.source ?? "env"} · token=${String(status.tokenLength ?? 0)} 位 · 本地 userid=${local?.userid ?? "-"} 插件 userid=${status.userid ?? "-"}`,
+                    'auth',
+                    `同步登录态成功 · 来源=${
+                        status.source ?? 'env'
+                    } · token=${String(
+                        status.tokenLength ?? 0,
+                    )} 位 · 本地 userid=${local?.userid ?? '-'} 插件 userid=${
+                        status.userid ?? '-'
+                    }`,
                 );
                 Toast.success(
                     `登录态已同步到 ${pushed.length} 个插件（token ${status.tokenLength} 位）`,
                 );
             } else if (local?.token) {
                 sessionLog.record(
-                    "auth",
+                    'auth',
                     `同步登录态失败 · 原因=插件读到的 cookie 里没有 token（推送未生效或插件缓存了空值） · 本地 token=${local.token.length} 位 · 修法=重启 App 让插件重新取环境变量，再点同步`,
                 );
                 // 本地有 token，插件却读不到：这是推送链路的问题，不是「没登录」
-                Toast.warn("本地有登录态但插件没读到，请重启 App 后再点同步；仍不行则重新扫码");
+                Toast.warn(
+                    '本地有登录态但插件没读到，请重启 App 后再点同步；仍不行则重新扫码',
+                );
             } else {
-                Toast.warn("本地没有登录态，请先扫码登录");
+                Toast.warn('本地没有登录态，请先扫码登录');
             }
         } catch {
-            Toast.warn("同步失败，请重试");
+            Toast.warn('同步失败，请重试');
         }
     }, []);
 
@@ -156,27 +193,31 @@ export default function KugouLiteAccount() {
             });
             const pushed = pushCookieToPlugin();
             sessionLog.record(
-                "auth",
-                `登录成功写入插件变量 · ${pushed.length ? pushed.join("、") : "没有可写的插件"} · token=${token.length} 位 · dfid=${device?.dfid ?? "缺失"} · mid=${device?.mid ?? "缺失"}`,
+                'auth',
+                `登录成功写入插件变量 · ${
+                    pushed.length ? pushed.join('、') : '没有可写的插件'
+                } · token=${token.length} 位 · dfid=${
+                    device?.dfid ?? '缺失'
+                } · mid=${device?.mid ?? '缺失'}`,
             );
             setCookie(readCookie());
-            setQrPhase("idle");
-            setQrContent("");
-            setQrImage("");
-            Toast.success(t("kugouLite.loginSuccess"));
+            setQrPhase('idle');
+            setQrContent('');
+            setQrImage('');
+            Toast.success(t('kugouLite.loginSuccess'));
             try {
                 // 自检换成「插件到底收到 token 没有」：内置那套取链自检已经删掉，
                 // 这里若失败就是推送链路的问题，提示也更有指向性
                 const status = await getAuthStatus();
                 if (!status.hasToken) {
-                    Toast.warn("插件还没收到登录态，请点一次「同步登录态」");
+                    Toast.warn('插件还没收到登录态，请点一次「同步登录态」');
                 }
                 const info = await fetchAccount();
                 // 扫码只回 token 时 userid 会落成 0，网关随即判 51002：拿账号信息里的真实 userid 补上再推一次
                 if (
                     info?.userid &&
-                    String(info.userid) !== "0" &&
-                    String(readCookie()?.userid ?? "") === "0"
+                    String(info.userid) !== '0' &&
+                    String(readCookie()?.userid ?? '') === '0'
                 ) {
                     saveCookie({
                         ...(readCookie() as KugouCookie),
@@ -185,7 +226,7 @@ export default function KugouLiteAccount() {
                     pushCookieToPlugin();
                     setCookie(readCookie());
                     sessionLog.record(
-                        "auth",
+                        'auth',
                         `登录后补 userid 成功 · userid=${info.userid} · 已重新推给插件`,
                     );
                 }
@@ -198,7 +239,9 @@ export default function KugouLiteAccount() {
                 const record = await dailyCheckIn();
                 setCheckInRecord(record);
                 if (record.ok) {
-                    Toast.success(t("kugouLite.checkInDone", { msg: record.message }));
+                    Toast.success(
+                        t('kugouLite.checkInDone', { msg: record.message }),
+                    );
                 }
             } catch {
                 // 签到失败下次进页面再补
@@ -212,7 +255,7 @@ export default function KugouLiteAccount() {
             try {
                 // 能力判定与扫码创建走同一条解析（酷狗家族限定），不再用「任意登录插件」兜底
                 const state = await qrPoll(key);
-                if (state.status === "success" && state.credential) {
+                if (state.status === 'success' && state.credential) {
                     stopPolling();
                     const credential = JSON.parse(state.credential) as {
                         token?: string;
@@ -221,25 +264,25 @@ export default function KugouLiteAccount() {
                         mid?: string;
                     };
                     await finishLogin(
-                        credential.token ?? "",
-                        credential.userid || "0",
+                        credential.token ?? '',
+                        credential.userid || '0',
                         { dfid: credential.dfid, mid: credential.mid },
                     );
                     return;
                 }
-                if (state.status === "expired") {
-                    setQrPhase("expired");
+                if (state.status === 'expired') {
+                    setQrPhase('expired');
                     stopPolling();
                     return;
                 }
                 setQrPhase(
-                    state.status === "scanned" ? "scan-confirm" : "waiting",
+                    state.status === 'scanned' ? 'scan-confirm' : 'waiting',
                 );
             } catch {
                 // 网络抖动继续轮询
             }
             if (Date.now() - qrStartedAt.current > QR_TIMEOUT) {
-                setQrPhase("expired");
+                setQrPhase('expired');
                 stopPolling();
                 return;
             }
@@ -249,12 +292,14 @@ export default function KugouLiteAccount() {
     );
 
     const startQrLogin = useCallback(async () => {
-        setQrPhase("loading");
+        setQrPhase('loading');
         try {
             const capability = qrCapability();
-            if (capability.state !== "ready") {
-                setQrPhase("idle");
-                Toast.warn(qrUnavailableText(capability.state, capability.platform));
+            if (capability.state !== 'ready') {
+                setQrPhase('idle');
+                Toast.warn(
+                    qrUnavailableText(capability.state, capability.platform),
+                );
                 return;
             }
             const ticket = await qrCreate();
@@ -262,17 +307,17 @@ export default function KugouLiteAccount() {
             setQrContent(ticket.content);
             setQrImage(ticket.image);
             qrStartedAt.current = Date.now();
-            setQrPhase("waiting");
+            setQrPhase('waiting');
             pollQr(ticket.key);
         } catch (error) {
-            setQrPhase("idle");
+            setQrPhase('idle');
             Toast.warn((error as Error).message);
         }
     }, [pollQr]);
 
     const cancelQr = useCallback(() => {
         stopPolling();
-        setQrPhase("idle");
+        setQrPhase('idle');
     }, [stopPolling]);
 
     const stopWxPoll = useCallback(() => {
@@ -288,7 +333,7 @@ export default function KugouLiteAccount() {
                 const state = await wxQrPoll(uuid);
                 if (state.code === 405 && state.wxCode) {
                     stopWxPoll();
-                    setWxPhase("loading");
+                    setWxPhase('loading');
                     try {
                         const result = await wxLogin(state.wxCode);
                         await finishLogin(result.token, result.userid, {
@@ -298,21 +343,21 @@ export default function KugouLiteAccount() {
                     } catch (error) {
                         Toast.warn((error as Error).message);
                     } finally {
-                        setWxPhase("idle");
+                        setWxPhase('idle');
                     }
                     return;
                 }
                 if (state.code === 402) {
-                    setWxPhase("expired");
+                    setWxPhase('expired');
                     stopWxPoll();
                     return;
                 }
-                setWxPhase(state.code === 404 ? "scan-confirm" : "waiting");
+                setWxPhase(state.code === 404 ? 'scan-confirm' : 'waiting');
             } catch {
                 // 长轮询偶尔超时，继续下一轮
             }
             if (Date.now() - wxStartedAt.current > QR_TIMEOUT) {
-                setWxPhase("expired");
+                setWxPhase('expired');
                 stopWxPoll();
                 return;
             }
@@ -322,22 +367,22 @@ export default function KugouLiteAccount() {
     );
 
     const startWxLogin = useCallback(async () => {
-        setWxPhase("loading");
+        setWxPhase('loading');
         try {
             const { uuid, content } = await wxQrCreate();
             setWxContent(content);
             wxStartedAt.current = Date.now();
-            setWxPhase("waiting");
+            setWxPhase('waiting');
             pollWx(uuid);
         } catch (error) {
-            setWxPhase("idle");
+            setWxPhase('idle');
             Toast.warn((error as Error).message);
         }
     }, [pollWx]);
 
     const cancelWx = useCallback(() => {
         stopWxPoll();
-        setWxPhase("idle");
+        setWxPhase('idle');
     }, [stopWxPoll]);
 
     useEffect(() => {
@@ -380,22 +425,28 @@ export default function KugouLiteAccount() {
             const record = await dailyCheckIn(true);
             setCheckInRecord(record);
             if (record.ok) {
-                Toast.success(t("kugouLite.checkInDone", { msg: record.message }));
-            } else if (/51002|没同步/.test(record.message ?? "")) {
+                Toast.success(
+                    t('kugouLite.checkInDone', { msg: record.message }),
+                );
+            } else if (/51002|没同步/.test(record.message ?? '')) {
                 // 51002 = 服务端认为请求与登录设备不是同一台：不是「没登录」，是「推过去的那套设备号不对」
                 sessionLog.record(
-                    "auth",
-                    `签到失败 · 原因=登录态没送达插件或设备号与登录时不一致（51002） · 插件原文=${record.message ?? ""} · 修法=账号页点「同步登录态」→ 重启 App → 重新扫码`,
+                    'auth',
+                    `签到失败 · 原因=登录态没送达插件或设备号与登录时不一致（51002） · 插件原文=${
+                        record.message ?? ''
+                    } · 修法=账号页点「同步登录态」→ 重启 App → 重新扫码`,
                 );
                 Toast.warn(
-                    "签到失败：登录态没送到插件，或插件用的设备号与登录时不一致（51002）。请点「同步登录态」，重启 App 后再签；仍不行就把音源插件更新到 3.4.2（会用 token 补 userid），再不行重新扫码",
+                    '签到失败：登录态没送到插件，或插件用的设备号与登录时不一致（51002）。请点「同步登录态」，重启 App 后再签；仍不行就把音源插件更新到 3.4.2（会用 token 补 userid），再不行重新扫码',
                 );
             } else {
                 sessionLog.record(
-                    "auth",
-                    `签到失败 · 插件原文=${record.message ?? "无"} · 修法=稍后重试；连续失败请在日志页导出`,
+                    'auth',
+                    `签到失败 · 插件原文=${
+                        record.message ?? '无'
+                    } · 修法=稍后重试；连续失败请在日志页导出`,
                 );
-                Toast.warn(record.message || t("kugouLite.checkInFail"));
+                Toast.warn(record.message || t('kugouLite.checkInFail'));
             }
         } catch (error) {
             Toast.warn((error as Error).message);
@@ -409,30 +460,36 @@ export default function KugouLiteAccount() {
         pushCookieToPlugin();
         setCookie(null);
         setAccount(null);
-        Toast.success(t("kugouLite.logoutDone"));
+        Toast.success(t('kugouLite.logoutDone'));
     }, [t]);
 
     const loggedIn = Boolean(cookie?.token);
     const expireText = account?.vipEndTime
         ? new Date(account.vipEndTime * 1000).toLocaleDateString()
-        : t("kugouLite.vipUnknown");
+        : t('kugouLite.vipUnknown');
 
     return (
         <VerticalSafeAreaView>
             <StatusBar />
             <ConceptBackground />
-            <AppBar>{t("kugouLite.title")}</AppBar>
+            <AppBar>{t('kugouLite.title')}</AppBar>
             <ScrollView
                 contentContainerStyle={styles.content}
                 showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled">
+                keyboardShouldPersistTaps="handled"
+            >
                 {/* 状态卡 */}
-                <View style={[styles.card, { backgroundColor: palette.surfaceGlass }]}>
+                <View
+                    style={[
+                        styles.card,
+                        { backgroundColor: palette.surfaceGlass },
+                    ]}
+                >
                     <View style={styles.cardHeader}>
                         <ThemeText style={styles.cardTitle}>
                             {loggedIn
-                                ? account?.nickname || t("kugouLite.loggedIn")
-                                : t("kugouLite.notLoggedIn")}
+                                ? account?.nickname || t('kugouLite.loggedIn')
+                                : t('kugouLite.notLoggedIn')}
                         </ThemeText>
                         <View
                             style={[
@@ -442,58 +499,91 @@ export default function KugouLiteAccount() {
                                         ? palette.accentSoft
                                         : palette.surface,
                                 },
-                            ]}>
+                            ]}
+                        >
                             <ThemeText style={styles.badgeText}>
-                                {loggedIn ? t("kugouLite.badgeOk") : t("kugouLite.badgeIdle")}
+                                {loggedIn
+                                    ? t('kugouLite.badgeOk')
+                                    : t('kugouLite.badgeIdle')}
                             </ThemeText>
                         </View>
                     </View>
-                    <ThemeText style={[styles.cardLine, { color: palette.textSecondary }]}>
-                        {t("kugouLite.vipLine", { text: expireText })}
+                    <ThemeText
+                        style={[
+                            styles.cardLine,
+                            { color: palette.textSecondary },
+                        ]}
+                    >
+                        {t('kugouLite.vipLine', { text: expireText })}
                     </ThemeText>
-                                         {checkInRecord ? (
-                        <ThemeText style={[styles.cardLine, { color: palette.textSecondary }]}>
-                            {t("kugouLite.lastCheckIn", {
+                    {checkInRecord ? (
+                        <ThemeText
+                            style={[
+                                styles.cardLine,
+                                { color: palette.textSecondary },
+                            ]}
+                        >
+                            {t('kugouLite.lastCheckIn', {
                                 date: checkInRecord.date,
-                                msg: checkInRecord.message || "—",
+                                msg: checkInRecord.message || '—',
                             })}
                         </ThemeText>
                     ) : null}
-                               <View style={styles.row}>
-                        <Pressable hitSlop={8}
+                    <View style={styles.row}>
+                        <Pressable
+                            hitSlop={8}
                             disabled={checking}
                             onPress={handleCheckIn}
-                            style={[styles.secondaryBtn, { borderColor: palette.divider }]}>
+                            style={[
+                                styles.secondaryBtn,
+                                { borderColor: palette.divider },
+                            ]}
+                        >
                             {checking ? (
-                                <ActivityIndicator size="small" color={palette.accent} />
+                                <ActivityIndicator
+                                    size="small"
+                                    color={palette.accent}
+                                />
                             ) : (
                                 <ThemeText style={styles.secondaryText}>
-                                    {t("kugouLite.checkIn")}
+                                    {t('kugouLite.checkIn')}
                                 </ThemeText>
                             )}
                         </Pressable>
                         {loggedIn ? (
-                            <Pressable hitSlop={8}
+                            <Pressable
+                                hitSlop={8}
                                 onPress={handleSyncAuth}
-                                style={[styles.secondaryBtn, { borderColor: palette.divider }]}>
+                                style={[
+                                    styles.secondaryBtn,
+                                    { borderColor: palette.divider },
+                                ]}
+                            >
                                 <ThemeText style={styles.secondaryText}>
                                     同步登录态
                                 </ThemeText>
                             </Pressable>
                         ) : null}
                         {loggedIn ? (
-                            <Pressable hitSlop={8}
+                            <Pressable
+                                hitSlop={8}
                                 onPress={handleLogout}
-                                style={[styles.secondaryBtn, { borderColor: palette.divider }]}>
+                                style={[
+                                    styles.secondaryBtn,
+                                    { borderColor: palette.divider },
+                                ]}
+                            >
                                 <ThemeText style={styles.secondaryText}>
-                                    {t("kugouLite.logout")}
+                                    {t('kugouLite.logout')}
                                 </ThemeText>
                             </Pressable>
                         ) : null}
                     </View>
                     {/* 同平台装了多份插件时，让用户决定这份登录态还给谁 */}
                     <AccountLinkPanel
-                        platform={resolveInstalledPlatform() ?? EXTENSION_PLATFORM}
+                        platform={
+                            resolveInstalledPlatform() ?? EXTENSION_PLATFORM
+                        }
                         onChanged={() => {
                             pushCookieToPlugin();
                         }}
@@ -503,25 +593,40 @@ export default function KugouLiteAccount() {
                 {!loggedIn ? (
                     <>
                         {/* 扫码登录 */}
-                        <View style={[styles.card, { backgroundColor: palette.surfaceGlass }]}>
+                        <View
+                            style={[
+                                styles.card,
+                                { backgroundColor: palette.surfaceGlass },
+                            ]}
+                        >
                             <ThemeText style={styles.sectionTitle}>
-                                {t("kugouLite.qrTitle")}
+                                {t('kugouLite.qrTitle')}
                             </ThemeText>
-                            {qrPhase === "idle" || qrPhase === "expired" ? (
-                                <Pressable hitSlop={8}
+                            {qrPhase === 'idle' || qrPhase === 'expired' ? (
+                                <Pressable
+                                    hitSlop={8}
                                     onPress={startQrLogin}
-                                    style={[styles.primaryBtn, { backgroundColor: palette.accent }]}>
+                                    style={[
+                                        styles.primaryBtn,
+                                        { backgroundColor: palette.accent },
+                                    ]}
+                                >
                                     <ThemeText style={styles.primaryText}>
-                                        {qrPhase === "expired"
-                                            ? t("kugouLite.qrRefresh")
-                                            : t("kugouLite.qrStart")}
+                                        {qrPhase === 'expired'
+                                            ? t('kugouLite.qrRefresh')
+                                            : t('kugouLite.qrStart')}
                                     </ThemeText>
                                 </Pressable>
                             ) : null}
-                            {qrPhase === "loading" ? (
-                                <ActivityIndicator size="small" color={palette.accent} />
+                            {qrPhase === 'loading' ? (
+                                <ActivityIndicator
+                                    size="small"
+                                    color={palette.accent}
+                                />
                             ) : null}
-                            {qrPhase !== "idle" && qrPhase !== "loading" && qrPhase !== "expired" ? (
+                            {qrPhase !== 'idle' &&
+                            qrPhase !== 'loading' &&
+                            qrPhase !== 'expired' ? (
                                 <View style={styles.qrBox}>
                                     <PluginLoginQr
                                         content={qrContent}
@@ -529,71 +634,120 @@ export default function KugouLiteAccount() {
                                         size={Math.min(220, rpx(420))}
                                         color={palette.text}
                                     />
-                                    <ThemeText style={[styles.qrHint, { color: palette.textSecondary }]}>
-                                        {qrPhase === "scan-confirm"
-                                            ? t("kugouLite.qrConfirm")
-                                            : t("kugouLite.qrScan")}
+                                    <ThemeText
+                                        style={[
+                                            styles.qrHint,
+                                            { color: palette.textSecondary },
+                                        ]}
+                                    >
+                                        {qrPhase === 'scan-confirm'
+                                            ? t('kugouLite.qrConfirm')
+                                            : t('kugouLite.qrScan')}
                                     </ThemeText>
                                     <Pressable hitSlop={8} onPress={cancelQr}>
-                                        <ThemeText style={[styles.linkText, { color: palette.accent }]}>
-                                            {t("kugouLite.cancel")}
+                                        <ThemeText
+                                            style={[
+                                                styles.linkText,
+                                                { color: palette.accent },
+                                            ]}
+                                        >
+                                            {t('kugouLite.cancel')}
                                         </ThemeText>
                                     </Pressable>
                                 </View>
                             ) : null}
-                            {qrPhase === "expired" ? (
-                                <ThemeText style={[styles.cardLine, { color: palette.textSecondary }]}>
-                                    {t("kugouLite.qrExpired")}
+                            {qrPhase === 'expired' ? (
+                                <ThemeText
+                                    style={[
+                                        styles.cardLine,
+                                        { color: palette.textSecondary },
+                                    ]}
+                                >
+                                    {t('kugouLite.qrExpired')}
                                 </ThemeText>
                             ) : null}
                         </View>
 
                         {/* 微信扫码登录 */}
-                        <View style={[styles.card, { backgroundColor: palette.surfaceGlass }]}>
+                        <View
+                            style={[
+                                styles.card,
+                                { backgroundColor: palette.surfaceGlass },
+                            ]}
+                        >
                             <ThemeText style={styles.sectionTitle}>
-                                {t("kugouLite.wxTitle")}
+                                {t('kugouLite.wxTitle')}
                             </ThemeText>
-                            {wxPhase === "idle" || wxPhase === "expired" ? (
-                                <Pressable hitSlop={8}
+                            {wxPhase === 'idle' || wxPhase === 'expired' ? (
+                                <Pressable
+                                    hitSlop={8}
                                     onPress={startWxLogin}
-                                    style={[styles.primaryBtn, { backgroundColor: palette.accent }]}>
+                                    style={[
+                                        styles.primaryBtn,
+                                        { backgroundColor: palette.accent },
+                                    ]}
+                                >
                                     <ThemeText style={styles.primaryText}>
-                                        {wxPhase === "expired"
-                                            ? t("kugouLite.wxRefresh")
-                                            : t("kugouLite.wxStart")}
+                                        {wxPhase === 'expired'
+                                            ? t('kugouLite.wxRefresh')
+                                            : t('kugouLite.wxStart')}
                                     </ThemeText>
                                 </Pressable>
                             ) : null}
-                            {wxPhase === "loading" ? (
-                                <ActivityIndicator size="small" color={palette.accent} />
+                            {wxPhase === 'loading' ? (
+                                <ActivityIndicator
+                                    size="small"
+                                    color={palette.accent}
+                                />
                             ) : null}
-                            {wxPhase !== "idle" && wxPhase !== "loading" && wxPhase !== "expired" ? (
+                            {wxPhase !== 'idle' &&
+                            wxPhase !== 'loading' &&
+                            wxPhase !== 'expired' ? (
                                 <View style={styles.qrBox}>
-                                    <PluginLoginQr content={wxContent} size={Math.min(220, rpx(420))} />
-                                    <ThemeText style={[styles.qrHint, { color: palette.textSecondary }]}>
-                                        {wxPhase === "scan-confirm"
-                                            ? t("kugouLite.wxConfirm")
-                                            : t("kugouLite.wxScan")}
+                                    <PluginLoginQr
+                                        content={wxContent}
+                                        size={Math.min(220, rpx(420))}
+                                    />
+                                    <ThemeText
+                                        style={[
+                                            styles.qrHint,
+                                            { color: palette.textSecondary },
+                                        ]}
+                                    >
+                                        {wxPhase === 'scan-confirm'
+                                            ? t('kugouLite.wxConfirm')
+                                            : t('kugouLite.wxScan')}
                                     </ThemeText>
                                     <Pressable hitSlop={8} onPress={cancelWx}>
-                                        <ThemeText style={[styles.linkText, { color: palette.accent }]}>
-                                            {t("kugouLite.cancel")}
+                                        <ThemeText
+                                            style={[
+                                                styles.linkText,
+                                                { color: palette.accent },
+                                            ]}
+                                        >
+                                            {t('kugouLite.cancel')}
                                         </ThemeText>
                                     </Pressable>
                                 </View>
                             ) : null}
-                            {wxPhase === "expired" ? (
-                                <ThemeText style={[styles.cardLine, { color: palette.textSecondary }]}>
-                                    {t("kugouLite.wxExpired")}
+                            {wxPhase === 'expired' ? (
+                                <ThemeText
+                                    style={[
+                                        styles.cardLine,
+                                        { color: palette.textSecondary },
+                                    ]}
+                                >
+                                    {t('kugouLite.wxExpired')}
                                 </ThemeText>
                             ) : null}
                         </View>
-
                     </>
                 ) : null}
 
-                <ThemeText style={[styles.footer, { color: palette.textTertiary }]}>
-                    {t("kugouLite.footer")}
+                <ThemeText
+                    style={[styles.footer, { color: palette.textTertiary }]}
+                >
+                    {t('kugouLite.footer')}
                 </ThemeText>
             </ScrollView>
         </VerticalSafeAreaView>
@@ -606,9 +760,9 @@ const styles = responsiveStyles(() =>
             paddingHorizontal: rpx(32),
             paddingBottom: rpx(60),
             gap: rpx(24),
-            maxWidth: 900,
-            width: "100%",
-            alignSelf: "center",
+            maxWidth: MAX_CONTENT_WIDTH,
+            width: '100%',
+            alignSelf: 'center',
         },
         card: {
             borderRadius: rpx(28),
@@ -616,13 +770,13 @@ const styles = responsiveStyles(() =>
             gap: rpx(16),
         },
         cardHeader: {
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
         },
         cardTitle: {
             fontSize: rpx(34),
-            fontWeight: "600",
+            fontWeight: '600',
         },
         badge: {
             paddingHorizontal: rpx(16),
@@ -638,37 +792,37 @@ const styles = responsiveStyles(() =>
         },
         sectionTitle: {
             fontSize: rpx(30),
-            fontWeight: "600",
+            fontWeight: '600',
         },
         row: {
-            flexDirection: "row",
-            alignItems: "center",
+            flexDirection: 'row',
+            alignItems: 'center',
             gap: rpx(16),
         },
         primaryBtn: {
             height: rpx(84),
             borderRadius: rpx(20),
-            alignItems: "center",
-            justifyContent: "center",
+            alignItems: 'center',
+            justifyContent: 'center',
         },
         primaryText: {
-            color: "#FFFFFF",
+            color: '#FFFFFF',
             fontSize: rpx(28),
-            fontWeight: "600",
+            fontWeight: '600',
         },
         secondaryBtn: {
             flex: 1,
             height: rpx(76),
             borderRadius: rpx(18),
             borderWidth: StyleSheet.hairlineWidth,
-            alignItems: "center",
-            justifyContent: "center",
+            alignItems: 'center',
+            justifyContent: 'center',
         },
         secondaryText: {
             fontSize: rpx(26),
         },
         qrBox: {
-            alignItems: "center",
+            alignItems: 'center',
             gap: rpx(16),
         },
         qrHint: {

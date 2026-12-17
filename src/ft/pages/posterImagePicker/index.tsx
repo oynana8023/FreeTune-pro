@@ -4,40 +4,43 @@
  * 自动拉当前歌手的写真/专辑封面/头像（网易云有 1v1 写真，其它源是头像兜底），
  * 点一张即写回海报草稿并返回。用户不需要自己搜索。
  */
-import AppBar from "@ft/base/appBar";
-import ConceptBackground from "@ft/base/conceptBackground";
-import FastImage from "@ft/base/fastImage";
-import StatusBar from "@ft/base/statusBar";
-import ThemeText from "@ft/base/themeText";
-import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
-import { getArtistImages } from "@ft/core/artistImages";
-import { writePosterDraft, songKeyOf } from "@ft/core/posterDraft";
-import { useI18N } from "@ft/i18n";
-import { useParams } from "@ft/router";
-import { useConceptPalette } from "@ft/tokens/conceptTokens";
-import globalStyle from "@ft/tokens/globalStyle";
-import rpx, { responsiveStyles } from "@ft/utils/rpx";
-import { useNavigation } from "@react-navigation/native";
-import React, { useEffect, useState } from "react";
+import AppBar from '@ft/base/appBar';
+import ConceptBackground from '@ft/base/conceptBackground';
+import FastImage from '@ft/base/fastImage';
+import StatusBar from '@ft/base/statusBar';
+import ThemeText from '@ft/base/themeText';
+import VerticalSafeAreaView from '@ft/base/verticalSafeAreaView';
+import { getArtistImages } from '@ft/core/artistImages';
+import { writePosterDraft, songKeyOf } from '@ft/core/posterDraft';
+import { useI18N } from '@ft/i18n';
+import { useParams } from '@ft/router';
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
+import globalStyle from '@ft/tokens/globalStyle';
+import { MAX_CONTENT_WIDTH } from '@ft/tokens/uiTokens';
+import rpx, { responsiveStyles } from '@ft/utils/rpx';
+import { useNavigation } from '@react-navigation/native';
+import React, { useEffect, useState } from 'react';
 import {
     ActivityIndicator,
     Pressable,
     ScrollView,
     StyleSheet,
     View,
-} from "react-native";
+} from 'react-native';
 
 export default function PosterImagePicker() {
-    const { musicItem } = useParams<"poster-image">();
+    const { musicItem } = useParams<'poster-image'>();
     const navigation = useNavigation<any>();
     const { t } = useI18N();
     const palette = useConceptPalette();
-    const [images, setImages] = useState<import("@ft/core/artistImages").IArtistImage[]>([]);
+    const [images, setImages] = useState<
+        import('@ft/core/artistImages').IArtistImage[]
+    >([]);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
         let alive = true;
-        getArtistImages(String(musicItem?.artist ?? ""))
+        getArtistImages(String(musicItem?.artist ?? ''))
             .then(list => {
                 if (alive) setImages(list);
             })
@@ -58,27 +61,32 @@ export default function PosterImagePicker() {
         <VerticalSafeAreaView style={globalStyle.fwflex1}>
             <ConceptBackground />
             <StatusBar />
-            <AppBar>{t("posterImage.title")}</AppBar>
+            <AppBar>{t('posterImage.title')}</AppBar>
 
             {loading ? (
                 <View style={styles.empty}>
                     <ActivityIndicator color={palette.accent} />
-                    <ThemeText style={styles.tip}>{t("posterImage.loading")}</ThemeText>
+                    <ThemeText style={styles.tip}>
+                        {t('posterImage.loading')}
+                    </ThemeText>
                 </View>
             ) : images.length ? (
                 <ScrollView contentContainerStyle={styles.grid}>
                     {images.map(image => (
-                        <Pressable hitSlop={8}
+                        <Pressable
+                            hitSlop={8}
                             key={image.id}
                             onPress={() => pick(image.url)}
-                            style={styles.cell}>
+                            style={styles.cell}
+                        >
                             <FastImage
                                 style={styles.thumb}
                                 source={image.url}
                             />
                             <ThemeText
                                 numberOfLines={1}
-                                style={styles.cellText}>
+                                style={styles.cellText}
+                            >
                                 {image.title ??
                                     t(`posterImage.kind.${image.kind}`)}
                             </ThemeText>
@@ -88,7 +96,7 @@ export default function PosterImagePicker() {
             ) : (
                 <View style={styles.empty}>
                     <ThemeText style={styles.tip}>
-                        {t("posterImage.empty")}
+                        {t('posterImage.empty')}
                     </ThemeText>
                 </View>
             )}
@@ -99,15 +107,23 @@ export default function PosterImagePicker() {
 const styles = responsiveStyles(() =>
     StyleSheet.create({
         grid: {
-            flexDirection: "row",
-            flexWrap: "wrap",
+            flexDirection: 'row',
+            flexWrap: 'wrap',
             paddingHorizontal: rpx(12),
             paddingBottom: rpx(48),
+            width: '100%',
+            maxWidth: MAX_CONTENT_WIDTH,
+            alignSelf: 'center',
         },
-        cell: { width: "33.33%", padding: rpx(8) },
-        thumb: { width: "100%", aspectRatio: 1, borderRadius: rpx(12) },
+        cell: { width: '33.33%', padding: rpx(8) },
+        thumb: { width: '100%', aspectRatio: 1, borderRadius: rpx(12) },
         cellText: { marginTop: rpx(6), fontSize: rpx(18), opacity: 0.7 },
-        empty: { flex: 1, alignItems: "center", justifyContent: "center" },
-        tip: { marginTop: rpx(16), opacity: 0.7, paddingHorizontal: rpx(40), textAlign: "center" },
+        empty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+        tip: {
+            marginTop: rpx(16),
+            opacity: 0.7,
+            paddingHorizontal: rpx(40),
+            textAlign: 'center',
+        },
     }),
 );

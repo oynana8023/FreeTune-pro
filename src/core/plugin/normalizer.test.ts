@@ -73,15 +73,15 @@ describe('getRecommendPlaylistTags 归一化', () => {
 });
 
 describe('normalizeMediaItem 归一化', () => {
-    it('旧拼写 createAt → 补 canonical createdAt，且保留旧键', () => {
+    it('旧拼写 createAt → 补 canonical createdAt，产出不保留旧键', () => {
         const result = normalizeMediaItem({ id: 'a', createAt: 111 }, 'p');
 
         expect(result).toEqual({
             id: 'a',
             platform: 'p',
             createdAt: 111,
-            createAt: 111,
         });
+        expect(result).not.toHaveProperty('createAt');
     });
 
     it('已有合法 createdAt → 不被 createAt 覆盖', () => {

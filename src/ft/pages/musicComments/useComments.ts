@@ -12,7 +12,7 @@ import type { Comment, PaginationResponse } from '@/types';
 
 const commentsAtom = atom<{
     mediaItem: ICommon.IMediaBase | null;
-    comments: IMedia.IComment[];
+    comments: Comment[];
     page: number;
     state: RequestStateCode;
 }>({
@@ -43,7 +43,7 @@ export default function useComments(mediaItem: ICommon.IMediaBase) {
         let { comments, page, state } = currentCommentsInfo;
 
         let nextPage = page;
-        let nextComments: IMedia.IComment[] = [];
+        let nextComments: Comment[] = [];
 
         // 如果不是同一首歌，就重置评论
         if (!isSameMediaItem(mediaItem, currentCommentsInfo.mediaItem)) {

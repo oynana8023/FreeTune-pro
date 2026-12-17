@@ -406,12 +406,12 @@ describe('decodeLegacyStarred', () => {
         expect(starred[0]!.id).toBe('7');
     });
 
-    it('旧拼写 createAt → 补 canonical createdAt 且保留旧键', () => {
+    it('旧拼写 createAt → 补 canonical createdAt，产出不保留旧键', () => {
         const starred = decodeLegacyStarred([
             { platform: 'p', id: 's1', createAt: 111 },
         ]) as unknown as { createdAt?: number; createAt?: number }[];
         expect(starred[0]!.createdAt).toBe(111);
-        expect(starred[0]!.createAt).toBe(111);
+        expect(starred[0]!).not.toHaveProperty('createAt');
     });
 
     it('缺 platform 或 id 的项丢弃', () => {

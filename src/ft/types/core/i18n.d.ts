@@ -376,7 +376,7 @@ export interface ILanguageData {
     'toast.partialPluginUpdateFailed': string; // 部分插件更新失败
     'toast.noSubscription': string; // 没有订阅
     'toast.subscriptionInvalid': string; // 订阅无效
-    'toast.subscriptionHaveToEndWithJs': string; // 订阅必须以.js结尾
+    'toast.subscriptionHaveToEndWithJs': string; // 订阅地址：仓库地址或 .js/.json 清单
     'toast.unknownError': string; // 未知错误
 
     // 主题设置相关
@@ -1361,6 +1361,7 @@ export interface ILanguageData {
     'repeat.shuffle': string;
 
     'pluginSetting.subscribe.add': string;
+    'pluginSetting.subscribe.urlPlaceholder': string;
 
     'recommendSheet.refreshing': string;
 

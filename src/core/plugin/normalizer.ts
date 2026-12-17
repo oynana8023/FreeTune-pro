@@ -41,7 +41,8 @@ export function normalizeMediaItem<T extends object>(
     if (isFiniteNumber(rest.id)) {
         rest.id = String(rest.id);
     }
-    // 歌单旧拼写 createAt → canonical createdAt；保留旧键（要落盘 / 进备份继续喂桌面端）
+    // 旧拼写 createAt → canonical createdAt；归一时只读兜底，产出快照只留 createdAt，
+    // 内部模型 / 落盘 / 备份不再冗余携带旧键（入站兜底在本函数读取旧键完成）
     if (!isFiniteNumber(rest.createdAt)) {
         if (isFiniteNumber(rest.createAt)) {
             rest.createdAt = rest.createAt;
@@ -49,6 +50,7 @@ export function normalizeMediaItem<T extends object>(
             delete rest.createdAt;
         }
     }
+    delete rest.createAt;
     return { ...rest, platform } as T & { platform: string };
 }
 
@@ -154,7 +156,7 @@ function normalizeTimestamp(raw: unknown): number | undefined {
 
 /**
  * 归一单条评论：插件返回不可信，逐字段校验类型并产出自有快照（不持有插件对象引用）
- * `createAt` 是 wire 旧拼写，内部统一读 `createdAt`；两者都保留以兼容既有插件生态
+ * `createAt` 是 wire 旧拼写，入站只读兜底，内部快照统一用 `createdAt`，不再冗余回写旧键
  * withReplies=false 时丢弃更深层回复——UI 只平铺一层，深层嵌套在边界裁掉，同时防自引用成环
  */
 function normalizeComment(raw: unknown, withReplies: boolean): Comment | null {
@@ -196,7 +198,6 @@ function normalizeComment(raw: unknown, withReplies: boolean): Comment | null {
         comment: text,
         like,
         createdAt,
-        createAt: createdAt,
         location,
         replies: withReplies
             ? normalizeComments(source.replies, false)

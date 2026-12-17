@@ -1,5 +1,8 @@
-import { sessionLog } from "@/core/sessionLog";
-import { fetchTextWithMirrors, githubMirrorCandidates } from "@/ft/extensions/githubMirror";
+import { sessionLog } from '@/core/sessionLog';
+import {
+    fetchTextWithMirrors,
+    githubMirrorCandidates,
+} from '@/ft/extensions/githubMirror';
 
 /**
  * 扩展包元信息（仅用于界面展示与能力声明，主程序不内置任何源码/凭据）
@@ -31,7 +34,7 @@ interface IExtensionManifestEntry {
     file?: string;
     url?: string;
     abilities?: string[];
-    accountRoute?: ExtensionPackage["accountRoute"];
+    accountRoute?: ExtensionPackage['accountRoute'];
     vendors?: VendorDeclaration[];
     sha256?: string;
 }
@@ -72,28 +75,68 @@ export const EXTENSION_PACKAGES: ExtensionPackage[] = [
         platform: 'kugou-lite',
         name: '夏风Pro',
         desc: '一个包带全部：播放酷狗优先、网易云兜底；榜单/新碟/推荐歌单可在酷狗、网易云、QQ 三平台间切换，评论、MV、歌手写真都在这里。',
-        abilities: ['播放（酷狗→网易云）', '评论源', 'MV', '三平台榜单/新碟/歌单', '歌手写真', '歌词', '签到'],
+        abilities: [
+            '播放（酷狗→网易云）',
+            '评论源',
+            'MV',
+            '三平台榜单/新碟/歌单',
+            '歌手写真',
+            '歌词',
+            '签到',
+        ],
         vendors: [
             {
                 id: 'kugou',
                 name: '酷狗概念版',
                 priority: 1,
-                abilities: { search: 1, play: 1, lyric: 1, comment: 1, mv: 1, rank: 1, sheet: 1, album: 1, artist: 1, login: 'qr' },
+                abilities: {
+                    search: 1,
+                    play: 1,
+                    lyric: 1,
+                    comment: 1,
+                    mv: 1,
+                    rank: 1,
+                    sheet: 1,
+                    album: 1,
+                    artist: 1,
+                    login: 'qr',
+                },
             },
             {
                 id: 'netease',
                 name: '网易云',
                 priority: 2,
-                abilities: { search: 1, play: 1, lyric: 1, comment: 1, mv: 1, rank: 1, sheet: 1, album: 1, artist: 1, login: 'cookie' },
+                abilities: {
+                    search: 1,
+                    play: 1,
+                    lyric: 1,
+                    comment: 1,
+                    mv: 1,
+                    rank: 1,
+                    sheet: 1,
+                    album: 1,
+                    artist: 1,
+                    login: 'cookie',
+                },
             },
             {
                 id: 'qq',
                 name: 'QQ音乐',
                 priority: 3,
-                abilities: { search: 1, play: 0, lyric: 0, comment: 0, mv: 0, rank: 1, sheet: 1, album: 1, artist: 0 },
+                abilities: {
+                    search: 1,
+                    play: 0,
+                    lyric: 0,
+                    comment: 0,
+                    mv: 0,
+                    rank: 1,
+                    sheet: 1,
+                    album: 1,
+                    artist: 0,
+                },
             },
         ],
-        version: "3.4.1",
+        version: '3.4.1',
         accountRoute: 'kugou-account',
     },
 ];
@@ -110,22 +153,37 @@ export interface RemotePackage extends ExtensionPackage {
  * 早前这里读 parts[4]，导致「指定分支的仓库地址」永远被当成 main
  * （音源独立在 sources 分支后必须修，否则订阅 /tree/sources 会去 main 找清单）。
  */
-export function gitHubRepoToRaw(path: string): { owner: string; repo: string; branch: string } | null {
-    const cleaned = path.replace(/https?:\/\//, '').replace(/\.git$/, '').replace(/\/tree\//, '/');
+export function gitHubRepoToRaw(
+    path: string,
+): { owner: string; repo: string; branch: string } | null {
+    const cleaned = path
+        .replace(/https?:\/\//, '')
+        .replace(/\.git$/, '')
+        .replace(/\/tree\//, '/');
     const parts = cleaned.split('/');
     if (parts[0] !== 'github.com' && parts[0] !== 'raw.githubusercontent.com') {
         return null;
     }
     if (parts[0] === 'raw.githubusercontent.com') {
         if (parts.length < 4) return null;
-        return { owner: parts[1] ?? '', repo: parts[2] ?? '', branch: parts[3] ?? 'main' };
+        return {
+            owner: parts[1] ?? '',
+            repo: parts[2] ?? '',
+            branch: parts[3] ?? 'main',
+        };
     }
     if (parts.length < 3) return null;
-    return { owner: parts[1] ?? '', repo: parts[2] ?? '', branch: parts[3] || 'main' };
+    return {
+        owner: parts[1] ?? '',
+        repo: parts[2] ?? '',
+        branch: parts[3] || 'main',
+    };
 }
 
 /** Gitee 仓库地址 → 原始文件地址（https://gitee.com/o/r、/tree/branch） */
-function giteeRepoToRaw(path: string): { owner: string; repo: string; branch: string } | null {
+function giteeRepoToRaw(
+    path: string,
+): { owner: string; repo: string; branch: string } | null {
     const cleaned = path.replace(/https?:\/\//, '').replace(/\.git$/, '');
     const parts = cleaned.split('/');
     if (parts[0] !== 'gitee.com' || parts.length < 3) {
@@ -140,23 +198,30 @@ function giteeRepoToRaw(path: string): { owner: string; repo: string; branch: st
 }
 
 /** 在线仓库导入：读仓库里的 plugins/manifest.json（找不到再试根目录 manifest.json） */
-export async function resolveRepoManifest(url: string): Promise<RemotePackage[]> {
+export async function resolveRepoManifest(
+    url: string,
+): Promise<RemotePackage[]> {
     const trimmed = url.trim();
     const gitee = giteeRepoToRaw(trimmed);
     const repo = gitee ? null : gitHubRepoToRaw(trimmed);
     if (!gitee && !repo) {
         return [];
     }
-    const owner = (gitee ?? repo)?.owner ?? "";
-    const name = (gitee ?? repo)?.repo ?? "";
+    const owner = (gitee ?? repo)?.owner ?? '';
+    const name = (gitee ?? repo)?.repo ?? '';
+    // 未显式指定分支时，除默认分支外再试 sources：本仓库音源独立在 sources 分支，
+    // 用户贴裸仓库地址（不带 /tree/sources）也能直接订阅到。
     const branchNames = gitee
-        ? [gitee.branch || "master", "master", "main"]
-        : [repo?.branch || "main"];
+        ? [gitee.branch || 'master', 'master', 'main', 'sources']
+        : [repo?.branch || 'main', 'sources'];
     const base = (branch: string, file: string): string =>
         gitee
             ? `https://gitee.com/${owner}/${name}/raw/${branch}/${file}`
             : `https://raw.githubusercontent.com/${owner}/${name}/${branch}/${file}`;
-    const paths = [["plugins/manifest.json", "plugins/"], ["manifest.json", ""]] as const;
+    const paths = [
+        ['plugins/manifest.json', 'plugins/'],
+        ['manifest.json', ''],
+    ] as const;
     for (const branch of branchNames) {
         for (const [file, dir] of paths) {
             const canonical = base(branch, file);
@@ -173,23 +238,37 @@ export async function resolveRepoManifest(url: string): Promise<RemotePackage[]>
             const list = Array.isArray(json?.packages) ? json.packages : [];
             if (!list.length) continue;
             return list
-                .filter((item): item is IExtensionManifestEntry => Boolean(item && item.platform && item.version))
+                .filter((item): item is IExtensionManifestEntry =>
+                    Boolean(item && item.platform && item.version),
+                )
                 .map(item => {
-                    const pluginFile = String(item.file || `${item.platform}.js`);
+                    const pluginFile = String(
+                        item.file || `${item.platform}.js`,
+                    );
                     const canonicalFile = base(branch, `${dir}${pluginFile}`);
                     return {
                         id: String(item.id || item.platform),
                         platform: String(item.platform),
                         name: String(item.name || item.platform),
-                        desc: String(item.desc || ""),
-                        abilities: Array.isArray(item.abilities) ? item.abilities : [],
+                        desc: String(item.desc || ''),
+                        abilities: Array.isArray(item.abilities)
+                            ? item.abilities
+                            : [],
                         version: String(item.version),
                         urls: gitee
                             ? [canonicalFile]
-                            : githubMirrorCandidates(canonicalFile, String(item.version)),
+                            : githubMirrorCandidates(
+                                  canonicalFile,
+                                  String(item.version),
+                              ),
                         accountRoute: item.accountRoute,
-                        vendors: Array.isArray(item.vendors) ? item.vendors : undefined,
-                        sha256: typeof item.sha256 === "string" ? item.sha256 : undefined,
+                        vendors: Array.isArray(item.vendors)
+                            ? item.vendors
+                            : undefined,
+                        sha256:
+                            typeof item.sha256 === 'string'
+                                ? item.sha256
+                                : undefined,
                         file: item.file,
                     };
                 });
@@ -199,7 +278,7 @@ export async function resolveRepoManifest(url: string): Promise<RemotePackage[]>
 }
 
 /** 最近一次仓库→清单解析失败的原因，给 UI 提示和日志用 */
-export let repoResolveError = "";
+export let repoResolveError = '';
 
 /**
  * 仓库地址 → 真正可用的清单地址：订阅框只收 .js/.json，仓库地址得先归一成 raw manifest。
@@ -208,8 +287,10 @@ export let repoResolveError = "";
  * 下载时再由 githubMirrorCandidates 展开成镜像组。国内直连 raw 会 Network Error，
  * 所以这里同时探测镜像，只要有一路通就认这个仓库可用。
  */
-export async function resolveRepoManifestUrl(url: string): Promise<string | null> {
-    repoResolveError = "";
+export async function resolveRepoManifestUrl(
+    url: string,
+): Promise<string | null> {
+    repoResolveError = '';
 
     const trimmed = url.trim();
     const gitee = giteeRepoToRaw(trimmed);
@@ -217,11 +298,13 @@ export async function resolveRepoManifestUrl(url: string): Promise<string | null
     if (!gitee && !repo) {
         return null;
     }
-    const owner = (gitee ?? repo)?.owner ?? "";
-    const name = (gitee ?? repo)?.repo ?? "";
+    const owner = (gitee ?? repo)?.owner ?? '';
+    const name = (gitee ?? repo)?.repo ?? '';
+    // 未显式指定分支时，除默认分支外再试 sources：本仓库音源独立在 sources 分支，
+    // 用户贴裸仓库地址（不带 /tree/sources）也能直接订阅到。
     const branchNames = gitee
-        ? [gitee.branch || "master", "master", "main"]
-        : [repo?.branch || "main"];
+        ? [gitee.branch || 'master', 'master', 'main', 'sources']
+        : [repo?.branch || 'main', 'sources'];
     const base = (branch: string, file: string): string =>
         gitee
             ? `https://gitee.com/${owner}/${name}/raw/${branch}/${file}`
@@ -229,7 +312,7 @@ export async function resolveRepoManifestUrl(url: string): Promise<string | null
 
     const failures: string[] = [];
     for (const branch of branchNames) {
-        for (const file of ["plugins/manifest.json", "manifest.json"]) {
+        for (const file of ['plugins/manifest.json', 'manifest.json']) {
             const canonical = base(branch, file);
             const hit = await fetchTextWithMirrors(canonical);
             if (!hit) {
@@ -237,29 +320,41 @@ export async function resolveRepoManifestUrl(url: string): Promise<string | null
                 continue;
             }
             try {
-                const json = JSON.parse(hit.text) as { packages?: unknown[]; plugins?: unknown[] };
+                const json = JSON.parse(hit.text) as {
+                    packages?: unknown[];
+                    plugins?: unknown[];
+                };
                 const list = Array.isArray(json?.packages)
                     ? json.packages
                     : Array.isArray(json?.plugins)
-                      ? json.plugins
-                      : [];
+                    ? json.plugins
+                    : [];
                 if (!list.length) {
                     failures.push(`${canonical} → 清单里没有 packages/plugins`);
                     continue;
                 }
                 sessionLog.action(
-                    "plugin",
-                    "订阅地址解析成功",
+                    'plugin',
+                    '订阅地址解析成功',
                     `${url} → ${canonical}（实际经 ${hit.url}）`,
                 );
                 return canonical;
             } catch (error) {
-                failures.push(`${hit.url} → ${String((error as Error)?.message ?? error)}`);
+                failures.push(
+                    `${hit.url} → ${String(
+                        (error as Error)?.message ?? error,
+                    )}`,
+                );
             }
         }
     }
-    repoResolveError = failures.join("；");
-    sessionLog.action("plugin", "订阅地址解析失败", `${url} · ${repoResolveError}`, "fail");
+    repoResolveError = failures.join('；');
+    sessionLog.action(
+        'plugin',
+        '订阅地址解析失败',
+        `${url} · ${repoResolveError}`,
+        'fail',
+    );
     return null;
 }
 

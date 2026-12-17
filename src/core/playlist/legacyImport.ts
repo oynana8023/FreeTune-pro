@@ -517,10 +517,11 @@ function decodeStarredEntry(entry: unknown): StarredPlaylist | undefined {
     }
     cloned.platform = platform;
     cloned.id = id;
-    // legacy 收藏用旧拼写 createAt，补齐 canonical createdAt（保留旧键，与插件入口归一一致）
+    // legacy 收藏用旧拼写 createAt，补齐 canonical createdAt；入站兜底读取后删旧键，内部模型只留 createdAt
     if (!isFiniteNumber(cloned.createdAt) && isFiniteNumber(cloned.createAt)) {
         cloned.createdAt = cloned.createAt;
     }
+    delete cloned.createAt;
     return cloned as unknown as StarredPlaylist;
 }
 

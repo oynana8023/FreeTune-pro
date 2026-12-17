@@ -34,13 +34,6 @@ export interface Comment {
     like?: number;
     /** 发表时间（毫秒时间戳），归一后的规范字段，UI 只读这个 */
     createdAt?: number;
-    /**
-     * 发表时间的插件协议拼写，属对外 wire 契约不可改名
-     * 插件按此名返回，归一时同步到 createdAt
-     *
-     * @deprecated 仅供插件侧填写与归一读取，应用内一律用 createdAt
-     */
-    createAt?: number;
     location?: string;
     /** 回复；只保留一层，更深层级在归一时裁掉 */
     replies?: Comment[];

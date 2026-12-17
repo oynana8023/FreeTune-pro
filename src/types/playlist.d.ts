@@ -17,12 +17,6 @@ export interface PlaylistItemBase extends MediaBase {
     playCount?: number;
     /** 创建时间戳（桌面版超集字段） */
     createdAt?: number;
-    /**
-     * @deprecated 用 createdAt；wire 旧拼写，老插件与桌面端仍发这个
-     * 读边界（core/plugin normalizer、备份解析）已归一到 createdAt，业务代码只读 createdAt
-     * TODO 插件生态与桌面端都改发 createdAt 后删除本字段
-     */
-    createAt?: number;
 }
 
 /** 歌单（详情形态，含曲目列表） */

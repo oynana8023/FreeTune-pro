@@ -86,7 +86,7 @@ function normalizeMusicList(raw: readonly unknown[]): {
 /**
  * 规范化收藏歌单头（PlaylistItemBase）的 App 已知字段；插件扩展字段（含插件自带的 album）原样保留
  * 数字 id → 字符串；废弃 coverImg → artwork（仅 artwork 缺失时补）随后移除别名；title/artist/artwork/description 非字符串则删
- * 旧拼写 createAt → canonical createdAt（保留旧键，与 core/plugin 入口归一一致，实时数据与恢复数据同形）
+ * 旧拼写 createAt → canonical createdAt（入站兜底读取后删旧键，内部快照只留 createdAt）
  * 内嵌 musicList 逐项按 MusicItem 归一并丢弃无效曲目；字段存在却不是数组则移除
  * 返回丢弃的内嵌曲目数；musicList 字段错型按 1 计（内容已无从得知），缺失或 null 是合法的、不计
  */
@@ -102,6 +102,8 @@ function normalizeStarredHead(rec: Record<string, unknown>): number {
             delete rec.createdAt;
         }
     }
+    // 旧拼写仅入站兜底读取，归一快照只留 createdAt，不再冗余携带旧键
+    delete rec.createAt;
     // 废弃 coverImg 仅在 artwork 缺失时补入，随后移除该别名（canonical 只留 artwork）
     if (typeof rec.artwork !== 'string' && typeof rec.coverImg === 'string') {
         rec.artwork = rec.coverImg;

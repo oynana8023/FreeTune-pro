@@ -1552,7 +1552,7 @@ describe('parseBackup', () => {
         ]);
     });
 
-    it('starred 旧拼写 createAt → 补 canonical createdAt 且保留旧键', () => {
+    it('starred 旧拼写 createAt → 补 canonical createdAt，产出不保留旧键', () => {
         const result = parse({
             format: 'musicfree-backup',
             version: 2,
@@ -1575,8 +1575,8 @@ describe('parseBackup', () => {
             return;
         }
         expect(result.sections.starredPlaylists).toEqual([
-            { platform: 'p', id: 's1', createdAt: 111, createAt: 111 },
-            { platform: 'p', id: 's2', createdAt: 222, createAt: 111 },
+            { platform: 'p', id: 's1', createdAt: 111 },
+            { platform: 'p', id: 's2', createdAt: 222 },
         ]);
     });
 

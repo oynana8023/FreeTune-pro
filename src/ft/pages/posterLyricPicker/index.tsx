@@ -4,28 +4,29 @@
  * 独立静态页：整首歌词一次列全，**不跟随播放滚动、不做高亮动画**，
  * 滚动完全由手指控制。勾选上限 8 句，确认后写回海报草稿。
  */
-import AppBar from "@ft/base/appBar";
-import ConceptBackground from "@ft/base/conceptBackground";
-import Icon from "@ft/base/icon";
-import StatusBar from "@ft/base/statusBar";
-import ThemeText from "@ft/base/themeText";
-import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
-import { useLyricState } from "@ft/core/lyricManager";
-import { writePosterDraft, songKeyOf } from "@ft/core/posterDraft";
-import { useI18N } from "@ft/i18n";
-import { useParams } from "@ft/router";
-import { useConceptPalette } from "@ft/tokens/conceptTokens";
-import globalStyle from "@ft/tokens/globalStyle";
-import rpx, { responsiveStyles } from "@ft/utils/rpx";
-import Toast from "@ft/utils/toast";
-import { useNavigation } from "@react-navigation/native";
-import React, { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import AppBar from '@ft/base/appBar';
+import ConceptBackground from '@ft/base/conceptBackground';
+import Icon from '@ft/base/icon';
+import StatusBar from '@ft/base/statusBar';
+import ThemeText from '@ft/base/themeText';
+import VerticalSafeAreaView from '@ft/base/verticalSafeAreaView';
+import { useLyricState } from '@ft/core/lyricManager';
+import { writePosterDraft, songKeyOf } from '@ft/core/posterDraft';
+import { useI18N } from '@ft/i18n';
+import { useParams } from '@ft/router';
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
+import globalStyle from '@ft/tokens/globalStyle';
+import { MAX_CONTENT_WIDTH } from '@ft/tokens/uiTokens';
+import rpx, { responsiveStyles } from '@ft/utils/rpx';
+import Toast from '@ft/utils/toast';
+import { useNavigation } from '@react-navigation/native';
+import React, { useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 const MAX_LINES = 8;
 
 export default function PosterLyricPicker() {
-    const { musicItem, selected = [], lyrics } = useParams<"poster-lyric">();
+    const { musicItem, selected = [], lyrics } = useParams<'poster-lyric'>();
     const navigation = useNavigation<any>();
     const { t } = useI18N();
     const palette = useConceptPalette();
@@ -33,7 +34,9 @@ export default function PosterLyricPicker() {
 
     /** 优先用调用方带过来的整首歌词（歌词编辑页），否则用 core 的当前歌词 */
     const allLines = useMemo(() => {
-        const fromProps = (lyrics ?? []).map(line => line.trim()).filter(Boolean);
+        const fromProps = (lyrics ?? [])
+            .map(line => line.trim())
+            .filter(Boolean);
         const source = fromProps.length
             ? fromProps
             : state.lyrics.map(item => item.lrc.trim()).filter(Boolean);
@@ -49,7 +52,7 @@ export default function PosterLyricPicker() {
                 return prev.filter(item => item !== line);
             }
             if (prev.length >= MAX_LINES) {
-                Toast.warn(t("posterLyric.max", { count: String(MAX_LINES) }));
+                Toast.warn(t('posterLyric.max', { count: String(MAX_LINES) }));
                 return prev;
             }
             return [...prev, line];
@@ -68,17 +71,20 @@ export default function PosterLyricPicker() {
             <AppBar
                 actions={[
                     {
-                        icon: "check",
-                        accessibilityLabel: t("posterLyric.confirm"),
+                        icon: 'check',
+                        accessibilityLabel: t('posterLyric.confirm'),
                         onPress: confirm,
                     },
-                ]}>
-                {t("posterLyric.title")}
+                ]}
+            >
+                {t('posterLyric.title')}
             </AppBar>
 
             <View style={styles.tipRow}>
-                <ThemeText style={{ color: palette.textTertiary, fontSize: rpx(20) }}>
-                    {t("posterLyric.selected", {
+                <ThemeText
+                    style={{ color: palette.textTertiary, fontSize: rpx(20) }}
+                >
+                    {t('posterLyric.selected', {
                         count: String(picked.length),
                         max: String(MAX_LINES),
                     })}
@@ -88,11 +94,13 @@ export default function PosterLyricPicker() {
             {allLines.length ? (
                 <ScrollView
                     style={styles.list}
-                    contentContainerStyle={styles.listContent}>
+                    contentContainerStyle={styles.listContent}
+                >
                     {allLines.map((line, index) => {
                         const active = picked.includes(line);
                         return (
-                            <Pressable hitSlop={8}
+                            <Pressable
+                                hitSlop={8}
                                 key={`${index}-${line}`}
                                 onPress={() => toggle(line)}
                                 style={[
@@ -101,16 +109,20 @@ export default function PosterLyricPicker() {
                                         borderBottomColor: palette.divider,
                                         backgroundColor: active
                                             ? `${palette.accent}14`
-                                            : "transparent",
+                                            : 'transparent',
                                     },
-                                ]}>
+                                ]}
+                            >
                                 <ThemeText
                                     numberOfLines={2}
                                     style={{
                                         flex: 1,
                                         fontSize: rpx(24),
-                                        color: active ? palette.accent : palette.text,
-                                    }}>
+                                        color: active
+                                            ? palette.accent
+                                            : palette.text,
+                                    }}
+                                >
                                     {line}
                                 </ThemeText>
                                 <View
@@ -122,9 +134,10 @@ export default function PosterLyricPicker() {
                                                 : palette.textTertiary,
                                             backgroundColor: active
                                                 ? palette.accent
-                                                : "transparent",
+                                                : 'transparent',
                                         },
-                                    ]}>
+                                    ]}
+                                >
                                     {active ? (
                                         <Icon
                                             name="check"
@@ -140,7 +153,7 @@ export default function PosterLyricPicker() {
             ) : (
                 <View style={styles.empty}>
                     <ThemeText style={{ color: palette.textTertiary }}>
-                        {t("posterLyric.empty")}
+                        {t('posterLyric.empty')}
                     </ThemeText>
                 </View>
             )}
@@ -152,10 +165,15 @@ const styles = responsiveStyles(() =>
     StyleSheet.create({
         tipRow: { paddingHorizontal: rpx(24), paddingBottom: rpx(8) },
         list: { flex: 1 },
-        listContent: { paddingBottom: rpx(48) },
+        listContent: {
+            paddingBottom: rpx(48),
+            width: '100%',
+            maxWidth: MAX_CONTENT_WIDTH,
+            alignSelf: 'center',
+        },
         row: {
-            flexDirection: "row",
-            alignItems: "center",
+            flexDirection: 'row',
+            alignItems: 'center',
             paddingHorizontal: rpx(24),
             paddingVertical: rpx(16),
             borderBottomWidth: StyleSheet.hairlineWidth,
@@ -166,9 +184,9 @@ const styles = responsiveStyles(() =>
             borderRadius: rpx(16),
             borderWidth: 1,
             marginLeft: rpx(16),
-            alignItems: "center",
-            justifyContent: "center",
+            alignItems: 'center',
+            justifyContent: 'center',
         },
-        empty: { flex: 1, alignItems: "center", justifyContent: "center" },
+        empty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     }),
 );

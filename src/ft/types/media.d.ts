@@ -9,7 +9,9 @@ declare namespace IMedia {
         comment: string;
         // 点赞数
         like?: number;
-        // 评论时间
+        // 评论时间（canonical 拼写）
+        createdAt?: number;
+        // 评论时间（插件协议旧拼写，入站兜底读取，内部统一用 createdAt）
         createAt?: number;
         // 地址
         location?: string;

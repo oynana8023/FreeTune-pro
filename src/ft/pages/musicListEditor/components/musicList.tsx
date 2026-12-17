@@ -1,20 +1,19 @@
-import CheckBox from "@ft/base/checkbox";
-import Empty from "@ft/base/empty";
-import SortableFlatList from "@ft/base/SortableFlatList";
-import MusicItem from "@ft/components/mediaItem/musicItem";
-import useColors from "@ft/hooks/useColors";
-import { produce } from "@ft/utils/immutable";
-import rpx, { responsiveStyles } from "@ft/utils/rpx";
-import { useAtom, useSetAtom } from "jotai";
-import React, { memo, useCallback } from "react";
-import { StatusBar, StyleSheet, View } from "react-native";
+import CheckBox from '@ft/base/checkbox';
+import Empty from '@ft/base/empty';
+import SortableFlatList from '@ft/base/SortableFlatList';
+import MusicItem from '@ft/components/mediaItem/musicItem';
+import useColors from '@ft/hooks/useColors';
+import { produce } from '@ft/utils/immutable';
+import rpx, { responsiveStyles } from '@ft/utils/rpx';
+import { useAtom, useSetAtom } from 'jotai';
+import React, { memo, useCallback } from 'react';
+import { StatusBar, StyleSheet, View } from 'react-native';
 
 import {
     IEditorMusicItem,
     editingMusicListAtom,
     musicListChangedAtom,
-} from "../store/atom";
-
+} from '../store/atom';
 
 const ITEM_HEIGHT = rpx(120);
 
@@ -35,7 +34,7 @@ function MusicEditorItemInner(props: IMusicEditorItemProps) {
                 }
             }),
         );
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 引用恒定（setter/动画值），写进依赖只会多渲染
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- 引用恒定（setter/动画值），写进依赖只会多渲染
     }, [index]);
 
     return (
@@ -77,17 +76,19 @@ export default function MusicList() {
     const colors = useColors();
 
     return editingMusicList?.length ? (
-        <SortableFlatList
-            activeBackgroundColor={colors.placeholder}
-            marginTop={marginTop}
-            data={editingMusicList}
-            renderItem={renderItem}
-            itemHeight={ITEM_HEIGHT}
-            onSortEnd={newData => {
-                setEditingMusicList(newData);
-                setMusicListChanged(true);
-            }}
-        />
+        <View style={styles.container}>
+            <SortableFlatList
+                activeBackgroundColor={colors.placeholder}
+                marginTop={marginTop}
+                data={editingMusicList}
+                renderItem={renderItem}
+                itemHeight={ITEM_HEIGHT}
+                onSortEnd={newData => {
+                    setEditingMusicList(newData);
+                    setMusicListChanged(true);
+                }}
+            />
+        </View>
     ) : (
         <Empty />
     );
@@ -95,10 +96,17 @@ export default function MusicList() {
 
 const style = responsiveStyles(() =>
     StyleSheet.create({
-    checkBox: {
-        height: "100%",
-        justifyContent: "center",
-        marginRight: rpx(16),
-    },
+        checkBox: {
+            height: '100%',
+            justifyContent: 'center',
+            marginRight: rpx(16),
+        },
     }),
 );
+
+const styles = StyleSheet.create({
+    container: {
+        flex: 1,
+        width: '100%',
+    },
+});
