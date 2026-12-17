@@ -150,7 +150,6 @@ export default function BasicSetting() {
     const [cacheSize, refreshCacheSize] = useCacheSize();
 
     const sectionListRef = useRef<SectionList | null>(null);
-    // const titleListRef = useRef<FlatList | null>(null);
 
     // 高级设置默认折叠，避免小众项淹没常用项
     const [advancedExpanded, setAdvancedExpanded] = useState(false);

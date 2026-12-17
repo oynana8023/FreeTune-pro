@@ -76,8 +76,6 @@ export default function Body() {
                     card: 'rgba(0,0,0,0.2)',
                 };
             } else {
-                // const primaryColor = Color(colors.primary!);
-
                 themeColors = {
                     appBar: colors.primary,
                     primary: Color(colors.primary)

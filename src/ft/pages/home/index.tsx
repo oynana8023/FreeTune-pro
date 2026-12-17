@@ -1,36 +1,38 @@
-import ConceptBackground from "@ft/base/conceptBackground";
-import HorizontalSafeAreaView from "@ft/base/horizontalSafeAreaView";
-import StatusBar from "@ft/base/statusBar";
-import ConceptTabBar, { TConceptTab } from "@ft/components/conceptTabBar";
-import { useInDesktopShell } from "@ft/components/desktopShell";
-import MusicBar from "@ft/components/musicBar";
-import { pluginSupportsAuth, getAuthProvider } from "@ft/core/authProvider";
-import { useI18N } from "@ft/i18n";
-import Mine from "@ft/pages/mine";
-import { ROUTE_PATH, useNavigate } from "@ft/router";
-import Theme from "@ft/theme";
-import globalStyle from "@ft/tokens/globalStyle";
-import { createDrawerNavigator } from "@react-navigation/drawer";
-import React, { useEffect, useState } from "react";
-import { StyleSheet } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import ConceptBackground from '@ft/base/conceptBackground';
+import HorizontalSafeAreaView from '@ft/base/horizontalSafeAreaView';
+import StatusBar from '@ft/base/statusBar';
+import ConceptTabBar, { TConceptTab } from '@ft/components/conceptTabBar';
+import { useInDesktopShell } from '@ft/components/desktopShell';
+import MusicBar from '@ft/components/musicBar';
+import { pluginSupportsAuth, getAuthProvider } from '@ft/core/authProvider';
+import { useI18N } from '@ft/i18n';
+import Mine from '@ft/pages/mine';
+import { ROUTE_PATH, useNavigate } from '@ft/router';
+import Theme from '@ft/theme';
+import globalStyle from '@ft/tokens/globalStyle';
+import { createDrawerNavigator } from '@react-navigation/drawer';
+import React, { useEffect, useState } from 'react';
+import { StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useCurrentMusic } from "@/compat/trackPlayer";
-import Onboarding, { onboardingDone } from "@/ft/components/onboarding";
-import { showLoginNoticeOnce } from "@/ft/core/loginNotice";
-import { markHomeReady } from "@/ft/core/perfBaseline";
-import { pushCredentialToPlugin, readAccount } from "@/ft/core/pluginAccountStore";
+import { useCurrentMusic } from '@/compat/trackPlayer';
+import Onboarding, { onboardingDone } from '@/ft/components/onboarding';
+import { showLoginNoticeOnce } from '@/ft/core/loginNotice';
+import { markHomeReady } from '@/ft/core/perfBaseline';
+import {
+    pushCredentialToPlugin,
+    readAccount,
+} from '@/ft/core/pluginAccountStore';
 import {
     pushCookieToPlugin,
     resolveInstalledPlatform,
     useExtensionInstalled,
-} from "@/ft/extensions/kugouLite";
-import { cookieHealth } from "@/ft/extensions/kugouLite/accountBridge";
+} from '@/ft/extensions/kugouLite';
+import { cookieHealth } from '@/ft/extensions/kugouLite/accountBridge';
 
-import HomeDrawer from "./components/drawer";
-import HomeBody from "./components/homeBody";
-import NavBar from "./components/navBar";
-
+import HomeDrawer from './components/drawer';
+import HomeBody from './components/homeBody';
+import NavBar from './components/navBar';
 
 let healthChecked = false;
 
@@ -38,7 +40,7 @@ function Home() {
     const navigate = useNavigate();
     const kugouInstalled = useExtensionInstalled();
     const { t } = useI18N();
-    const [tab, setTab] = useState<TConceptTab>("discover");
+    const [tab, setTab] = useState<TConceptTab>('discover');
     const inDesktop = useInDesktopShell();
     const currentMusic = useCurrentMusic();
 
@@ -69,22 +71,23 @@ function Home() {
         cookieHealth()
             .then((result: { valid: boolean; daysLeft: number }) => {
                 const needLogin = !result.valid;
-                const nearlyExpired = result.daysLeft >= 0 && result.daysLeft <= 7;
+                const nearlyExpired =
+                    result.daysLeft >= 0 && result.daysLeft <= 7;
                 if (!needLogin && !nearlyExpired) {
                     return;
                 }
                 // 同一天最多一次，且给「去登录 / 今日不再提醒」两条路；
                 // 没登录也能放歌，所以这里不做拦截，只是把提示收敛成一个入口
                 showLoginNoticeOnce({
-                    title: t("login.notice.title"),
-                    body: t("login.notice.body"),
-                    goText: t("login.notice.go"),
-                    snoozeText: t("login.notice.snooze"),
+                    title: t('login.notice.title'),
+                    body: t('login.notice.body'),
+                    goText: t('login.notice.go'),
+                    snoozeText: t('login.notice.snooze'),
                     onGo: () => navigate(ROUTE_PATH.KUGOU_ACCOUNT),
                 });
             })
             .catch(() => undefined);
-    // navigate 来自 router，引用稳定；放进依赖会让 eslint 满意且不会多跑
+        // navigate 来自 router，引用稳定；放进依赖会让 eslint 满意且不会多跑
     }, [kugouInstalled, t, navigate]);
 
     /*
@@ -97,7 +100,7 @@ function Home() {
         if (!platform) {
             return;
         }
-        if (platform === "kugou-lite" || platform === "kg-lite") {
+        if (platform === 'kugou-lite' || platform === 'kg-lite') {
             return; // 酷狗走上面那段专属提示
         }
         if (!pluginSupportsAuth(platform)) {
@@ -114,10 +117,10 @@ function Home() {
                     return;
                 }
                 showLoginNoticeOnce({
-                    title: t("login.notice.title"),
-                    body: t("login.notice.body"),
-                    goText: t("login.notice.go"),
-                    snoozeText: t("login.notice.snooze"),
+                    title: t('login.notice.title'),
+                    body: t('login.notice.body'),
+                    goText: t('login.notice.go'),
+                    snoozeText: t('login.notice.snooze'),
                     onGo: () =>
                         navigate(ROUTE_PATH.PLUGIN_ACCOUNT, { platform }),
                 });
@@ -131,11 +134,11 @@ function Home() {
     // 桌面模式：底部 TabBar 由左侧常驻导航取代，隐藏；
     // 其余（竖屏 / 横屏播放页）保持原样。
     return (
-        <SafeAreaView edges={["top", "bottom"]} style={styles.appWrapper}>
+        <SafeAreaView edges={['top', 'bottom']} style={styles.appWrapper}>
             <ConceptBackground />
             <HomeStatusBar />
             <HorizontalSafeAreaView style={globalStyle.flex1}>
-                {tab === "discover" ? (
+                {tab === 'discover' ? (
                     <>
                         <NavBar />
                         {/* 新首页本身具备响应式能力，横屏不再走单独分支 */}
@@ -167,23 +170,10 @@ function HomeStatusBar() {
     return (
         <StatusBar
             backgroundColor="transparent"
-            barStyle={theme.dark ? undefined : "dark-content"}
+            barStyle={theme.dark ? undefined : 'dark-content'}
         />
     );
 }
-
-// function Body() {
-//     const orientation = useOrientation();
-//     return (
-//         <ScrollView
-//             style={[
-//                 styles.appWrapper,
-//                 orientation === 'horizontal' ? styles.flexRow : null,
-//             ]}>
-//             <Operations orientation={orientation} />
-//         </ScrollView>
-//     );
-// }
 
 const LeftDrawer = createDrawerNavigator();
 export default function App() {
@@ -192,13 +182,14 @@ export default function App() {
             screenOptions={{
                 headerShown: false,
                 // 菜单按钮在「我的」页右上角，抽屉也从右侧滑出，方向一致
-                drawerPosition: "right",
+                drawerPosition: 'right',
                 drawerStyle: {
-                    width: "80%",
+                    width: '80%',
                 },
             }}
             initialRouteName="HOME-MAIN"
-            drawerContent={props => <HomeDrawer {...props} />}>
+            drawerContent={props => <HomeDrawer {...props} />}
+        >
             <LeftDrawer.Screen name="HOME-MAIN" component={Home} />
         </LeftDrawer.Navigator>
     );
@@ -206,10 +197,7 @@ export default function App() {
 
 const styles = StyleSheet.create({
     appWrapper: {
-        flexDirection: "column",
+        flexDirection: 'column',
         flex: 1,
-    },
-    flexRow: {
-        flexDirection: "row",
     },
 });
