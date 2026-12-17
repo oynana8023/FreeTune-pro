@@ -1,25 +1,33 @@
-import CircularProgressBase from "@ft/base/circularProgress";
-import Icon from "@ft/base/icon";
-import { useInDesktopShell } from "@ft/components/desktopShell";
-import { showPanel } from "@ft/components/panels/usePanel";
-import useColors from "@ft/hooks/useColors";
-import { useI18N } from "@ft/i18n";
-import Theme from "@ft/theme";
-import { useConceptPalette } from "@ft/tokens/conceptTokens";
-import { tintAlpha, glassAlpha, MAX_CONTENT_WIDTH } from "@ft/tokens/uiTokens";
-import { hapticTap } from "@ft/utils/haptics";
-import rpx, { responsiveStyles } from "@ft/utils/rpx";
-import { musicIsBuffering, musicIsPaused } from "@ft/utils/trackUtils";
-import React, { memo, useEffect, useState } from "react";
-import { ActivityIndicator, Keyboard, Pressable, StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import CircularProgressBase from '@ft/base/circularProgress';
+import Icon from '@ft/base/icon';
+import { useInDesktopShell } from '@ft/components/desktopShell';
+import { showPanel } from '@ft/components/panels/usePanel';
+import useColors from '@ft/hooks/useColors';
+import { useI18N } from '@ft/i18n';
+import Theme from '@ft/theme';
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
+import { tintAlpha, glassAlpha, MAX_CONTENT_WIDTH } from '@ft/tokens/uiTokens';
+import { hapticTap } from '@ft/utils/haptics';
+import rpx, { responsiveStyles } from '@ft/utils/rpx';
+import { musicIsBuffering, musicIsPaused } from '@ft/utils/trackUtils';
+import React, { memo, useEffect, useState } from 'react';
+import {
+    ActivityIndicator,
+    Keyboard,
+    Pressable,
+    StyleSheet,
+    View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import TrackPlayer, { useCurrentMusic, useMusicState, useProgress } from "@/compat/trackPlayer";
-import { usePlaybackIssue } from "@/core/player/hooks";
+import TrackPlayer, {
+    useCurrentMusic,
+    useMusicState,
+    useProgress,
+} from '@/compat/trackPlayer';
+import { usePlaybackIssue } from '@/core/player';
 
-
-import MusicInfo from "./musicInfo";
-
+import MusicInfo from './musicInfo';
 
 function CircularPlayBtn() {
     const { t } = useI18N();
@@ -42,8 +50,7 @@ function CircularPlayBtn() {
     const issue = usePlaybackIssue();
     const isPaused = optimisticPaused ?? musicIsPaused(musicState);
     // 取源/缓冲阶段：显示转圈，避免点歌后图标已变“暂停”却迟迟没声音
-    const buffering =
-        optimisticPaused === null && musicIsBuffering(musicState);
+    const buffering = optimisticPaused === null && musicIsBuffering(musicState);
 
     const togglePlay = async () => {
         // 缓冲中按一下先取消，避免“loading 时再点开始”变成重复 play
@@ -80,7 +87,8 @@ function CircularPlayBtn() {
             duration={100}
             radius={rpx(36)}
             activeStrokeColor={colors.musicBarText}
-            inActiveStrokeColor={colors.textSecondary}>
+            inActiveStrokeColor={colors.textSecondary}
+        >
             {/*
                 播放键必须几何居中于圆环。旧版直接用 IconButton，其 Pressable 带
                 alignSelf:flex-start，覆盖了 CircularProgressBase valueContainer 的
@@ -92,10 +100,10 @@ function CircularPlayBtn() {
                 accessibilityRole="button"
                 accessibilityLabel={
                     buffering
-                        ? t("musicBar.loading")
+                        ? t('musicBar.loading')
                         : issue && isPaused
-                          ? t("musicBar.retryFailed")
-                          : t("musicBar.playPause")
+                        ? t('musicBar.retryFailed')
+                        : t('musicBar.playPause')
                 }
                 hitSlop={{ top: 10, left: 10, right: 10, bottom: 10 }}
                 onPress={() => {
@@ -105,7 +113,8 @@ function CircularPlayBtn() {
                 style={({ pressed }) => [
                     playStyle.center,
                     { opacity: pressed ? 0.7 : 1 },
-                ]}>
+                ]}
+            >
                 <View style={playStyle.iconShift}>
                     {buffering ? (
                         <ActivityIndicator
@@ -122,7 +131,7 @@ function CircularPlayBtn() {
                         />
                     ) : (
                         <Icon
-                            name={isPaused ? "play" : "pause"}
+                            name={isPaused ? 'play' : 'pause'}
                             size={rpx(42)}
                             color={colors.musicBarText}
                         />
@@ -149,14 +158,14 @@ function MusicBar() {
 
     // 概念版玻璃拟态音乐栏：深色用白透、浅色用黑透，透出后方内容
     const glassBg = dark
-        ? tintAlpha("#1E1E1E", glassAlpha.strong)
-        : tintAlpha("#FFFFFF", glassAlpha.strong);
+        ? tintAlpha('#1E1E1E', glassAlpha.strong)
+        : tintAlpha('#FFFFFF', glassAlpha.strong);
 
     useEffect(() => {
-        const showSubscription = Keyboard.addListener("keyboardDidShow", () => {
+        const showSubscription = Keyboard.addListener('keyboardDidShow', () => {
             setKeyboardStatus(true);
         });
-        const hideSubscription = Keyboard.addListener("keyboardDidHide", () => {
+        const hideSubscription = Keyboard.addListener('keyboardDidHide', () => {
             setKeyboardStatus(false);
         });
 
@@ -181,7 +190,8 @@ function MusicBar() {
                             paddingLeft: rpx(20),
                             paddingRight: safeAreaInsets.right + rpx(20),
                         },
-                    ]}>
+                    ]}
+                >
                     <View
                         style={[
                             style.wrapper,
@@ -190,7 +200,8 @@ function MusicBar() {
                                 borderColor: palette.divider,
                                 shadowColor: palette.shadow,
                             },
-                        ]}>
+                        ]}
+                    >
                         <MusicInfo musicItem={musicItem} />
                         <View style={style.actionGroup}>
                             <CircularPlayBtn />
@@ -198,15 +209,16 @@ function MusicBar() {
                                 accessibilityRole，读屏无法识别成按钮 */}
                             <Pressable
                                 accessibilityRole="button"
-                                accessibilityLabel={t("musicBar.playlist")}
+                                accessibilityLabel={t('musicBar.playlist')}
                                 hitSlop={8}
                                 onPress={() => {
-                                    showPanel("PlayList");
+                                    showPanel('PlayList');
                                 }}
                                 style={({ pressed }) => [
                                     style.actionIcon,
                                     { opacity: pressed ? 0.6 : 1 },
-                                ]}>
+                                ]}
+                            >
                                 <Icon
                                     name="playlist"
                                     size={rpx(56)}
@@ -225,52 +237,52 @@ export default memo(MusicBar);
 
 const style = responsiveStyles(() =>
     StyleSheet.create({
-    /** 外层留白：让播放条成为悬浮胶囊，而不是贴着屏幕底的色块 */
-    outer: {
-        width: "100%",
-        paddingTop: rpx(6),
-        paddingBottom: rpx(10),
-    },
-    wrapper: {
-        width: "100%",
-        maxWidth: MAX_CONTENT_WIDTH,
-        alignSelf: "center",
-        height: rpx(124),
-        flexDirection: "row",
-        alignItems: "center",
-        paddingRight: rpx(24),
-        borderRadius: rpx(34),
-        borderWidth: StyleSheet.hairlineWidth,
-        overflow: "hidden",
-        shadowOffset: { width: 0, height: rpx(8) },
-        shadowOpacity: 0.16,
-        shadowRadius: rpx(22),
-        elevation: 10,
-    },
-    actionGroup: {
-        width: rpx(200),
-        justifyContent: "flex-end",
-        flexDirection: "row",
-        alignItems: "center",
-    },
-    actionIcon: {
-        marginLeft: rpx(36),
-    },
+        /** 外层留白：让播放条成为悬浮胶囊，而不是贴着屏幕底的色块 */
+        outer: {
+            width: '100%',
+            paddingTop: rpx(6),
+            paddingBottom: rpx(10),
+        },
+        wrapper: {
+            width: '100%',
+            maxWidth: MAX_CONTENT_WIDTH,
+            alignSelf: 'center',
+            height: rpx(124),
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingRight: rpx(24),
+            borderRadius: rpx(34),
+            borderWidth: StyleSheet.hairlineWidth,
+            overflow: 'hidden',
+            shadowOffset: { width: 0, height: rpx(8) },
+            shadowOpacity: 0.16,
+            shadowRadius: rpx(22),
+            elevation: 10,
+        },
+        actionGroup: {
+            width: rpx(200),
+            justifyContent: 'flex-end',
+            flexDirection: 'row',
+            alignItems: 'center',
+        },
+        actionIcon: {
+            marginLeft: rpx(36),
+        },
     }),
 );
 
 /** 圆形播放键：铺满圆环 inner 区域并双向居中，杜绝三角偏移 */
 const playStyle = responsiveStyles(() =>
     StyleSheet.create({
-    center: {
-        width: "100%",
-        height: "100%",
-        alignItems: "center",
-        justifyContent: "center",
-    },
-    // play 三角在 24x24 viewBox 中的几何中心略偏左，右移一点让视觉重心落在圆心
-    iconShift: {
-        transform: [{ translateX: rpx(2) }],
-    },
+        center: {
+            width: '100%',
+            height: '100%',
+            alignItems: 'center',
+            justifyContent: 'center',
+        },
+        // play 三角在 24x24 viewBox 中的几何中心略偏左，右移一点让视觉重心落在圆心
+        iconShift: {
+            transform: [{ translateX: rpx(2) }],
+        },
     }),
 );

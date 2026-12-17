@@ -60,6 +60,9 @@ function makeConfig(initial: Partial<ConfigSchema> = {}): IConfig {
         subscribe(): () => void {
             return () => {};
         },
+        getKeys(): readonly ConfigKey[] {
+            return [];
+        },
     };
 }
 

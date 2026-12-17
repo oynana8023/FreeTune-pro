@@ -129,7 +129,8 @@ export class Download implements IDownload {
         const defaultQuality =
             this.#config.get('basic.defaultDownloadQuality') ?? 'standard';
         const requestedQuality =
-            quality && this.#config.isValid('basic.defaultDownloadQuality', quality)
+            quality &&
+            this.#config.isValid('basic.defaultDownloadQuality', quality)
                 ? quality
                 : defaultQuality;
         let accepted = 0;
@@ -530,11 +531,14 @@ export type { DownloadedEntry } from './downloaded/types';
 export type {
     ActiveDownloadFilter,
     ActiveDownloadRecord,
+    ActiveDownloadState,
     DownloadProgress,
     DownloadSummary,
     PendingDownloadPhase,
     TransferIdentity,
 } from './transfer/types';
+
+export type { DownloadFailureReason } from './transfer/failure';
 
 export { useDownloadedCount, useDownloadedList } from './downloaded/hooks';
 

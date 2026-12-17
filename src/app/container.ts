@@ -7,6 +7,7 @@ import { AppWidget, provideAppWidget } from '@/core/appWidget';
 import { AudioEffect, provideAudioEffect } from '@/core/audioEffect';
 import { Backup, provideBackup } from '@/core/backup';
 import { Config, provideConfig } from '@/core/config';
+import { diagnostics } from '@/core/diagnostics';
 import { Download, provideDownload } from '@/core/download';
 import { ErrorLog, provideErrorLog } from '@/core/errorLog';
 import { FloatingLyric, provideFloatingLyric } from '@/core/floatingLyric';
@@ -17,7 +18,12 @@ import { MediaLibrary, provideMediaLibrary } from '@/core/mediaLibrary';
 import { MediaMeta, provideMediaMeta } from '@/core/mediaMeta';
 import { Player, providePlayer } from '@/core/player';
 import { Playlist, providePlaylist } from '@/core/playlist';
-import { PluginManager, providePluginManager } from '@/core/plugin';
+import {
+    PluginManager,
+    providePluginManager,
+    configureLocalPluginDiagnostics,
+} from '@/core/plugin';
+import { sessionLog } from '@/core/sessionLog';
 import { provideSessionLyric, SessionLyric } from '@/core/sessionLyric';
 import { SleepTimer, provideSleepTimer } from '@/core/sleepTimer';
 import { provideTheme, Theme } from '@/core/theme';
@@ -54,7 +60,12 @@ export function assembleContainer(): void {
     provideMediaMeta(mediaMeta);
 
     // —— 插件：构造依赖 config ——
-    const pluginManager = new PluginManager({ config });
+    configureLocalPluginDiagnostics(diagnostics);
+    const pluginManager = new PluginManager({
+        config,
+        sessionLog,
+        diagnostics,
+    });
     providePluginManager(pluginManager);
 
     // —— 错误日志：依赖 pluginManager（只快照 platform+version，不碰用户变量）——
@@ -76,7 +87,13 @@ export function assembleContainer(): void {
     provideTheme(new Theme({ errorLog }));
 
     // —— player：依赖 pluginManager、config 和 mediaMeta ——
-    const player = new Player({ pluginManager, config, mediaMeta });
+    const player = new Player({
+        pluginManager,
+        config,
+        mediaMeta,
+        sessionLog,
+        diagnostics,
+    });
     providePlayer(player);
 
     // —— history：仅依赖 config ——
@@ -84,11 +101,17 @@ export function assembleContainer(): void {
     provideHistory(history);
 
     // —— playlist：依赖 config + errorLog（迁移 / 水合降级只留痕不提示）；setup() 由 bootstrap 调、跑迁移阶梯 ——
-    const playlist = new Playlist({ config, errorLog });
+    const playlist = new Playlist({ config, errorLog, sessionLog });
     providePlaylist(playlist);
 
     // —— lyric：依赖 config（自动搜索）+ player（切歌 / 进度 / 取初值）+ pluginManager（取词）+ mediaMeta（手动偏移）——
-    const lyric = new Lyric({ config, player, pluginManager, mediaMeta });
+    const lyric = new Lyric({
+        config,
+        player,
+        pluginManager,
+        mediaMeta,
+        sessionLog,
+    });
     provideLyric(lyric);
 
     // —— 桌面歌词：依赖 config（读写配置）+ lyric（当前内容）+ player（兜底歌名 / 显隐）——
@@ -144,5 +167,4 @@ export function assembleContainer(): void {
         config,
     });
     provideBackup(backup);
-
 }

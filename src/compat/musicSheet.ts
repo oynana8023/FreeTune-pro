@@ -8,18 +8,19 @@
 import { getDefaultStore } from 'jotai';
 import { useEffect, useMemo } from 'react';
 
-import { playlist } from '@/core/playlist';
 import {
+    playlist,
     useIsFavorite,
     useIsPlaylistStarred,
     useLoadedPlaylistDetail,
     useLocalPlaylists,
     useStarredPlaylists,
-} from '@/core/playlist/hooks';
-import { loadedDetailsAtom } from '@/core/playlist/store';
-import { FAVORITE_PLAYLIST_ID , PlaylistMusicSortMode } from '@/core/playlist/types';
+    loadedDetailsAtom,
+    FAVORITE_PLAYLIST_ID,
+    PlaylistMusicSortMode,
+} from '@/core/playlist';
 
-import type { LocalPlaylist } from '@/core/playlist/types';
+import type { LocalPlaylist } from '@/core/playlist';
 import type { MusicItem } from '@/types';
 
 /** 旧版备份文件的歌单快照结构（ResumeMode 与旧 constants 中的字符串枚举同值） */
@@ -54,7 +55,10 @@ const musicSheetCompat = {
 
     /** 旧 API：同步判断歌单是否存在 */
     has(sheetId: string): boolean {
-        return isFavoriteSheet(sheetId) || !!playlist.getLocalPlaylists().find(s => s.id === sheetId);
+        return (
+            isFavoriteSheet(sheetId) ||
+            !!playlist.getLocalPlaylists().find(s => s.id === sheetId)
+        );
     },
 
     // —— 歌单读取 ——
@@ -67,7 +71,9 @@ const musicSheetCompat = {
     },
 
     /** 旧：按 id 直接取排序后的曲目。上游曲目顺序已持久化在 detail.musicList */
-    async getSortedMusicListBySheetId(sheetId: string): Promise<readonly MusicItem[]> {
+    async getSortedMusicListBySheetId(
+        sheetId: string,
+    ): Promise<readonly MusicItem[]> {
         const detail = await playlist.loadLocalPlaylist(sheetId);
         return detail?.musicList ?? [];
     },
@@ -104,7 +110,10 @@ const musicSheetCompat = {
         }
         const nextArtwork = artwork ?? coverImg;
         if (nextArtwork !== undefined) {
-            await playlist.setLocalPlaylistArtwork(sheetId, nextArtwork ?? null);
+            await playlist.setLocalPlaylistArtwork(
+                sheetId,
+                nextArtwork ?? null,
+            );
         }
     },
 
@@ -127,10 +136,7 @@ const musicSheetCompat = {
     },
 
     /** 旧 API：按给定顺序手动重排歌单曲目 */
-    async manualSort(
-        sheetId: string,
-        items: MusicItem[],
-    ): Promise<void> {
+    async manualSort(sheetId: string, items: MusicItem[]): Promise<void> {
         await playlist.setLocalPlaylistMusic(sheetId, items, {
             markManualOrder: true,
         });
@@ -146,7 +152,10 @@ const musicSheetCompat = {
     },
 
     /** 旧接口按下标删；上游按曲目身份删，先取快照再逐个移除 */
-    async removeMusicByIndex(sheetId: string, indices: number | number[]): Promise<void> {
+    async removeMusicByIndex(
+        sheetId: string,
+        indices: number | number[],
+    ): Promise<void> {
         const detail = await playlist.loadLocalPlaylist(sheetId);
         if (!detail) return;
         const idx = Array.isArray(indices) ? indices : [indices];
@@ -155,7 +164,8 @@ const musicSheetCompat = {
             const item = detail.musicList[i];
             if (item) targets.push(item);
         }
-        if (targets.length) await playlist.removeMusicFromLocalPlaylist(sheetId, targets);
+        if (targets.length)
+            await playlist.removeMusicFromLocalPlaylist(sheetId, targets);
     },
 
     async clearSheet(sheetId: string): Promise<number> {
@@ -176,7 +186,13 @@ const musicSheetCompat = {
     },
 
     /** 旧 API：收藏远程歌单 */
-    async starMusicSheet(sheet: { platform: string; id: string; title?: string; coverImg?: string; artwork?: string }) {
+    async starMusicSheet(sheet: {
+        platform: string;
+        id: string;
+        title?: string;
+        coverImg?: string;
+        artwork?: string;
+    }) {
         return playlist.starPlaylist({
             platform: sheet.platform,
             id: sheet.id,
@@ -187,14 +203,19 @@ const musicSheetCompat = {
 
     /** 旧 API：取消收藏远程歌单 */
     async unstarMusicSheet(sheet: { platform: string; id: string }) {
-        return playlist.unstarPlaylist({ platform: sheet.platform, id: sheet.id });
+        return playlist.unstarPlaylist({
+            platform: sheet.platform,
+            id: sheet.id,
+        });
     },
 
     // —— 备份（旧 backupSheets / resumeSheets 的等价物）——
     /** 旧 backupSheets：上游数据本身持久化，导出快照供设置页展示/迁移 */
     async backupSheets() {
         const sheets = playlist.getLocalPlaylists();
-        const details = await Promise.all(sheets.map(s => playlist.loadLocalPlaylist(s.id)));
+        const details = await Promise.all(
+            sheets.map(s => playlist.loadLocalPlaylist(s.id)),
+        );
         return details.filter(Boolean);
     },
 
@@ -205,18 +226,23 @@ const musicSheetCompat = {
      */
     async resumeSheets(
         snapshots: readonly MusicSheetSnapshot[],
-        resumeMode: ResumeMode = "overwrite",
+        resumeMode: ResumeMode = 'overwrite',
     ) {
         const list = snapshots.map(it => ({ ...it }));
         const createAndFill = async (snap: MusicSheetSnapshot) => {
-            const id = await playlist.createLocalPlaylist({ title: snap.title });
+            const id = await playlist.createLocalPlaylist({
+                title: snap.title,
+            });
             if (snap.musicList?.length) {
-                await playlist.addMusicToLocalPlaylist(id, snap.musicList as any);
+                await playlist.addMusicToLocalPlaylist(
+                    id,
+                    snap.musicList as any,
+                );
             }
             return id;
         };
 
-        if (resumeMode === "append") {
+        if (resumeMode === 'append') {
             // 逆序恢复，最新创建的在最上方
             for (let i = list.length - 1; i >= 0; --i) {
                 const snap = list[i];
@@ -226,8 +252,9 @@ const musicSheetCompat = {
         }
 
         // 1. 分离备份里的默认收藏歌单
-        const favIndex = list.findIndex(it => it.id === "favorite");
-        const exportedFav = favIndex !== -1 ? list.splice(favIndex, 1)[0] : undefined;
+        const favIndex = list.findIndex(it => it.id === 'favorite');
+        const exportedFav =
+            favIndex !== -1 ? list.splice(favIndex, 1)[0] : undefined;
 
         // 2. 收藏歌单合并（已收藏的跳过）
         for (const item of exportedFav?.musicList ?? []) {
@@ -237,7 +264,7 @@ const musicSheetCompat = {
         }
 
         // 3. 其他歌单
-        if (resumeMode === "overwrite-default") {
+        if (resumeMode === 'overwrite-default') {
             for (let i = list.length - 1; i >= 0; --i) {
                 const snap = list[i];
                 if (snap) await createAndFill(snap);
@@ -257,7 +284,10 @@ const musicSheetCompat = {
                 const id = await createAndFill(snap);
                 existsMap.set(snap.title, id);
             } else if (snap.musicList?.length) {
-                await playlist.addMusicToLocalPlaylist(existingId, snap.musicList as any);
+                await playlist.addMusicToLocalPlaylist(
+                    existingId,
+                    snap.musicList as any,
+                );
             }
         }
     },
@@ -282,12 +312,14 @@ export function useSheetsBase() {
 }
 
 /** 旧 hook：曲目是否在「我喜欢」里（参数是旧 IMusicItem 或任何带 platform/id 的媒体） */
-export function useFavorite(item?: { platform?: string; id?: string } | null): boolean {
+export function useFavorite(
+    item?: { platform?: string; id?: string } | null,
+): boolean {
     const ref = useMemo(
         () =>
             item?.platform && item?.id
                 ? { platform: item.platform, id: item.id }
-                : { platform: "", id: "" },
+                : { platform: '', id: '' },
         [item?.platform, item?.id],
     );
     return useIsFavorite(ref);
@@ -300,9 +332,9 @@ export function useStarredSheets(): IMusic.IMusicSheetItemBase[] {
         () =>
             starred.map(sheet => ({
                 // 旧类型里 id / platform 必填：收藏歌单一定有这两个字段，缺省时给空串兜底
-                id: (sheet as unknown as { id?: string }).id ?? "",
+                id: (sheet as unknown as { id?: string }).id ?? '',
                 platform:
-                    (sheet as unknown as { platform?: string }).platform ?? "",
+                    (sheet as unknown as { platform?: string }).platform ?? '',
                 title: (sheet as unknown as { title?: string }).title,
                 artwork: (sheet as unknown as { artwork?: string }).artwork,
                 coverImg:
@@ -350,9 +382,9 @@ export function useSheetItem(id?: string | null) {
                     []) as unknown as IMusic.IMusicItem[],
             } satisfies IMusic.IMusicSheetItem & { sortMode?: string };
         }
-        const remote = (starred as unknown as ReadonlyArray<
-            Record<string, unknown>
-        >).find(sheet => sheet.id === id);
+        const remote = (
+            starred as unknown as ReadonlyArray<Record<string, unknown>>
+        ).find(sheet => sheet.id === id);
         if (!remote) return undefined;
         return {
             id: remote.id as string,
@@ -360,12 +392,15 @@ export function useSheetItem(id?: string | null) {
             title: remote.title as string,
             artwork: (remote.artwork ?? remote.coverImg) as string | undefined,
             coverImg: (remote.coverImg ?? remote.artwork) as string | undefined,
-            worksNum: (remote.musicCount ?? remote.worksNum) as number | undefined,
+            worksNum: (remote.musicCount ?? remote.worksNum) as
+                | number
+                | undefined,
             description: remote.description as string | undefined,
             artist: remote.artist as string | undefined,
-            musicList: (remote.musicList ?? []) as unknown as IMusic.IMusicItem[],
+            musicList: (remote.musicList ??
+                []) as unknown as IMusic.IMusicItem[],
         } satisfies IMusic.IMusicSheetItem;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 上游按需裁剪依赖以控制重取时机；补齐需真机回归
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- 上游按需裁剪依赖以控制重取时机；补齐需真机回归
     }, [id, localPlaylists, starred]);
 }
 
@@ -377,7 +412,7 @@ export function useSheetIsStarred(
         () =>
             sheet?.platform && sheet?.id
                 ? { platform: sheet.platform, id: sheet.id }
-                : { platform: "", id: "" },
+                : { platform: '', id: '' },
         [sheet?.platform, sheet?.id],
     );
     return useIsPlaylistStarred(ref);

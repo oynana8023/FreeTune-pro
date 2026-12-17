@@ -7,7 +7,13 @@ import type {
     PlaybackState,
     Progress,
 } from '@/native/audioEngine';
-import type { MediaRef, MusicItem, QualityKey } from '@/types';
+import type {
+    MediaRef,
+    MusicItem,
+    QualityKey,
+    SessionLogPort,
+    DiagnosticsPort,
+} from '@/types';
 
 /**
  * 循环模式
@@ -181,6 +187,10 @@ export interface IPlayer {
     getPreferredQuality(): QualityKey;
     /** 当前播放倍率 */
     getPlaybackRate(): number;
+    /** 换源后把条目身份拼回实际出链平台（取词 / 取评论直取用；非严格同曲不替换） */
+    effectiveSourceItem(item: MusicItem): MusicItem;
+    /** 当前出声是不是「近似曲」（换源只找到相似而非同一首） */
+    isApproximateSource(): boolean;
 
     // —— 通知栏自定义按钮：状态与文案由 app 层组装（文案要 i18n），图标与落位在原生 ——
     // 播放三连不在此列，它由原生按 player 声明的可用命令自动生成
@@ -222,4 +232,8 @@ export interface PlayerDeps {
     config: IConfig;
     /** 读本地 / 已下载路径（无本地文件时为空） */
     mediaMeta: IMediaMeta;
+    /** 会话运行日志端口 */
+    sessionLog: SessionLogPort;
+    /** 诊断打点端口 */
+    diagnostics: DiagnosticsPort;
 }

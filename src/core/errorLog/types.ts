@@ -1,9 +1,14 @@
-import type { IPluginManager } from '@/core/plugin';
-
 /**
  * 错误日志的持久化契约
  * 新 store、无 legacy 包袱；记录是诊断材料而非用户数据，丢了不影响任何功能
  */
+
+/** 插件管理器给到错误日志的窄端口：只取清单 / 启用态 / 用户变量，不引 plugin 模块成环 */
+export interface ErrorLogPluginPort {
+    getAll(): readonly { platform: string; version?: string }[];
+    getUserVariables(platform: string): Record<string, string>;
+    isEnabled(platform: string): boolean;
+}
 export const ERROR_LOG_STORE_ID = 'music.ErrorLog';
 export const ERROR_LOG_KEY = 'records';
 
@@ -98,6 +103,6 @@ export interface ErrorLogEnvironment {
 /** 构造 ErrorLog 所需的依赖 */
 export interface ErrorLogDeps {
     /** 只用来快照已启用插件的 platform + version，用于判断是不是某个插件引起的 */
-    pluginManager: IPluginManager;
+    pluginManager: ErrorLogPluginPort;
     environment: ErrorLogEnvironment;
 }

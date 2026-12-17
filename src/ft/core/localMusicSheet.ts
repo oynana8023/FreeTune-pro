@@ -1,16 +1,15 @@
-import { exists } from "@dr.pogodin/react-native-fs";
-import { toLegacyItems } from "@ft/core/legacyItem";
-import i18n from "@ft/i18n";
-import { StorageKeys } from "@ft/tokens/commonConst";
-import { getLocalPath, isSameMediaItem } from "@ft/utils/mediaUtils";
-import StateMapper from "@ft/utils/stateMapper";
-import { getStorage, setStorage } from "@ft/utils/storage";
-import { atom, getDefaultStore } from "jotai";
-import { nanoid } from "nanoid";
-import { useEffect, useState } from "react";
+import { exists } from '@dr.pogodin/react-native-fs';
+import { toLegacyItems } from '@ft/core/legacyItem';
+import i18n from '@ft/i18n';
+import { StorageKeys } from '@ft/tokens/commonConst';
+import { getLocalPath, isSameMediaItem } from '@ft/utils/mediaUtils';
+import StateMapper from '@ft/utils/stateMapper';
+import { getStorage, setStorage } from '@ft/utils/storage';
+import { atom, getDefaultStore } from 'jotai';
+import { nanoid } from 'nanoid';
+import { useEffect, useState } from 'react';
 
-import { localMusic } from "@/core/localMusic";
-import { libraryAtom , scanStatusAtom } from "@/core/localMusic/store";
+import { localMusic, libraryAtom, scanStatusAtom } from '@/core/localMusic';
 
 let localSheet: IMusic.IMusicItem[] = [];
 
@@ -31,7 +30,9 @@ const localSheetStateMapper = new StateMapper(() => localSheet);
  * 作为没有引擎兜底时的最后一道保险。
  */
 export async function setup() {
-    const sheet = await getStorage<IMusic.IMusicItem[]>(StorageKeys.LocalMusicSheet);
+    const sheet = await getStorage<IMusic.IMusicItem[]>(
+        StorageKeys.LocalMusicSheet,
+    );
     if (!sheet) {
         await setStorage(StorageKeys.LocalMusicSheet, []);
         localSheetStateMapper.notify();
@@ -120,7 +121,7 @@ export async function removeMusic(
                 const report = await localMusic.deleteFilesAt([localPath]);
                 if (report.failed > 0) {
                     // 失败码翻成人话抛给调用方（面板里会拼进 Toast），不让失败静默
-                    const code = report.failures[0]?.code ?? "unknown";
+                    const code = report.failures[0]?.code ?? 'unknown';
                     throw new Error(deleteFailMessage(code));
                 }
             } else {
@@ -138,14 +139,14 @@ export async function removeMusic(
 /** 删除失败码 → 用户可读原因 */
 function deleteFailMessage(code: string): string {
     switch (code) {
-        case "permission":
-            return i18n.t("localMusic.deleteNoPermission");
-        case "notFound":
-            return i18n.t("localMusic.deleteNotFound");
-        case "io":
-            return i18n.t("localMusic.deleteIoFailed");
+        case 'permission':
+            return i18n.t('localMusic.deleteNoPermission');
+        case 'notFound':
+            return i18n.t('localMusic.deleteNotFound');
+        case 'io':
+            return i18n.t('localMusic.deleteIoFailed');
         default:
-            return i18n.t("localMusic.deleteFailed");
+            return i18n.t('localMusic.deleteFailed');
     }
 }
 
@@ -172,8 +173,8 @@ async function importLocal(_folderPaths: string[]): Promise<boolean> {
     const token = nanoid();
     importToken = token;
     const prevSettings = localMusic.getScanSettings();
-    setImportProgress(i18n.t("localMusic.scanLocalMusic"));
-    localMusic.setScanSettings({ mode: "custom", includedDirs: _folderPaths });
+    setImportProgress(i18n.t('localMusic.scanLocalMusic'));
+    localMusic.setScanSettings({ mode: 'custom', includedDirs: _folderPaths });
     localMusic.startScan();
 
     const store = getDefaultStore();
@@ -191,7 +192,7 @@ async function importLocal(_folderPaths: string[]): Promise<boolean> {
                 });
             }
             if (!ok) {
-                reject(new Error("Import Broken"));
+                reject(new Error('Import Broken'));
                 return;
             }
             addMusic(toLegacyItems(localMusic.getMusicList()));
@@ -199,9 +200,9 @@ async function importLocal(_folderPaths: string[]): Promise<boolean> {
         };
         unsub = store.sub(scanStatusAtom, () => {
             const status = store.get(scanStatusAtom);
-            if (status === "completed") {
+            if (status === 'completed') {
                 finish(true);
-            } else if (status === "cancelled" || status === "failed") {
+            } else if (status === 'cancelled' || status === 'failed') {
                 finish(false);
             }
         });
@@ -216,9 +217,9 @@ function isLocalMusic(
         return undefined;
     }
     // core 是唯一真源：先在它的列表里找（含扫描与下载成品），找不到才回落到 legacy 表
-    const coreMatch = (localMusic.getMusicList() as unknown as IMusic.IMusicItem[]).find(_ =>
-        isSameMediaItem(_, musicItem),
-    );
+    const coreMatch = (
+        localMusic.getMusicList() as unknown as IMusic.IMusicItem[]
+    ).find(_ => isSameMediaItem(_, musicItem));
     if (coreMatch) {
         return coreMatch;
     }

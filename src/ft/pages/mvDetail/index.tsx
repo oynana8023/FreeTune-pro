@@ -20,24 +20,30 @@
  *  - 横屏：整屏视频，抽屉默认收起
  *  - 横屏平板：视频限宽 1280 居中，避免超宽屏拉成一条
  */
-import Icon from "@ft/base/icon";
-import ListEmpty from "@ft/base/listEmpty";
-import ListFooter from "@ft/base/listFooter";
-import StatusBar from "@ft/base/statusBar";
-import ThemeText from "@ft/base/themeText";
-import { listMusicMVs, resolveMvPlayUrl } from "@ft/core/mv";
-import useOrientation, { useWindowSize } from "@ft/hooks/useOrientation";
-import { useI18N } from "@ft/i18n";
-import Comment from "@ft/pages/musicComments/comment";
-import useComments from "@ft/pages/musicComments/useComments";
-import { ROUTE_PATH, useNavigate, useParams } from "@ft/router";
-import { RequestStateCode } from "@ft/tokens/commonConst";
-import { useConceptPalette } from "@ft/tokens/conceptTokens";
-import { errorLog } from "@ft/utils/log";
-import rpx, { responsiveStyles } from "@ft/utils/rpx";
-import { useNavigation } from "@react-navigation/native";
-import { FlashList } from "@shopify/flash-list";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Icon from '@ft/base/icon';
+import ListEmpty from '@ft/base/listEmpty';
+import ListFooter from '@ft/base/listFooter';
+import StatusBar from '@ft/base/statusBar';
+import ThemeText from '@ft/base/themeText';
+import { listMusicMVs, resolveMvPlayUrl } from '@ft/core/mv';
+import useOrientation, { useWindowSize } from '@ft/hooks/useOrientation';
+import { useI18N } from '@ft/i18n';
+import Comment from '@ft/pages/musicComments/comment';
+import useComments from '@ft/pages/musicComments/useComments';
+import { ROUTE_PATH, useNavigate, useParams } from '@ft/router';
+import { RequestStateCode } from '@ft/tokens/commonConst';
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
+import { errorLog } from '@ft/utils/log';
+import rpx, { responsiveStyles } from '@ft/utils/rpx';
+import { useNavigation } from '@react-navigation/native';
+import { FlashList } from '@shopify/flash-list';
+import React, {
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
 import {
     ActivityIndicator,
     BackHandler,
@@ -46,14 +52,18 @@ import {
     ScrollView,
     StyleSheet,
     View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Path } from "react-native-svg";
-import Video, { type VideoRef } from "react-native-video";
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
+import Video, { type VideoRef } from 'react-native-video';
 
-import NativeSystem from "@/native/specs/NativeSystem";
+import {
+    setImmersiveSystemBars,
+    setScreenOrientation,
+    setScreenBrightness,
+} from '@/native/system';
 
-type PlayState = "loading" | "playing" | "error";
+type PlayState = 'loading' | 'playing' | 'error';
 
 /** 时间格式化：mm:ss（超过一小时才带小时） */
 function fmt(seconds: number): string {
@@ -61,14 +71,14 @@ function fmt(seconds: number): string {
     const h = Math.floor(total / 3600);
     const m = Math.floor((total % 3600) / 60);
     const s = total % 60;
-    const pad = (n: number) => String(n).padStart(2, "0");
+    const pad = (n: number) => String(n).padStart(2, '0');
     return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
 }
 
 /** 全屏 / 退出全屏图标（四角括线，与项目线性图标风格一致） */
 function FullscreenGlyph({ size, active }: { size: number; active: boolean }) {
     const s = size;
-    const stroke = "#FFFFFF";
+    const stroke = '#FFFFFF';
     const w = Math.max(2, s / 12);
     const arm = s * 0.34;
     if (active) {
@@ -76,7 +86,13 @@ function FullscreenGlyph({ size, active }: { size: number; active: boolean }) {
         return (
             <Svg width={s} height={s} viewBox={`0 0 ${s} ${s}`}>
                 <Path
-                    d={`M0 ${arm} L${arm} ${arm} L${arm} 0 M${s - arm} 0 L${s - arm} ${arm} L${s} ${arm} M0 ${s - arm} L${arm} ${s - arm} L${arm} ${s} M${s - arm} ${s} L${s - arm} ${s - arm} L${s} ${s - arm}`}
+                    d={`M0 ${arm} L${arm} ${arm} L${arm} 0 M${s - arm} 0 L${
+                        s - arm
+                    } ${arm} L${s} ${arm} M0 ${s - arm} L${arm} ${
+                        s - arm
+                    } L${arm} ${s} M${s - arm} ${s} L${s - arm} ${
+                        s - arm
+                    } L${s} ${s - arm}`}
                     stroke={stroke}
                     strokeWidth={w}
                     fill="none"
@@ -87,7 +103,11 @@ function FullscreenGlyph({ size, active }: { size: number; active: boolean }) {
     return (
         <Svg width={s} height={s} viewBox={`0 0 ${s} ${s}`}>
             <Path
-                d={`M0 ${arm} L0 0 L${arm} 0 M${s - arm} 0 L${s} 0 L${s} ${arm} M0 ${s - arm} L0 ${s} L${arm} ${s} M${s - arm} ${s} L${s} ${s} L${s} ${s - arm}`}
+                d={`M0 ${arm} L0 0 L${arm} 0 M${
+                    s - arm
+                } 0 L${s} 0 L${s} ${arm} M0 ${s - arm} L0 ${s} L${arm} ${s} M${
+                    s - arm
+                } ${s} L${s} ${s} L${s} ${s - arm}`}
                 stroke={stroke}
                 strokeWidth={w}
                 fill="none"
@@ -110,7 +130,7 @@ interface VideoErrorEvent {
 }
 
 export default function MvDetail() {
-    const { mvItem, musicItem } = useParams<"mv-detail">();
+    const { mvItem, musicItem } = useParams<'mv-detail'>();
     const navigate = useNavigate();
     const navigation = useNavigation();
     const { t } = useI18N();
@@ -125,13 +145,15 @@ export default function MvDetail() {
         uri: string;
         headers?: Record<string, string>;
     } | null>(null);
-    const [state, setState] = useState<PlayState>("loading");
+    const [state, setState] = useState<PlayState>('loading');
     const [related, setRelated] = useState<IMv.IMvItem[]>([]);
     /** MV 换源：auto=按本曲音源优先，其余=只看指定音源的 MV */
-    const [mvSource, setMvSource] = useState<"auto" | "kugou-lite" | "netease">("auto");
+    const [mvSource, setMvSource] = useState<'auto' | 'kugou-lite' | 'netease'>(
+        'auto',
+    );
     const [mvSourceBusy, setMvSourceBusy] = useState(false);
     const [paused, setPaused] = useState(false);
-    const [failed, setFailed] = useState("");
+    const [failed, setFailed] = useState('');
     /** 全屏键：锁横屏（画面本身已整屏铺满，这里只管方向） */
     const [full, setFull] = useState(false);
     const [current, setCurrent] = useState(0);
@@ -153,7 +175,7 @@ export default function MvDetail() {
     const [brightness, setBrightness] = useState<number | null>(null);
     const [hud, setHud] = useState<string | null>(null);
 
-    const isLandscape = orientation === "horizontal";
+    const isLandscape = orientation === 'horizontal';
     const shortSide = Math.min(width, height);
     const isTablet = shortSide >= 600;
 
@@ -169,7 +191,7 @@ export default function MvDetail() {
         | IMusic.IMusicItem
         | undefined;
     const [commentState, comments, loadMore] = useComments(
-        commentTarget ?? ({ id: "", platform: "" } as IMusic.IMusicItem),
+        commentTarget ?? ({ id: '', platform: '' } as IMusic.IMusicItem),
     );
 
     /** 现取播放地址：任何重试都重新走一次签名 */
@@ -177,17 +199,17 @@ export default function MvDetail() {
         if (!mvItem) {
             return;
         }
-        setState("loading");
-        setFailed("");
+        setState('loading');
+        setFailed('');
         try {
             const res = await resolveMvPlayUrl(mvItem);
             setSource({ uri: res.url, headers: res.headers });
-            setState("playing");
+            setState('playing');
         } catch (e: unknown) {
             const msg = (e as Error | undefined)?.message ?? String(e);
             setFailed(msg);
-            setState("error");
-            errorLog("MV 取链失败", msg);
+            setState('error');
+            errorLog('MV 取链失败', msg);
         }
     }, [mvItem]);
 
@@ -214,14 +236,14 @@ export default function MvDetail() {
     /** 进页面就沉浸式：整屏布满手机，状态栏/导航栏都不占位置 */
     useEffect(() => {
         try {
-            NativeSystem.setImmersiveSystemBars(true);
+            setImmersiveSystemBars(true);
         } catch {
             // 原生桥不可用时只做布局，不影响播放
         }
         return () => {
             try {
-                NativeSystem.setImmersiveSystemBars(false);
-                NativeSystem.setScreenOrientation("auto");
+                setImmersiveSystemBars(false);
+                setScreenOrientation('auto');
             } catch {
                 // ignore
             }
@@ -240,8 +262,8 @@ export default function MvDetail() {
         setFull(next);
         setSheetOpen(next ? false : prevSheet.current);
         try {
-            NativeSystem.setScreenOrientation(next ? "landscape" : "auto");
-            NativeSystem.setImmersiveSystemBars(true);
+            setScreenOrientation(next ? 'landscape' : 'auto');
+            setImmersiveSystemBars(true);
         } catch {
             // ignore
         }
@@ -272,10 +294,7 @@ export default function MvDetail() {
             return 0;
         }
         const ratio = videoAspect > 0 ? videoAspect : 16 / 9;
-        return Math.min(
-            Math.round(width / ratio),
-            Math.round(height * 0.72),
-        );
+        return Math.min(Math.round(width / ratio), Math.round(height * 0.72));
     }, [isLandscape, videoAspect, width, height]);
 
     /** 抽屉高度：横屏约半屏；竖屏紧接画面盒下沿，把剩余高度全给评论 */
@@ -291,13 +310,23 @@ export default function MvDetail() {
     /** 控制条贴着画面下沿：竖屏在画面盒底 / 评论上沿，横屏在抽屉上沿 */
     const barBottom = useMemo(() => {
         if (isLandscape) {
-            return (sheetOpen && !full ? sheetHeight : 0) + insets.bottom + rpx(10);
+            return (
+                (sheetOpen && !full ? sheetHeight : 0) + insets.bottom + rpx(10)
+            );
         }
         return (
             (sheetOpen ? sheetHeight : Math.max(0, height - portraitStageH)) +
             rpx(10)
         );
-    }, [isLandscape, sheetOpen, full, sheetHeight, insets.bottom, height, portraitStageH]);
+    }, [
+        isLandscape,
+        sheetOpen,
+        full,
+        sheetHeight,
+        insets.bottom,
+        height,
+        portraitStageH,
+    ]);
 
     // —— 控制条显隐 / 手势 / 倍速 ——
 
@@ -308,7 +337,7 @@ export default function MvDetail() {
     /** 全屏前的抽屉状态：退出全屏要还原 */
     const prevSheet = useRef(sheetOpen);
     const gesture = useRef({
-        zone: "mid" as "left" | "mid" | "right",
+        zone: 'mid' as 'left' | 'mid' | 'right',
         startY: 0,
         startVolume: 1,
         startBrightness: 0.5,
@@ -335,7 +364,7 @@ export default function MvDetail() {
     /** 4 秒无操作自动清屏；暂停 / 加载失败 / 倍速菜单打开时不隐藏 */
     const scheduleHide = useCallback(() => {
         clearControlsTimer();
-        if (state !== "playing" || paused || speedMenuOpen) {
+        if (state !== 'playing' || paused || speedMenuOpen) {
             return;
         }
         controlsTimer.current = setTimeout(() => {
@@ -371,7 +400,7 @@ export default function MvDetail() {
             return;
         }
         try {
-            NativeSystem.setScreenBrightness(brightness);
+            setScreenBrightness(brightness);
         } catch {
             // 原生桥不可用时忽略
         }
@@ -379,7 +408,7 @@ export default function MvDetail() {
     useEffect(
         () => () => {
             try {
-                NativeSystem.setScreenBrightness(-1);
+                setScreenBrightness(-1);
             } catch {
                 // ignore
             }
@@ -395,10 +424,10 @@ export default function MvDetail() {
         const { locationX, locationY } = e.nativeEvent;
         const zone =
             locationX < width * 0.4
-                ? "left"
+                ? 'left'
                 : locationX > width * 0.6
-                  ? "right"
-                  : "mid";
+                ? 'right'
+                : 'mid';
         gesture.current = {
             zone,
             startY: locationY,
@@ -413,14 +442,14 @@ export default function MvDetail() {
             clearTimeout(holdTimer.current);
             holdTimer.current = null;
         }
-        if (zone !== "mid") {
+        if (zone !== 'mid') {
             holdTimer.current = setTimeout(() => {
                 const g = gesture.current;
                 if (!g.moved && !g.hold) {
                     g.hold = true;
                     rateBeforeHold.current = rate;
                     setRate(2);
-                    flashHud(t("mv.hudSpeed", { n: "2" }));
+                    flashHud(t('mv.hudSpeed', { n: '2' }));
                 }
             }, 320);
         }
@@ -440,20 +469,19 @@ export default function MvDetail() {
             return;
         }
         const span = Math.max(1, height * 0.55);
-        if (g.zone === "left") {
-            const next = Math.max(
-                0,
-                Math.min(1, g.startVolume - dy / span),
-            );
+        if (g.zone === 'left') {
+            const next = Math.max(0, Math.min(1, g.startVolume - dy / span));
             setVolume(next);
-            flashHud(t("mv.hudVolume", { n: String(Math.round(next * 100)) }));
-        } else if (g.zone === "right") {
+            flashHud(t('mv.hudVolume', { n: String(Math.round(next * 100)) }));
+        } else if (g.zone === 'right') {
             const next = Math.max(
                 0.01,
                 Math.min(1, g.startBrightness - dy / span),
             );
             setBrightness(next);
-            flashHud(t("mv.hudBrightness", { n: String(Math.round(next * 100)) }));
+            flashHud(
+                t('mv.hudBrightness', { n: String(Math.round(next * 100)) }),
+            );
         }
     };
 
@@ -470,7 +498,7 @@ export default function MvDetail() {
             return;
         }
         const elapsed = Date.now() - g.startedAt;
-        if (g.zone === "mid" && !g.moved && elapsed < 500) {
+        if (g.zone === 'mid' && !g.moved && elapsed < 500) {
             toggleControls();
         } else if (g.moved) {
             revealControls();
@@ -480,27 +508,23 @@ export default function MvDetail() {
 
     // 全屏是一级：返回只退全屏，不回上一路由
     useEffect(() => {
-        const sub = BackHandler.addEventListener(
-            "hardwareBackPress",
-            () => {
-                if (full) {
-                    setFull(false);
-                    setSheetOpen(prevSheet.current);
-                    try {
-                        NativeSystem.setScreenOrientation("auto");
-                    } catch {
-                        // ignore
-                    }
-                    return true;
+        const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+            if (full) {
+                setFull(false);
+                setSheetOpen(prevSheet.current);
+                try {
+                    setScreenOrientation('auto');
+                } catch {
+                    // ignore
                 }
-                return false;
-            },
-        );
+                return true;
+            }
+            return false;
+        });
         return () => {
             sub.remove();
         };
     }, [full]);
-
 
     if (!mvItem) {
         return (
@@ -508,7 +532,7 @@ export default function MvDetail() {
                 <StatusBar hidden barStyle="light-content" />
                 <View style={styles.centerMask}>
                     <ThemeText style={styles.maskText}>
-                        {t("mv.notFound")}
+                        {t('mv.notFound')}
                     </ThemeText>
                 </View>
             </View>
@@ -523,10 +547,9 @@ export default function MvDetail() {
             <View
                 style={[
                     styles.videoStage,
-                    isLandscape
-                        ? { bottom: 0 }
-                        : { height: portraitStageH },
-                ]}>
+                    isLandscape ? { bottom: 0 } : { height: portraitStageH },
+                ]}
+            >
                 <Video
                     ref={videoRef}
                     source={
@@ -547,7 +570,7 @@ export default function MvDetail() {
                         setCurrent(Number(e?.currentTime ?? 0));
                     }}
                     onLoad={(e: VideoLoadEvent) => {
-                        setState("playing");
+                        setState('playing');
                         setDuration(Number(e?.duration ?? 0));
                         const ns = e?.naturalSize;
                         if (ns && ns.width && ns.height) {
@@ -559,9 +582,10 @@ export default function MvDetail() {
                         setCurrent(total);
                     }}
                     onError={(e: VideoErrorEvent) => {
-                        const msg = e?.error?.localizedDescription ?? t("mv.error");
+                        const msg =
+                            e?.error?.localizedDescription ?? t('mv.error');
                         setFailed(String(msg));
-                        setState("error");
+                        setState('error');
                     }}
                 />
 
@@ -589,13 +613,15 @@ export default function MvDetail() {
                     { top: insets.top + rpx(8) },
                     controlsVisible ? null : styles.hidden,
                 ]}
-                pointerEvents={controlsVisible ? "auto" : "none"}>
+                pointerEvents={controlsVisible ? 'auto' : 'none'}
+            >
                 <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={t("common.back")}
+                    accessibilityLabel={t('common.back')}
                     hitSlop={12}
                     onPress={() => navigation.goBack()}
-                    style={styles.backBtn}>
+                    style={styles.backBtn}
+                >
                     <Icon name="arrow-left" size={rpx(36)} color="#FFFFFF" />
                 </Pressable>
                 <View style={styles.topTitle}>
@@ -605,7 +631,8 @@ export default function MvDetail() {
                     {mvItem.artist ? (
                         <ThemeText
                             numberOfLines={1}
-                            style={styles.topArtistText}>
+                            style={styles.topArtistText}
+                        >
                             {mvItem.artist}
                         </ThemeText>
                     ) : null}
@@ -613,16 +640,18 @@ export default function MvDetail() {
             </View>
 
             {/* 底部渐隐 + 控制条（跟随抽屉高度上移） */}
-            {(state === "playing" || state === "loading") && source ? (
+            {(state === 'playing' || state === 'loading') && source ? (
                 <>
                     {controlsVisible && speedMenuOpen ? (
                         <View
                             style={[
                                 styles.speedMenu,
                                 { bottom: barBottom + rpx(70) },
-                            ]}>
+                            ]}
+                        >
                             {[0.5, 0.75, 1, 1.25, 1.5, 2].map(v => (
-                                <Pressable hitSlop={8}
+                                <Pressable
+                                    hitSlop={8}
                                     key={v}
                                     accessibilityRole="button"
                                     accessibilityLabel={`${v}x`}
@@ -636,7 +665,8 @@ export default function MvDetail() {
                                         rate === v
                                             ? styles.speedItemActive
                                             : null,
-                                    ]}>
+                                    ]}
+                                >
                                     <ThemeText style={styles.speedText}>
                                         {v}x
                                     </ThemeText>
@@ -650,15 +680,17 @@ export default function MvDetail() {
                             { bottom: barBottom },
                             controlsVisible ? null : styles.hidden,
                         ]}
-                        pointerEvents={controlsVisible ? "auto" : "none"}>
+                        pointerEvents={controlsVisible ? 'auto' : 'none'}
+                    >
                         <Pressable
                             accessibilityRole="button"
-                            accessibilityLabel={t("musicBar.playPause")}
+                            accessibilityLabel={t('musicBar.playPause')}
                             hitSlop={10}
                             onPress={() => setPaused(p => !p)}
-                            style={styles.ctrlBtn}>
+                            style={styles.ctrlBtn}
+                        >
                             <Icon
-                                name={paused ? "play" : "pause"}
+                                name={paused ? 'play' : 'pause'}
                                 size={rpx(40)}
                                 color="#FFFFFF"
                             />
@@ -666,7 +698,8 @@ export default function MvDetail() {
                         <ThemeText style={styles.timeText}>
                             {fmt(current)}
                         </ThemeText>
-                        <Pressable hitSlop={8}
+                        <Pressable
+                            hitSlop={8}
                             style={styles.barHit}
                             onLayout={e => {
                                 barWidthRef.current =
@@ -704,7 +737,8 @@ export default function MvDetail() {
                             onTouchEnd={e => {
                                 onBarTouch(e.nativeEvent.locationX);
                                 setDragging(false);
-                            }}>
+                            }}
+                        >
                             <View style={styles.barTrack}>
                                 <View
                                     style={[
@@ -734,13 +768,20 @@ export default function MvDetail() {
                         <Pressable
                             accessibilityRole="button"
                             accessibilityLabel={
-                                sheetOpen ? t("mv.hideComments") : t("mv.comments")
+                                sheetOpen
+                                    ? t('mv.hideComments')
+                                    : t('mv.comments')
                             }
                             hitSlop={10}
                             onPress={() => setSheetOpen(v => !v)}
-                            style={styles.ctrlBtn}>
+                            style={styles.ctrlBtn}
+                        >
                             <Icon
-                                name={sheetOpen ? "minus" : "chat-bubble-oval-left-ellipsis"}
+                                name={
+                                    sheetOpen
+                                        ? 'minus'
+                                        : 'chat-bubble-oval-left-ellipsis'
+                                }
                                 size={rpx(34)}
                                 color="#FFFFFF"
                             />
@@ -753,40 +794,51 @@ export default function MvDetail() {
                                 setSpeedMenuOpen(v => !v);
                                 revealControls();
                             }}
-                            style={styles.ctrlBtn}>
+                            style={styles.ctrlBtn}
+                        >
                             <ThemeText style={styles.rateText}>
                                 {rate}x
                             </ThemeText>
                         </Pressable>
                         <Pressable
                             accessibilityRole="button"
-                            accessibilityLabel={t("mv.fullscreen")}
+                            accessibilityLabel={t('mv.fullscreen')}
                             hitSlop={10}
                             onPress={toggleFullscreen}
-                            style={styles.ctrlBtn}>
+                            style={styles.ctrlBtn}
+                        >
                             <FullscreenGlyph size={rpx(34)} active={full} />
                         </Pressable>
                     </View>
                 </>
             ) : null}
 
-            {state === "loading" ? (
+            {state === 'loading' ? (
                 <View style={styles.centerMask}>
                     <ActivityIndicator color={palette.accent} />
-                    <ThemeText style={styles.maskText}>{t("mv.loading")}</ThemeText>
+                    <ThemeText style={styles.maskText}>
+                        {t('mv.loading')}
+                    </ThemeText>
                 </View>
             ) : null}
 
-            {state === "error" ? (
+            {state === 'error' ? (
                 <View style={styles.centerMask}>
-                    <ThemeText style={styles.maskText}>{t("mv.error")}</ThemeText>
+                    <ThemeText style={styles.maskText}>
+                        {t('mv.error')}
+                    </ThemeText>
                     <ThemeText style={styles.maskSub}>{failed}</ThemeText>
-                    <Pressable hitSlop={8}
+                    <Pressable
+                        hitSlop={8}
                         accessibilityRole="button"
                         onPress={loadSource}
-                        style={[styles.retryBtn, { borderColor: palette.accent }]}>
+                        style={[
+                            styles.retryBtn,
+                            { borderColor: palette.accent },
+                        ]}
+                    >
                         <ThemeText style={{ color: palette.accent }}>
-                            {t("mv.retry")}
+                            {t('mv.retry')}
                         </ThemeText>
                     </Pressable>
                 </View>
@@ -802,12 +854,15 @@ export default function MvDetail() {
                             backgroundColor: palette.surface,
                             borderColor: palette.divider,
                         },
-                    ]}>
-                    <Pressable hitSlop={8}
+                    ]}
+                >
+                    <Pressable
+                        hitSlop={8}
                         accessibilityRole="button"
-                        accessibilityLabel={t("mv.hideComments")}
+                        accessibilityLabel={t('mv.hideComments')}
                         onPress={() => setSheetOpen(false)}
-                        style={styles.sheetGrab}>
+                        style={styles.sheetGrab}
+                    >
                         <View
                             style={[
                                 styles.sheetGrabBar,
@@ -818,7 +873,7 @@ export default function MvDetail() {
                     <FlashList
                         data={comments}
                         keyExtractor={(item, index) =>
-                            `${item.nickName ?? "c"}-${index}`
+                            `${item.nickName ?? 'c'}-${index}`
                         }
                         renderItem={({ item }) => <Comment comment={item} />}
                         ListHeaderComponent={
@@ -827,36 +882,47 @@ export default function MvDetail() {
                                     horizontal
                                     showsHorizontalScrollIndicator={false}
                                     style={styles.mvSourceScroll}
-                                    contentContainerStyle={styles.mvSourceRow}>
+                                    contentContainerStyle={styles.mvSourceRow}
+                                >
                                     {(
                                         [
-                                            ["auto", "自动"],
-                                            ["kugou-lite", "酷狗 MV"],
-                                            ["netease", "网易云 MV"],
+                                            ['auto', '自动'],
+                                            ['kugou-lite', '酷狗 MV'],
+                                            ['netease', '网易云 MV'],
                                         ] as const
                                     ).map(([platform, label]) => {
                                         const active = mvSource === platform;
                                         return (
-                                            <Pressable hitSlop={8}
+                                            <Pressable
+                                                hitSlop={8}
                                                 key={platform}
                                                 disabled={mvSourceBusy}
                                                 onPress={() => {
                                                     setMvSource(platform);
                                                     // 切到指定源时，如果当前 MV 不是该源，直接跳到该源的第一条
                                                     if (
-                                                        platform !== "auto" &&
-                                                        (mvItem as any).pluginPlatform !== platform
+                                                        platform !== 'auto' &&
+                                                        (mvItem as any)
+                                                            .pluginPlatform !==
+                                                            platform
                                                     ) {
                                                         const anchor =
-                                                            mvItem.musicItem ?? musicItem;
+                                                            mvItem.musicItem ??
+                                                            musicItem;
                                                         if (!anchor) return;
                                                         setMvSourceBusy(true);
-                                                        listMusicMVs(anchor, 1, platform)
+                                                        listMusicMVs(
+                                                            anchor,
+                                                            1,
+                                                            platform,
+                                                        )
                                                             .then(list => {
-                                                                const hit = list.find(
-                                                                    item =>
-                                                                        item.id !== mvItem.id,
-                                                                );
+                                                                const hit =
+                                                                    list.find(
+                                                                        item =>
+                                                                            item.id !==
+                                                                            mvItem.id,
+                                                                    );
                                                                 if (hit) {
                                                                     navigate(
                                                                         ROUTE_PATH.MV_DETAIL,
@@ -869,7 +935,9 @@ export default function MvDetail() {
                                                                 }
                                                             })
                                                             .finally(() =>
-                                                                setMvSourceBusy(false),
+                                                                setMvSourceBusy(
+                                                                    false,
+                                                                ),
                                                             );
                                                     }
                                                 }}
@@ -881,9 +949,10 @@ export default function MvDetail() {
                                                             : palette.divider,
                                                         backgroundColor: active
                                                             ? palette.accent
-                                                            : "transparent",
+                                                            : 'transparent',
                                                     },
-                                                ]}>
+                                                ]}
+                                            >
                                                 <ThemeText
                                                     style={[
                                                         styles.mvSourceChipText,
@@ -892,7 +961,8 @@ export default function MvDetail() {
                                                                 ? palette.onAccent
                                                                 : palette.textSecondary,
                                                         },
-                                                    ]}>
+                                                    ]}
+                                                >
                                                     {label}
                                                 </ThemeText>
                                             </Pressable>
@@ -900,23 +970,37 @@ export default function MvDetail() {
                                     })}
                                 </ScrollView>
                                 {mvItem.desc ? (
-                                    <ThemeText style={[styles.desc, { color: palette.textSecondary }]}>
+                                    <ThemeText
+                                        style={[
+                                            styles.desc,
+                                            { color: palette.textSecondary },
+                                        ]}
+                                    >
                                         {mvItem.desc}
                                     </ThemeText>
                                 ) : null}
                                 {related.length ? (
                                     <>
-                                        <ThemeText style={[styles.relatedTitle, { color: palette.text }]}>
-                                            {t("mv.otherVersions")}
+                                        <ThemeText
+                                            style={[
+                                                styles.relatedTitle,
+                                                { color: palette.text },
+                                            ]}
+                                        >
+                                            {t('mv.otherVersions')}
                                         </ThemeText>
                                         <ScrollView
                                             horizontal
-                                            showsHorizontalScrollIndicator={false}
+                                            showsHorizontalScrollIndicator={
+                                                false
+                                            }
                                             contentContainerStyle={
                                                 styles.relatedRow
-                                            }>
+                                            }
+                                        >
                                             {related.map(item => (
-                                                <Pressable hitSlop={8}
+                                                <Pressable
+                                                    hitSlop={8}
                                                     key={item.id}
                                                     accessibilityRole="button"
                                                     onPress={() =>
@@ -935,10 +1019,17 @@ export default function MvDetail() {
                                                             borderColor:
                                                                 palette.divider,
                                                         },
-                                                    ]}>
+                                                    ]}
+                                                >
                                                     <ThemeText
                                                         numberOfLines={1}
-                                                        style={[styles.relatedText, { color: palette.textSecondary }]}>
+                                                        style={[
+                                                            styles.relatedText,
+                                                            {
+                                                                color: palette.textSecondary,
+                                                            },
+                                                        ]}
+                                                    >
                                                         {item.title}
                                                     </ThemeText>
                                                 </Pressable>
@@ -946,8 +1037,13 @@ export default function MvDetail() {
                                         </ScrollView>
                                     </>
                                 ) : null}
-                                <ThemeText style={[styles.commentsTitle, { color: palette.text }]}>
-                                    {t("mv.comments")}
+                                <ThemeText
+                                    style={[
+                                        styles.commentsTitle,
+                                        { color: palette.text },
+                                    ]}
+                                >
+                                    {t('mv.comments')}
                                 </ThemeText>
                             </>
                         }
@@ -958,8 +1054,13 @@ export default function MvDetail() {
                                     onRetry={loadMore}
                                 />
                             ) : (
-                                <ThemeText style={[styles.emptyText, { color: palette.textSecondary }]}>
-                                    {t("mv.commentsUnsupported")}
+                                <ThemeText
+                                    style={[
+                                        styles.emptyText,
+                                        { color: palette.textSecondary },
+                                    ]}
+                                >
+                                    {t('mv.commentsUnsupported')}
                                 </ThemeText>
                             )
                         }
@@ -984,142 +1085,141 @@ export default function MvDetail() {
                     />
                 </View>
             ) : null}
-
         </View>
     );
 }
 
 const styles = responsiveStyles(() =>
     StyleSheet.create({
-        root: { flex: 1, backgroundColor: "#0E0B09" },
+        root: { flex: 1, backgroundColor: '#0E0B09' },
         videoStage: {
-            position: "absolute",
+            position: 'absolute',
             top: 0,
             left: 0,
             right: 0,
         },
         videoFill: {
-            position: "absolute",
+            position: 'absolute',
             top: 0,
             left: 0,
             right: 0,
             bottom: 0,
         },
-        videoTablet: { position: "absolute", top: 0, alignSelf: "center" },
+        videoTablet: { position: 'absolute', top: 0, alignSelf: 'center' },
         /** 全屏时藏顶栏（保留占位不影响手势，靠 pointerEvents 关掉触摸） */
         hidden: { opacity: 0 },
         topBar: {
-            position: "absolute",
+            position: 'absolute',
             left: rpx(20),
             right: rpx(20),
-            flexDirection: "row",
-            alignItems: "center",
+            flexDirection: 'row',
+            alignItems: 'center',
         },
         backBtn: {
             width: rpx(72),
             height: rpx(72),
-            alignItems: "center",
-            justifyContent: "center",
+            alignItems: 'center',
+            justifyContent: 'center',
         },
         topTitle: { flex: 1, marginLeft: rpx(8) },
         topTitleText: {
-            color: "#FFFFFF",
+            color: '#FFFFFF',
             fontSize: rpx(28),
-            fontWeight: "600",
-            textShadowColor: "rgba(0,0,0,0.55)",
+            fontWeight: '600',
+            textShadowColor: 'rgba(0,0,0,0.55)',
             textShadowOffset: { width: 0, height: 1 },
             textShadowRadius: 3,
         },
         topArtistText: {
             marginTop: rpx(4),
-            color: "rgba(255,255,255,0.72)",
+            color: 'rgba(255,255,255,0.72)',
             fontSize: rpx(22),
-            textShadowColor: "rgba(0,0,0,0.55)",
+            textShadowColor: 'rgba(0,0,0,0.55)',
             textShadowOffset: { width: 0, height: 1 },
             textShadowRadius: 3,
         },
         controlBar: {
-            position: "absolute",
+            position: 'absolute',
             left: 0,
             right: 0,
-            flexDirection: "row",
-            alignItems: "center",
+            flexDirection: 'row',
+            alignItems: 'center',
             paddingHorizontal: rpx(20),
             paddingVertical: rpx(10),
         },
         ctrlBtn: {
             width: rpx(64),
             height: rpx(64),
-            alignItems: "center",
-            justifyContent: "center",
+            alignItems: 'center',
+            justifyContent: 'center',
         },
-        timeText: { color: "#FFFFFF", fontSize: rpx(20), opacity: 0.85 },
-        rateText: { color: "#FFFFFF", fontSize: rpx(22), fontWeight: "600" },
+        timeText: { color: '#FFFFFF', fontSize: rpx(20), opacity: 0.85 },
+        rateText: { color: '#FFFFFF', fontSize: rpx(22), fontWeight: '600' },
         speedMenu: {
-            position: "absolute",
+            position: 'absolute',
             left: rpx(20),
             right: rpx(20),
-            flexDirection: "row",
-            justifyContent: "center",
-            alignItems: "center",
+            flexDirection: 'row',
+            justifyContent: 'center',
+            alignItems: 'center',
         },
         speedItem: {
             paddingHorizontal: rpx(18),
             paddingVertical: rpx(10),
             marginHorizontal: rpx(4),
             borderRadius: rpx(12),
-            backgroundColor: "rgba(0,0,0,0.35)",
+            backgroundColor: 'rgba(0,0,0,0.35)',
         },
-        speedItemActive: { backgroundColor: "rgba(255,255,255,0.28)" },
-        speedText: { color: "#FFFFFF", fontSize: rpx(22) },
+        speedItemActive: { backgroundColor: 'rgba(255,255,255,0.28)' },
+        speedText: { color: '#FFFFFF', fontSize: rpx(22) },
         hud: {
-            position: "absolute",
-            alignSelf: "center",
-            top: "42%",
+            position: 'absolute',
+            alignSelf: 'center',
+            top: '42%',
             paddingHorizontal: rpx(24),
             paddingVertical: rpx(10),
             borderRadius: rpx(12),
-            backgroundColor: "rgba(0,0,0,0.45)",
+            backgroundColor: 'rgba(0,0,0,0.45)',
         },
-        hudText: { color: "#FFFFFF", fontSize: rpx(24) },
+        hudText: { color: '#FFFFFF', fontSize: rpx(24) },
         barHit: {
             flex: 1,
             height: rpx(48),
-            justifyContent: "center",
+            justifyContent: 'center',
             marginHorizontal: rpx(10),
         },
         barTrack: {
             height: rpx(6),
             borderRadius: rpx(3),
-            backgroundColor: "rgba(255,255,255,0.28)",
-            justifyContent: "center",
+            backgroundColor: 'rgba(255,255,255,0.28)',
+            justifyContent: 'center',
         },
         barFill: {
             height: rpx(6),
             borderRadius: rpx(3),
-            backgroundColor: "#FFFFFF",
+            backgroundColor: '#FFFFFF',
         },
         barDot: {
-            position: "absolute",
+            position: 'absolute',
             top: -rpx(5),
             width: rpx(16),
             height: rpx(16),
             borderRadius: rpx(8),
             marginLeft: -rpx(8),
-            backgroundColor: "#FFFFFF",
+            backgroundColor: '#FFFFFF',
         },
         centerMask: {
-            position: "absolute",
+            position: 'absolute',
             top: 0,
             left: 0,
             right: 0,
             bottom: 0,
-            alignItems: "center",
-            justifyContent: "center",
+            alignItems: 'center',
+            justifyContent: 'center',
         },
-        maskText: { color: "#FFFFFF", marginTop: rpx(16) },
+        maskText: { color: '#FFFFFF', marginTop: rpx(16) },
         maskSub: {
-            color: "#B9AAA0",
+            color: '#B9AAA0',
             fontSize: rpx(22),
             marginTop: rpx(8),
             paddingHorizontal: rpx(40),
@@ -1132,7 +1232,7 @@ const styles = responsiveStyles(() =>
             paddingVertical: rpx(10),
         },
         sheet: {
-            position: "absolute",
+            position: 'absolute',
             left: 0,
             right: 0,
             bottom: 0,
@@ -1141,8 +1241,8 @@ const styles = responsiveStyles(() =>
             borderTopWidth: StyleSheet.hairlineWidth,
         },
         sheetGrab: {
-            alignItems: "center",
-            justifyContent: "center",
+            alignItems: 'center',
+            justifyContent: 'center',
             height: rpx(40),
         },
         sheetGrabBar: {
@@ -1161,10 +1261,10 @@ const styles = responsiveStyles(() =>
             height: rpx(64),
             marginBottom: rpx(8),
         },
-        mvSourceRow: { gap: rpx(12), alignItems: "center" },
+        mvSourceRow: { gap: rpx(12), alignItems: 'center' },
         mvSourceChip: {
             height: rpx(48),
-            justifyContent: "center",
+            justifyContent: 'center',
             paddingHorizontal: rpx(20),
             borderRadius: rpx(999),
             borderWidth: StyleSheet.hairlineWidth,
@@ -1193,7 +1293,7 @@ const styles = responsiveStyles(() =>
         },
         emptyText: {
             fontSize: rpx(22),
-            textAlign: "center",
+            textAlign: 'center',
             paddingVertical: rpx(32),
         },
     }),

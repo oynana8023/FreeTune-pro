@@ -9,8 +9,6 @@
  *
  * 日志是给人看的自由文本，字段只取「标题 + 歌手」这类展示信息，不写插件变量值。
  */
-import { configDefaults } from '@/core/config/types';
-
 import type { ConfigKey, IConfig } from '@/core/config';
 import type { IPlayer } from '@/core/player';
 import type { IPlaylist } from '@/core/playlist';
@@ -36,27 +34,8 @@ export interface SessionLogReportMeta {
     platform?: string;
 }
 
-/** 曲目一句话描述：歌名 - 歌手 · 平台:id。日志里到处要用，统一口径 */
-export function describeMedia(
-    item?:
-        | {
-              title?: string;
-              artist?: string;
-              platform?: string;
-              id?: string | number;
-              rawId?: string;
-          }
-        | null,
-): string {
-    if (!item) {
-        return '无曲目';
-    }
-    const title = item.title ? String(item.title) : '未知曲名';
-    const artist = item.artist ? String(item.artist) : '未知歌手';
-    const platform = item.platform ? String(item.platform) : '未知平台';
-    const id = String(item.rawId ?? item.id ?? '');
-    return `${title} - ${artist} · ${platform}${id ? `:${id}` : ''}`;
-}
+/** 曲目一句话描述：歌名 - 歌手 · 平台:id（实现见 utils/media） */
+export { describeMedia } from '@/utils/media';
 
 /** 队列内容指纹：只认 platform+id，顺序也算（同一首重排要能看出来） */
 function queueSignature(queue: readonly MusicItem[]): string {
@@ -122,7 +101,9 @@ export class SessionLog {
                     const pos = player.getProgress().position;
                     this.record(
                         'player',
-                        `播放状态：buffering（播到 ${(Number(pos) || 0).toFixed(1)}s）`,
+                        `播放状态：buffering（播到 ${(Number(pos) || 0).toFixed(
+                            1,
+                        )}s）`,
                     );
                     bufferingAt = Date.now();
                     return;
@@ -150,18 +131,22 @@ export class SessionLog {
                 ) {
                     return;
                 }
-                const ids = queue.map(item =>
-                    `${String(item.platform)}:${String(item.id)}`,
+                const ids = queue.map(
+                    item => `${String(item.platform)}:${String(item.id)}`,
                 );
                 const delta =
-                    lastQueueSignature === '' ? '' : queueDelta(lastQueueIds, ids);
+                    lastQueueSignature === ''
+                        ? ''
+                        : queueDelta(lastQueueIds, ids);
                 lastQueueSignature = signature;
                 lastQueueIds = ids;
                 lastQueueIndex = index;
                 const grew = delta === '' ? '' : `（${delta}）`;
                 this.record(
                     'player',
-                    `队列变化：${queue.length} 首 · 当前第 ${String(index)} 首${grew}`,
+                    `队列变化：${queue.length} 首 · 当前第 ${String(
+                        index,
+                    )} 首${grew}`,
                 );
             }),
             player.subscribeError(error =>
@@ -178,11 +163,11 @@ export class SessionLog {
                     'playlist',
                     `收藏变化：${fav.length > 0 ? describe(fav[0]!) : '空'}`,
                 );
-            })
+            }),
         );
         // 配置项逐个订阅：日志里能看到用户改了什么设置（值只打标量，不打整份对象）
         // 排除拖动浮层时每帧写回的位置：那是手势噪声，一拖就能把环形缓冲冲掉
-        const keys = (Object.keys(configDefaults) as ConfigKey[]).filter(
+        const keys = (config.getKeys() as ConfigKey[]).filter(
             key =>
                 key !== 'floatingLyric.desktop.positionY' &&
                 key !== 'floatingLyric.statusBar.positionY',
@@ -268,9 +253,7 @@ export class SessionLog {
         lines.push(`条数：${this.#entries.length}`);
         lines.push('');
         for (const e of this.#entries) {
-            lines.push(
-                `${formatTime(e.at, true)} [${e.tag}] ${e.message}`,
-            );
+            lines.push(`${formatTime(e.at, true)} [${e.tag}] ${e.message}`);
         }
         return lines.join('\n');
     }
@@ -308,5 +291,7 @@ function formatTime(ts: number, withMs = false): string {
     const base = `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(
         d.getHours(),
     )}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-    return withMs ? `${base}.${`${d.getMilliseconds()}`.padStart(3, '0')}` : base;
+    return withMs
+        ? `${base}.${`${d.getMilliseconds()}`.padStart(3, '0')}`
+        : base;
 }

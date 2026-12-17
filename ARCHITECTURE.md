@@ -40,5 +40,5 @@
 ## 构建与发布
 
 - CI `.github/workflows/build-apk.yml`：push 默认只出 arm64 release；手动 dispatch 可传 `abis`（如 `armeabi-v7a,arm64-v8a`）出全架构包。
-- 当前产物为 debug 签名，正式分发前需换 keystore。
-- `docs/` 在 `.gitignore` 中；架构文档以根目录本文件为准。
+- 签名：CI 从仓库 secrets 还原固定 keystore（`ANDROID_KEYSTORE_BASE64` 等），流水线内置证书指纹校验；未配置 secret 时回退 debug 签名，仅可本地验证，不可用于发版。
+- `docs/` 大部分草稿被 `.gitignore` 排除，仅放行 `AGGREGATION.md / AUTHORING.md / COMPAT.md`（`concept-ui-guidelines.md` 为历史遗留跟踪文件）；架构约定以根目录本文件为准。

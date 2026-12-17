@@ -2,8 +2,7 @@ import { MAX_ERROR_RECORDS, MAX_STACK_CHARS } from './types';
 
 import { ErrorLog, errorLog } from '.';
 
-import type { ErrorLogEnvironment } from './types';
-import type { IPluginManager } from '@/core/plugin';
+import type { ErrorLogEnvironment, ErrorLogPluginPort } from './types';
 
 const mockStore = {
     data: new Map<string, string>(),
@@ -50,7 +49,7 @@ const environment: ErrorLogEnvironment = {
 };
 
 /** 插件替身：一个启用带版本、一个启用无版本、一个禁用 */
-function pluginManager(): IPluginManager {
+function pluginManager(): ErrorLogPluginPort {
     return {
         getAll: () => [
             { platform: 'demo', version: '0.1.2' },
@@ -58,7 +57,8 @@ function pluginManager(): IPluginManager {
             { platform: 'disabled-one', version: '9.9' },
         ],
         isEnabled: (platform: string) => platform !== 'disabled-one',
-    } as unknown as IPluginManager;
+        getUserVariables: () => ({}),
+    };
 }
 
 function makeLog(): ErrorLog {
@@ -230,7 +230,8 @@ describe('隐私红线', () => {
                     },
                 ],
                 isEnabled: () => true,
-            } as unknown as IPluginManager,
+                getUserVariables: () => ({}),
+            } as unknown as ErrorLogPluginPort,
         });
         log.capture({ source: 'render', error: throwing('x') });
         const report = log.formatReport(log.getRecords()[0]!.id) ?? '';
@@ -249,7 +250,7 @@ describe('凭据脱敏', () => {
                 getAll: () => [{ platform: 'demo', version: '1.0' }],
                 isEnabled: () => true,
                 getUserVariables: () => ({ cookie: secret }),
-            } as unknown as IPluginManager,
+            } as unknown as ErrorLogPluginPort,
         });
     }
 

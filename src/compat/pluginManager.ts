@@ -5,25 +5,21 @@
  * 上游以 `platform` 为身份键，顺序存在 `getOrder()`。这里做双向翻译，不改存储。
  */
 import { readFile } from '@dr.pogodin/react-native-fs';
-import {
-    toLegacyPlugin,
-    toRawPlugin,
-} from '@ft/core/legacyPlugin';
+import { toLegacyPlugin, toRawPlugin } from '@ft/core/legacyPlugin';
 import i18n from '@ft/i18n';
 import { useEffect, useMemo, useReducer } from 'react';
 
-
 import { hasPluginAbility } from '@/compat/pluginAbility';
-import { pluginManager } from '@/core/plugin';
-import { auditPluginMethods, protocolIssueText } from '@/core/plugin/audit';
-import { PluginCapability } from '@/core/plugin/capabilities';
 import {
+    pluginManager,
+    auditPluginMethods,
+    protocolIssueText,
     usePluginEnabled as useUpstreamPluginEnabled,
     usePlugins as useUpstreamPlugins,
-} from '@/core/plugin/hooks';
-import { fetchTextWithMirrors } from "@/ft/extensions/githubMirror";
+} from '@/core/plugin';
+import { fetchTextWithMirrors } from '@/ft/extensions/githubMirror';
 
-import type { InstallResult, Plugin } from '@/core/plugin/types';
+import type { PluginCapability, InstallResult, Plugin } from '@/core/plugin';
 import type { MediaBase } from '@/types';
 import type { ILegacyPlugin, PluginKey } from '@ft/core/legacyPlugin';
 import type { IInstallPluginResult } from '@ft/types/core/pluginManager';
@@ -39,7 +35,9 @@ function legacy(p: Plugin): ILegacyPlugin {
 
 /** 旧键（hash / platform / 旧视图 / 上游实体）→ 上游实体 */
 function resolve(key: PluginKey | ILegacyPlugin): Plugin | undefined {
-    return toRawPlugin(key, hash => pluginManager.getAll().find(p => p.hash === hash));
+    return toRawPlugin(key, hash =>
+        pluginManager.getAll().find(p => p.hash === hash),
+    );
 }
 
 /** 按用户自定义顺序排好的全部插件（未启用排在后面） */
@@ -80,7 +78,11 @@ const pluginManagerCompat = {
     },
 
     getEnabledPlugins(): ILegacyPlugin[] {
-        return sortPlugins(pluginManager.getAll().filter(p => pluginManager.isEnabled(p.platform))).map(legacy);
+        return sortPlugins(
+            pluginManager
+                .getAll()
+                .filter(p => pluginManager.isEnabled(p.platform)),
+        ).map(legacy);
     },
 
     getSortedPlugins(): ILegacyPlugin[] {
@@ -152,7 +154,10 @@ const pluginManagerCompat = {
     },
 
     /** 插件是否实现了候选方法之一（不调用） */
-    hasPluginMethod(plugin: Plugin | ILegacyPlugin, methodNames: readonly string[]): boolean {
+    hasPluginMethod(
+        plugin: Plugin | ILegacyPlugin,
+        methodNames: readonly string[],
+    ): boolean {
         const methods = plugin.methods as unknown as Record<string, unknown>;
         return methodNames.some(name => typeof methods?.[name] === 'function');
     },
@@ -248,10 +253,14 @@ const pluginManagerCompat = {
     },
 
     async uninstallAllPlugins(): Promise<void> {
-        await pluginManager.uninstallMany(pluginManager.getAll().map(p => p.platform));
+        await pluginManager.uninstallMany(
+            pluginManager.getAll().map(p => p.platform),
+        );
     },
 
-    async updatePlugin(key: PluginKey | ILegacyPlugin): Promise<IInstallPluginResult> {
+    async updatePlugin(
+        key: PluginKey | ILegacyPlugin,
+    ): Promise<IInstallPluginResult> {
         const raw = resolve(key);
         if (!raw) {
             return { success: false, message: '插件不存在' };
@@ -266,7 +275,9 @@ const pluginManagerCompat = {
     },
 
     /** 旧 API：保存插件展示顺序 */
-    setPluginOrder(plugins: readonly (ILegacyPlugin | Plugin | string)[]): void {
+    setPluginOrder(
+        plugins: readonly (ILegacyPlugin | Plugin | string)[],
+    ): void {
         pluginManager.setOrder(
             plugins.map(p => (typeof p === 'string' ? p : p.platform)),
         );
@@ -320,8 +331,13 @@ const pluginManagerCompat = {
             pluginManagerCompat.setAlternative(key, null);
             return;
         }
-        const target = pluginManager.getAll().find(p => legacy(p).name === name);
-        pluginManagerCompat.setAlternative(key, target ? target.platform : name);
+        const target = pluginManager
+            .getAll()
+            .find(p => legacy(p).name === name);
+        pluginManagerCompat.setAlternative(
+            key,
+            target ? target.platform : name,
+        );
     },
 };
 
@@ -329,8 +345,7 @@ export default pluginManagerCompat;
 
 /** 旧 hook：插件是否启用（key 支持 hash / platform / 旧视图） */
 export function usePluginEnabled(key: PluginKey | ILegacyPlugin): boolean {
-    const platform =
-        typeof key === 'string' ? key : key.platform;
+    const platform = typeof key === 'string' ? key : key.platform;
     return useUpstreamPluginEnabled(platform);
 }
 
@@ -356,13 +371,14 @@ function capabilitySummary(platform: string): string {
     if (pick('getMusicComments')) parts.push(label('comment'));
     if (pick('getMusicMVs') || pick('getVideoUrl')) parts.push(label('mv'));
     if (pick('getAlbumInfo')) parts.push(label('album'));
-    if (pick('getMusicSheetInfo') || pick('getRecommendSheetsByTag')) parts.push(label('sheet'));
+    if (pick('getMusicSheetInfo') || pick('getRecommendSheetsByTag'))
+        parts.push(label('sheet'));
     const missing: string[] = [];
     if (!pick('search')) missing.push(label('search'));
     if (!pick('getMediaSource')) missing.push(label('play'));
     const list = parts.join('/');
     const tail = missing.length
-        ? i18n.t("plugin.capability.missing", { list: missing.join('/') })
+        ? i18n.t('plugin.capability.missing', { list: missing.join('/') })
         : '';
     // 协议体检：成对方法缺一半的插件（只有列表没有详情、只有建码没有轮询）能装，
     // 但要当场说清楚缺什么——否则用户点到那个按钮只会看到「没反应」
@@ -370,7 +386,7 @@ function capabilitySummary(platform: string): string {
         issue => issue.code !== 'no-play' && issue.code !== 'no-search',
     );
     const gapText = gaps.length ? ` ${protocolIssueText(gaps)}` : '';
-    return i18n.t("plugin.capability", { list }) + tail + gapText;
+    return i18n.t('plugin.capability', { list }) + tail + gapText;
 }
 
 function toLegacyInstallResult(
@@ -383,10 +399,10 @@ function toLegacyInstallResult(
     if (result.ok) {
         // 跳过 / 已装也是「成功」，但必须把原因说出来：否则用户看到「安装成功」以为换了新版本
         const note = result.skipped
-            ? i18n.t("plugin.installSkippedSame")
+            ? i18n.t('plugin.installSkippedSame')
             : result.alreadyInstalled
-              ? i18n.t("plugin.installAlready")
-              : undefined;
+            ? i18n.t('plugin.installAlready')
+            : undefined;
         return {
             success: true,
             pluginName: result.platform,
@@ -441,6 +457,6 @@ export function useSortedPlugins(): ILegacyPlugin[] {
                     (rank.get(b.platform) ?? Number.MAX_SAFE_INTEGER),
             )
             .map(legacy);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 上游刻意用该值触发重算，删除会改变刷新时机
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- 上游刻意用该值触发重算，删除会改变刷新时机
     }, [plugins, force]);
 }

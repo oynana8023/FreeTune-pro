@@ -89,6 +89,8 @@ it('切歌时歌词模块先清空：只推出新曲的空行，上一首的两�
         },
         getProgress: () => ({ position, duration: 0, buffered: 0 }),
         getCurrentMusic: () => current,
+        isApproximateSource: () => false,
+        effectiveSourceItem: (item: MusicItem) => item,
     } as unknown as IPlayer;
     const switchTo = (item: MusicItem) => {
         current = item;
@@ -127,6 +129,7 @@ it('切歌时歌词模块先清空：只推出新曲的空行，上一首的两�
             getLyricOffset: () => 0,
             getLyricOverride: () => undefined,
         } as unknown as IMediaMeta,
+        sessionLog: { record: jest.fn(), action: jest.fn() },
     });
     const widget = new AppWidget({
         lyric,

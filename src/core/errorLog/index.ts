@@ -31,11 +31,11 @@ import type {
     ErrorCapture,
     ErrorLogDeps,
     ErrorLogEnvironment,
+    ErrorLogPluginPort,
     ErrorRecord,
     IErrorLog,
     ErrorSource,
 } from './types';
-import type { IPluginManager } from '@/core/plugin';
 
 /** 纯文本报告里的来源标签（报告本身不走 i18n，固定中文） */
 const SOURCE_LABEL: Record<ErrorSource, string> = {
@@ -53,7 +53,7 @@ function sourceLabel(source: string): string {
 }
 
 export class ErrorLog implements IErrorLog {
-    readonly #pluginManager: IPluginManager;
+    readonly #pluginManager: ErrorLogPluginPort;
     readonly #env: ErrorLogEnvironment;
     readonly #mmkv = getOrCreateMMKV(ERROR_LOG_STORE_ID);
     #records: ErrorRecord[] = [];
@@ -392,7 +392,7 @@ class MemoryErrorLog implements IErrorLog {
                 message,
                 stack,
                 componentStack: input.componentStack,
-            spans: input.spans?.slice(0, 30),
+                spans: input.spans?.slice(0, 30),
                 plugins: [],
                 firstAt: 0,
                 lastAt: 0,

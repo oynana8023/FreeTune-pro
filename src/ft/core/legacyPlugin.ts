@@ -5,10 +5,14 @@
  * 没有 name / instance / primaryKey / hints —— 这些是我们旧表层 UI 直接读的字段。
  * 这里把上游 Plugin 投影成旧形状，**只读投影、不复制状态**：methods / 开关仍走上游。
  */
-import type { Plugin, PluginMethods } from '@/core/plugin/types';
+import type { Plugin, PluginMethods } from '@/core/plugin';
 
 /** 旧插件（FreeTune 生态）表达「导入歌单」的方法名（与 compat/pluginManager 同源，避免循环依赖此处本地声明） */
-const LEGACY_IMPORT_METHODS = ['importMusicSheet', 'importPlaylist', 'importMusicItem'] as const;
+const LEGACY_IMPORT_METHODS = [
+    'importMusicSheet',
+    'importPlaylist',
+    'importMusicItem',
+] as const;
 
 /** 旧版插件实例里 UI 会读到的字段 */
 export interface ILegacyPluginInstance {
@@ -113,7 +117,10 @@ export type PluginKey =
     | Pick<ILegacyPlugin, 'hash' | 'platform'>
     | Pick<Plugin, 'hash' | 'platform'>;
 
-export function pluginKeyOf(key: PluginKey): { hash?: string; platform?: string } {
+export function pluginKeyOf(key: PluginKey): {
+    hash?: string;
+    platform?: string;
+} {
     if (typeof key === 'string') {
         return { hash: key, platform: key };
     }

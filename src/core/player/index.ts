@@ -7,15 +7,23 @@
 import { AppState, type AppStateStatus } from 'react-native';
 
 import { PlayStats } from '@/ft/core/playStats';
-import { describeMedia, sessionLog } from '@/core/sessionLog';
 import { delay } from '@/infra/timer';
 import {
     audioEngine,
     isPlaybackActive,
     PlaybackState,
 } from '@/native/audioEngine';
-import { isLocalPlatform, isSameMediaRef, mediaKey } from '@/utils/media';
+import {
+    describeMedia,
+    isLocalPlatform,
+    isSameMediaRef,
+    mediaKey,
+} from '@/utils/media';
 
+import {
+    effectiveSourceItem as readEffectiveSourceItem,
+    isApproximateSource as readIsApproximateSource,
+} from './originAtom';
 import { PlayQueue } from './queue';
 import { PlayerSession } from './session';
 import { SlotController } from './slots';
@@ -49,7 +57,13 @@ import type {
     CustomNotificationButtons,
     Progress,
 } from '@/native/audioEngine';
-import type { MediaRef, MusicItem, QualityKey } from '@/types';
+import type {
+    MediaRef,
+    MusicItem,
+    QualityKey,
+    SessionLogPort,
+    DiagnosticsPort,
+} from '@/types';
 
 /** 首选音质默认值（config 未配置时使用） */
 const FALLBACK_QUALITY: QualityKey = 'standard';
@@ -83,6 +97,8 @@ const TRIAL_MIN_DECLARED_SECONDS = 60;
 export class Player implements IPlayer {
     readonly #config: IConfig;
     readonly #pluginManager: IPluginManager;
+    readonly #sessionLog: SessionLogPort;
+    readonly #diagnostics: DiagnosticsPort;
     readonly #session = new PlayerSession();
     readonly #cache = new SourceCache();
     readonly #resolver: SourceResolver;
@@ -136,16 +152,22 @@ export class Player implements IPlayer {
     constructor(deps: PlayerDeps) {
         this.#config = deps.config;
         this.#pluginManager = deps.pluginManager;
+        this.#sessionLog = deps.sessionLog;
+        this.#diagnostics = deps.diagnostics;
         this.#resolver = new SourceResolver({
             pluginManager: deps.pluginManager,
             mediaMeta: deps.mediaMeta,
             config: deps.config,
             cache: this.#cache,
+            sessionLog: deps.sessionLog,
+            diagnostics: deps.diagnostics,
         });
         this.#slots = new SlotController({
             resolver: this.#resolver,
             cache: this.#cache,
             queue: this.#queue,
+            sessionLog: deps.sessionLog,
+            diagnostics: deps.diagnostics,
             hooks: {
                 getRepeatMode: () => this.#repeatMode,
                 getPreferredQuality: () => this.#preferredQuality,
@@ -217,7 +239,7 @@ export class Player implements IPlayer {
         // 所有命令先执行幂等的 setup，确保引擎就绪且会话恢复完成，避免用户命令与恢复过程竞态
         await this.setup();
         const target = item ?? this.#currentMusic ?? this.#queue.at(0);
-        sessionLog.action('player', '播放', describeMedia(target));
+        this.#sessionLog.action('player', '播放', describeMedia(target));
         try {
             if (item) {
                 if (!this.#queue.has(item)) {
@@ -225,7 +247,7 @@ export class Player implements IPlayer {
                     this.#commitQueue();
                 }
                 await this.#slots.play(item, options);
-                sessionLog.action(
+                this.#sessionLog.action(
                     'player',
                     '播放请求已下发',
                     describeMedia(item),
@@ -235,7 +257,7 @@ export class Player implements IPlayer {
             }
             if (this.#currentMusic) {
                 await this.#slots.resume();
-                sessionLog.action(
+                this.#sessionLog.action(
                     'player',
                     '继续播放',
                     describeMedia(this.#currentMusic),
@@ -246,12 +268,19 @@ export class Player implements IPlayer {
             if (target) {
                 await this.#slots.play(target);
             }
-            sessionLog.action('player', '播放请求已下发', describeMedia(target), 'ok');
+            this.#sessionLog.action(
+                'player',
+                '播放请求已下发',
+                describeMedia(target),
+                'ok',
+            );
         } catch (error) {
-            sessionLog.action(
+            this.#sessionLog.action(
                 'player',
                 '播放失败',
-                `${describeMedia(target)} · ${String((error as Error)?.message ?? error)}`,
+                `${describeMedia(target)} · ${String(
+                    (error as Error)?.message ?? error,
+                )}`,
                 'fail',
             );
             throw error;
@@ -260,7 +289,11 @@ export class Player implements IPlayer {
 
     async pause(): Promise<void> {
         await this.setup();
-        sessionLog.action('player', '暂停', describeMedia(this.#currentMusic));
+        this.#sessionLog.action(
+            'player',
+            '暂停',
+            describeMedia(this.#currentMusic),
+        );
         return this.#slots.pause();
     }
 
@@ -273,22 +306,32 @@ export class Player implements IPlayer {
 
     async skipToNext(): Promise<void> {
         await this.setup();
-        sessionLog.action('player', '下一首', describeMedia(this.#currentMusic));
+        this.#sessionLog.action(
+            'player',
+            '下一首',
+            describeMedia(this.#currentMusic),
+        );
         return this.#slots.skipToNext();
     }
 
     async skipToPrevious(): Promise<void> {
         await this.setup();
-        sessionLog.action('player', '上一首', describeMedia(this.#currentMusic));
+        this.#sessionLog.action(
+            'player',
+            '上一首',
+            describeMedia(this.#currentMusic),
+        );
         return this.#slots.skipToPrevious();
     }
 
     async seekTo(seconds: number): Promise<void> {
         await this.setup();
-        sessionLog.action(
+        this.#sessionLog.action(
             'player',
             '拖动进度',
-            `${describeMedia(this.#currentMusic)} · ${String(Math.round(seconds))}s`,
+            `${describeMedia(this.#currentMusic)} · ${String(
+                Math.round(seconds),
+            )}s`,
         );
         await this.#seekTo(seconds);
     }
@@ -555,6 +598,14 @@ export class Player implements IPlayer {
 
     getPlaybackRate(): number {
         return this.#playbackRate;
+    }
+
+    effectiveSourceItem(item: MusicItem): MusicItem {
+        return readEffectiveSourceItem(item);
+    }
+
+    isApproximateSource(): boolean {
+        return readIsApproximateSource();
     }
 
     // —— 事件订阅 ——
@@ -824,8 +875,7 @@ export class Player implements IPlayer {
         if (progress.duration > TRIAL_MAX_SECONDS) {
             return;
         }
-        const declared =
-            typeof item.duration === 'number' ? item.duration : 0;
+        const declared = typeof item.duration === 'number' ? item.duration : 0;
         if (declared < TRIAL_MIN_DECLARED_SECONDS) {
             return;
         }
@@ -834,10 +884,12 @@ export class Player implements IPlayer {
             return;
         }
         this.#trialUpgraded.add(key);
-        sessionLog.action(
+        this.#sessionLog.action(
             'player',
             '试听降级，尝试换完整源',
-            `${describeMedia(item)} · 实测 ${Math.round(progress.duration)}s / 声明 ${Math.round(declared)}s`,
+            `${describeMedia(item)} · 实测 ${Math.round(
+                progress.duration,
+            )}s / 声明 ${Math.round(declared)}s`,
         );
         this.#resolver.preferFullSource(item);
         // 记住当前听到哪：换源后从这里续上，而不是让用户从头再听一遍
@@ -1051,10 +1103,34 @@ export {
     useDuration,
     useHasCurrentMusic,
     useIsCurrentMusic,
+    usePlaybackIssue,
     usePlaybackRate,
     usePlaybackState,
     usePreferredQuality,
     useProgress,
     useQueue,
     useRepeatMode,
+    useSourceOrigin,
 } from './hooks';
+
+export {
+    currentMusicAtom,
+    queueAtom,
+    repeatModeAtom,
+    playbackStateAtom,
+    progressAtom,
+    setPlaybackIssue,
+} from './store';
+
+export {
+    setDeclaredVendorPrefixes,
+    getDeclaredVendorPrefixes,
+    vendorFromId,
+    vendorOfItem,
+} from './vendor';
+export {
+    sourceOriginAtom,
+    setSourceOrigin,
+    isApproximateSource,
+    effectiveSourceItem,
+} from './originAtom';

@@ -1,11 +1,11 @@
-import { exists, unlink } from "@dr.pogodin/react-native-fs";
-import { addFileScheme } from "@ft/utils/fileUtils";
-import getOrCreateMMKV from "@ft/utils/getOrCreateMMKV";
-import { safeParse } from "@ft/utils/jsonUtil";
-import { getMediaUniqueKey } from "@ft/utils/mediaUtils";
+import { exists, unlink } from '@dr.pogodin/react-native-fs';
+import { addFileScheme } from '@ft/utils/fileUtils';
+import getOrCreateMMKV from '@ft/utils/getOrCreateMMKV';
+import { safeParse } from '@ft/utils/jsonUtil';
+import { getMediaUniqueKey } from '@ft/utils/mediaKey';
 
 // Internal Method
-const mediaCacheStore = getOrCreateMMKV("cache.MediaCache", true);
+const mediaCacheStore = getOrCreateMMKV('cache.MediaCache', true);
 
 // 最多缓存800条数据
 const maxCacheCount = 800;
@@ -34,12 +34,15 @@ const setMediaCache = (mediaItem: ICommon.IMediaBase) => {
                 const raw = mediaCacheStore.getString(key);
                 const parsed = raw
                     ? safeParse<ICommon.IMediaBase & { __cachedAt?: number }>(
-                        raw,
-                    )
+                          raw,
+                      )
                     : null;
                 return { key, cachedAt: parsed?.__cachedAt ?? 0 };
             });
-            entries.sort((a: { cachedAt: number }, b: { cachedAt: number }) => a.cachedAt - b.cachedAt);
+            entries.sort(
+                (a: { cachedAt: number }, b: { cachedAt: number }) =>
+                    a.cachedAt - b.cachedAt,
+            );
             for (let i = 0; i < maxCacheCount / 2; ++i) {
                 const { key } = entries[i] ?? {};
                 if (!key) {

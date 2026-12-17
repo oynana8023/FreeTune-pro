@@ -1236,6 +1236,7 @@ export {
 } from './hooks';
 
 export { DEFAULT_SORT } from './types';
+export { libraryAtom, scanStatusAtom } from './store';
 
 export type {
     ILocalMusic,

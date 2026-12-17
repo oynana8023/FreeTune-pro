@@ -1,24 +1,24 @@
-import { copyFile } from "@dr.pogodin/react-native-fs";
-import Image from "@ft/base/image";
-import Slider from "@ft/base/slider";
-import ThemeText from "@ft/base/themeText";
-import { showPanel } from "@ft/components/panels/usePanel";
-import { CustomizedColors } from "@ft/hooks/useColors";
-import { useI18N } from "@ft/i18n";
-import Theme from "@ft/theme";
-import { ImgAsset } from "@ft/tokens/assetsConst";
-import globalStyle from "@ft/tokens/globalStyle";
-import pathConst from "@ft/tokens/pathConst";
-import { MAX_CONTENT_WIDTH } from "@ft/tokens/uiTokens";
-import { grayRate } from "@ft/utils/colorUtil";
-import ImageColors from "@ft/utils/imageColors";
-import { launchImageLibrary } from "@ft/utils/imagePicker";
-import { errorLog } from "@ft/utils/log";
-import rpx, { responsiveStyles } from "@ft/utils/rpx";
-import Color from "color";
-import React from "react";
-import { StyleSheet, View } from "react-native";
-import { ScrollView, TouchableOpacity } from "react-native-gesture-handler";
+import { copyFile } from '@dr.pogodin/react-native-fs';
+import Image from '@ft/base/image';
+import Slider from '@ft/base/slider';
+import ThemeText from '@ft/base/themeText';
+import { showPanel } from '@ft/components/panels/usePanel';
+import { CustomizedColors } from '@ft/hooks/useColors';
+import { useI18N } from '@ft/i18n';
+import Theme from '@ft/theme';
+import { ImgAsset } from '@ft/tokens/assetsConst';
+import globalStyle from '@ft/tokens/globalStyle';
+import pathConst from '@ft/tokens/pathConst';
+import { MAX_CONTENT_WIDTH } from '@ft/tokens/uiTokens';
+import { grayRate } from '@ft/utils/colorUtil';
+import ImageColors from '@ft/utils/imageColors';
+import { launchImageLibrary } from '@ft/utils/imagePicker';
+import { errorLog } from '@ft/utils/log';
+import rpx, { responsiveStyles } from '@ft/utils/rpx';
+import Color from 'color';
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
+import { ScrollView, TouchableOpacity } from 'react-native-gesture-handler';
 
 export default function Body() {
     const theme = Theme.useTheme();
@@ -28,7 +28,7 @@ export default function Body() {
     async function onImageClick() {
         try {
             const result = await launchImageLibrary({
-                mediaType: "photo",
+                mediaType: 'photo',
             });
             const uri = result.assets?.[0]?.uri;
             if (!uri) {
@@ -36,12 +36,12 @@ export default function Body() {
             }
 
             const bgPath = `${pathConst.dataPath}background${uri.substring(
-                uri.lastIndexOf("."),
+                uri.lastIndexOf('.'),
             )}`;
             await copyFile(uri, bgPath);
 
             const colorsResult = await ImageColors.getColors(uri, {
-                fallback: "#ffffff",
+                fallback: '#ffffff',
             });
             // 取色由 @ft/utils/imageColors 提供：统一返回 dominant / average / vibrant 三色，
             // 不再区分平台（原生取色模块未内置时也能稳定给出同一套语义）
@@ -63,7 +63,7 @@ export default function Body() {
                         .darken(primaryGrayRate * 5)
                         .toString(),
                     musicBar: colors.primary,
-                    card: "rgba(0,0,0,0.2)",
+                    card: 'rgba(0,0,0,0.2)',
                     tabBar: primaryColor.alpha(0.2).toString(),
                 };
             } else if (primaryGrayRate > 0.4) {
@@ -73,7 +73,7 @@ export default function Body() {
                         .darken(primaryGrayRate * 5)
                         .toString(),
                     musicBar: colors.primary,
-                    card: "rgba(0,0,0,0.2)",
+                    card: 'rgba(0,0,0,0.2)',
                 };
             } else {
                 // const primaryColor = Color(colors.primary!);
@@ -84,11 +84,11 @@ export default function Body() {
                         .saturate(Math.abs(primaryGrayRate) * 2 + 2)
                         .toString(),
                     musicBar: colors.primary,
-                    card: "rgba(0,0,0,0.2)",
+                    card: 'rgba(0,0,0,0.2)',
                 };
             }
 
-            Theme.setTheme("custom", {
+            Theme.setTheme('custom', {
                 colors: themeColors,
                 background: {
                     url: `file://${bgPath}#${Date.now()}`,
@@ -100,15 +100,15 @@ export default function Body() {
             //     accent: textHighlight,
             // });
         } catch (e) {
-            errorLog("设置自定义主题失败", e);
+            errorLog('设置自定义主题失败', e);
         }
     }
 
     return (
         <ScrollView
             style={globalStyle.fwflex1}
-            contentContainerStyle={[styles.contentColumn]}>
-
+            contentContainerStyle={[styles.contentColumn]}
+        >
             <TouchableOpacity onPress={onImageClick}>
                 <Image
                     style={styles.image}
@@ -118,11 +118,11 @@ export default function Body() {
             </TouchableOpacity>
 
             <View style={styles.sliderWrapper}>
-                <ThemeText>{t("setCustomTheme.blur")}</ThemeText>
+                <ThemeText>{t('setCustomTheme.blur')}</ThemeText>
                 <Slider
                     style={styles.slider}
                     minimumTrackTintColor={theme.colors.primary}
-                    maximumTrackTintColor={theme.colors.text ?? "#999999"}
+                    maximumTrackTintColor={theme.colors.text ?? '#999999'}
                     thumbTintColor={theme.colors.primary}
                     minimumValue={0}
                     step={1}
@@ -136,11 +136,11 @@ export default function Body() {
                 />
             </View>
             <View style={styles.sliderWrapper}>
-                <ThemeText>{t("setCustomTheme.opacity")}</ThemeText>
+                <ThemeText>{t('setCustomTheme.opacity')}</ThemeText>
                 <Slider
                     style={styles.slider}
                     minimumTrackTintColor={theme.colors.primary}
-                    maximumTrackTintColor={theme.colors.text ?? "#999999"}
+                    maximumTrackTintColor={theme.colors.text ?? '#999999'}
                     thumbTintColor={theme.colors.primary}
                     minimumValue={0.3}
                     step={0.01}
@@ -156,20 +156,23 @@ export default function Body() {
             <View style={styles.colorsContainer}>
                 {Theme.configableColorKey.map(key => (
                     <View key={key} style={styles.colorItem}>
-                        <ThemeText>{t("setCustomTheme." + key + "Color" as any)}</ThemeText>
+                        <ThemeText>
+                            {t(('setCustomTheme.' + key + 'Color') as any)}
+                        </ThemeText>
                         <TouchableOpacity
                             onPress={() => {
-                                showPanel("ColorPicker", {
+                                showPanel('ColorPicker', {
                                     // @ts-ignore
                                     defaultColor: theme.colors[key],
-                                    onSelected(color) {
+                                    onSelected(color: Color) {
                                         Theme.setColors({
                                             [key]: color.hexa().toString(),
                                         });
                                     },
                                 });
                             }}
-                            style={styles.colorItemBlockContainer}>
+                            style={styles.colorItemBlockContainer}
+                        >
                             <View style={[styles.colorBlockContainer]}>
                                 <Image
                                     resizeMode="repeat"
@@ -188,7 +191,8 @@ export default function Body() {
                             </View>
                             <ThemeText
                                 fontSize="subTitle"
-                                style={styles.colorText}>
+                                style={styles.colorText}
+                            >
                                 {
                                     /** @ts-ignore */
                                     Color(theme.colors[key]).hexa().toString()
@@ -204,79 +208,79 @@ export default function Body() {
 
 const styles = responsiveStyles(() =>
     StyleSheet.create({
-    /** 宽屏下内容限宽居中，背景图预览与滑杆不再被拉宽 */
-    contentColumn: {
-        width: "100%",
-        maxWidth: MAX_CONTENT_WIDTH,
-        alignSelf: "center",
-    },
-    container: {
-        width: "100%",
-        flex: 1,
-    },
-    image: {
-        marginTop: rpx(36),
-        borderRadius: rpx(12),
-        width: rpx(460),
-        height: rpx(690),
-        alignSelf: "center",
-    },
-    sliderWrapper: {
-        marginTop: rpx(48),
-        width: "100%",
-        paddingHorizontal: rpx(24),
-        flexDirection: "row",
-        justifyContent: "space-between",
-        alignItems: "center",
-    },
-    slider: {
-        flex: 1,
-        height: rpx(40),
-    },
-    colorsContainer: {
-        width: "100%",
-        flex: 1,
-        flexDirection: "row",
-        flexWrap: "wrap",
-        marginTop: rpx(48),
-        paddingHorizontal: rpx(24),
-        justifyContent: "space-between",
-    },
-    colorItem: {
-        flex: 1,
-        flexBasis: "40%",
-        marginBottom: rpx(36),
-    },
-    colorBlockContainer: {
-        width: rpx(76),
-        height: rpx(50),
-        borderWidth: 1,
-        borderStyle: "solid",
-        borderColor: "#ccc",
-    },
-    colorBlock: {
-        width: "100%",
-        height: "100%",
-        position: "absolute",
-        top: 0,
-        left: 0,
-        zIndex: 2,
-    },
-    colorItemBlockContainer: {
-        marginTop: rpx(18),
-        flexDirection: "row",
-        alignItems: "center",
-    },
-    colorText: {
-        marginLeft: rpx(8),
-    },
-    transparentBg: {
-        position: "absolute",
-        zIndex: -1,
-        width: "100%",
-        height: "100%",
-        left: 0,
-        top: 0,
-    },
+        /** 宽屏下内容限宽居中，背景图预览与滑杆不再被拉宽 */
+        contentColumn: {
+            width: '100%',
+            maxWidth: MAX_CONTENT_WIDTH,
+            alignSelf: 'center',
+        },
+        container: {
+            width: '100%',
+            flex: 1,
+        },
+        image: {
+            marginTop: rpx(36),
+            borderRadius: rpx(12),
+            width: rpx(460),
+            height: rpx(690),
+            alignSelf: 'center',
+        },
+        sliderWrapper: {
+            marginTop: rpx(48),
+            width: '100%',
+            paddingHorizontal: rpx(24),
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+        },
+        slider: {
+            flex: 1,
+            height: rpx(40),
+        },
+        colorsContainer: {
+            width: '100%',
+            flex: 1,
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            marginTop: rpx(48),
+            paddingHorizontal: rpx(24),
+            justifyContent: 'space-between',
+        },
+        colorItem: {
+            flex: 1,
+            flexBasis: '40%',
+            marginBottom: rpx(36),
+        },
+        colorBlockContainer: {
+            width: rpx(76),
+            height: rpx(50),
+            borderWidth: 1,
+            borderStyle: 'solid',
+            borderColor: '#ccc',
+        },
+        colorBlock: {
+            width: '100%',
+            height: '100%',
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            zIndex: 2,
+        },
+        colorItemBlockContainer: {
+            marginTop: rpx(18),
+            flexDirection: 'row',
+            alignItems: 'center',
+        },
+        colorText: {
+            marginLeft: rpx(8),
+        },
+        transparentBg: {
+            position: 'absolute',
+            zIndex: -1,
+            width: '100%',
+            height: '100%',
+            left: 0,
+            top: 0,
+        },
     }),
 );

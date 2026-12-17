@@ -1,4 +1,3 @@
-import { setSourceOrigin } from '@/core/player/originAtom';
 import { atomStore } from '@/utils/atomStore';
 import { mediaKey } from '@/utils/media';
 
@@ -107,6 +106,8 @@ interface Harness {
     getEffective(target: MusicItem): Promise<EffectiveLyric>;
     setCustom(target: MusicItem, text: LyricText | null): Promise<void>;
     setAutoSearch(enabled: boolean): void;
+    /** 模拟当前出声是否为「近似匹配音源」（换源只找到相似曲） */
+    setApproximate(enabled: boolean): void;
     /** 插件取词 spy：断言短路时未调用 */
     pluginGetLyric: jest.Mock;
     /** 来源写入 spy：断言失败时未落库 */
@@ -122,6 +123,7 @@ interface SearchSource {
 interface HarnessOptions {
     autoSearch?: boolean;
     searchSources?: SearchSource[];
+    approximate?: boolean;
 }
 
 /** 用可控的 player / pluginManager mock 驱动一个 Lyric 实例 */
@@ -133,6 +135,7 @@ function makeHarness(
     let currentCb: ((item: MusicItem | null) => void) | undefined;
     let progressCb: ((progress: Progress) => void) | undefined;
     let position = 0;
+    let approximate = options.approximate ?? false;
 
     const player = {
         subscribeCurrentMusic: (cb: (item: MusicItem | null) => void) => {
@@ -145,6 +148,8 @@ function makeHarness(
             return () => {};
         },
         getProgress: (): Progress => ({ position, duration: 0, buffered: 0 }),
+        isApproximateSource: () => approximate,
+        effectiveSourceItem: (item: MusicItem) => item,
     } as unknown as IPlayer;
 
     const pluginGetLyric = jest.fn(getLyric);
@@ -209,7 +214,13 @@ function makeHarness(
             return () => undefined;
         },
     } as unknown as IConfig;
-    const lyric = new Lyric({ config, player, pluginManager, mediaMeta });
+    const lyric = new Lyric({
+        config,
+        player,
+        pluginManager,
+        mediaMeta,
+        sessionLog: { record: jest.fn(), action: jest.fn() },
+    });
     lyric.setup();
 
     return {
@@ -234,6 +245,9 @@ function makeHarness(
         setAutoSearch: enabled => {
             autoSearch = enabled;
             configChanged?.();
+        },
+        setApproximate: enabled => {
+            approximate = enabled;
         },
         pluginGetLyric,
         setOverrideSpy,
@@ -633,15 +647,11 @@ describe('Lyric 管理器', () => {
 describe('近似匹配音源', () => {
     it('换源到近似曲（非同一首）时不取词，直接当没词', async () => {
         const h = makeHarness(async () => ({ rawLrc: '[00:01.00]别人的词' }));
-        setSourceOrigin({ origin: 'netease', swapped: true, itemId: '999', exact: false });
-        try {
-            h.setCurrent(music('1'));
-            await flush();
-            expect(h.pluginGetLyric).not.toHaveBeenCalled();
-            expect(atomStore.get(lyricAtom).status).toBe('unavailable');
-        } finally {
-            setSourceOrigin(null);
-        }
+        h.setApproximate(true);
+        h.setCurrent(music('1'));
+        await flush();
+        expect(h.pluginGetLyric).not.toHaveBeenCalled();
+        expect(atomStore.get(lyricAtom).status).toBe('unavailable');
     });
 });
 

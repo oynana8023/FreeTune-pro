@@ -14,18 +14,17 @@
  * - 只增不删：删文件仍走本地音乐页统一的 legacy 删除流程，避免两侧各删一次盘；
  * - 批量写一次存储：`addMusic` 内部去重后一次 `setStorage`，不会因为 N 首歌触发 N 次 IO。
  */
-import { toLegacyItem } from "@ft/core/legacyItem";
-import LocalMusicSheet from "@ft/core/localMusicSheet";
-import { useMemo } from "react";
+import { toLegacyItem } from '@ft/core/legacyItem';
+import LocalMusicSheet from '@ft/core/localMusicSheet';
+import { useMemo } from 'react';
 
-import { localMusic } from "@/core/localMusic";
-import { useLocalMusicList } from "@/core/localMusic/hooks";
+import { localMusic, useLocalMusicList } from '@/core/localMusic';
 
 /** 每次 getMusicList() 都返回新数组，用数组引用做键缓存索引，避免逐项渲染时反复建 Set */
 const indexCache = new WeakMap<readonly unknown[], Set<string>>();
 
 const identityOf = (item: ICommon.IMediaBase | null | undefined) =>
-    `${item?.platform ?? ""}@${item?.id ?? ""}`;
+    `${item?.platform ?? ''}@${item?.id ?? ''}`;
 
 /**
  * 这首是否已在「本地库」里——以 core 为准。
@@ -33,7 +32,9 @@ const identityOf = (item: ICommon.IMediaBase | null | undefined) =>
  * 原来查 legacy 表：那份副本已不再是权威，继续拿它判断会出现「引擎里有、标签不显示」的错位。
  * core 没快照时才回落到 legacy，保证首次安装（还没扫过）时不误判。
  */
-export function isInLocalLibrary(item: ICommon.IMediaBase | null | undefined): boolean {
+export function isInLocalLibrary(
+    item: ICommon.IMediaBase | null | undefined,
+): boolean {
     if (!item) {
         return false;
     }
@@ -51,12 +52,13 @@ export function isInLocalLibrary(item: ICommon.IMediaBase | null | undefined): b
     return index.has(identityOf(item));
 }
 
-
 /**
  * 把 core 库里 legacy 还没有的曲目补进去。
  * @returns 本次新增条数（0 表示两边已经一致，调用方可据此跳过 UI 刷新）
  */
-export function mirrorCoreLibrary(items: readonly Parameters<typeof toLegacyItem>[0][]): number {
+export function mirrorCoreLibrary(
+    items: readonly Parameters<typeof toLegacyItem>[0][],
+): number {
     if (!items?.length) {
         return 0;
     }
@@ -88,8 +90,7 @@ export function useLocalLibraryList(): IMusic.IMusicItem[] {
     const coreLibrary = useLocalMusicList() as unknown as IMusic.IMusicItem[];
     const legacyLibrary = LocalMusicSheet.useMusicList();
     return useMemo(
-        () =>
-            coreLibrary.length ? coreLibrary : legacyLibrary,
+        () => (coreLibrary.length ? coreLibrary : legacyLibrary),
         [coreLibrary, legacyLibrary],
     );
 }

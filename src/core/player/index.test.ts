@@ -101,11 +101,19 @@ import { Player } from '.';
 import type { IConfig } from '@/core/config';
 import type { IMediaMeta } from '@/core/mediaMeta';
 import type { IPluginManager } from '@/core/plugin';
-import type { MusicItem } from '@/types';
+import type { MusicItem, SessionLogPort, DiagnosticsPort } from '@/types';
 
 const QUALITY_KEY = 'basic.defaultPlayQuality';
 const CACHE_SIZE_KEY = 'basic.maxCacheSize';
 const DEFAULT_CACHE_BYTES = 512 * 1024 * 1024;
+
+const sessionLog: SessionLogPort = { record: jest.fn(), action: jest.fn() };
+const diagnostics: DiagnosticsPort = {
+    record: jest.fn(),
+    notePluginCall: jest.fn(),
+    noteResolve: jest.fn(),
+    isVendorUnhealthy: () => false,
+};
 
 /** 同步派发的假 config：复刻 MMKV「set 内联通知监听器」的真实时序 */
 function makeConfig(initial: Record<string, unknown> = {}) {
@@ -149,6 +157,8 @@ function makePlayer(
         config,
         pluginManager,
         mediaMeta: {} as unknown as IMediaMeta,
+        sessionLog,
+        diagnostics,
     });
     return { player, config, values };
 }

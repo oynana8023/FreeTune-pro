@@ -19,6 +19,8 @@ import type {
     RecommendPlaylistTagsResult,
     RecommendTag,
     SearchResult,
+    SessionLogPort,
+    DiagnosticsPort,
     TopListInfoResult,
     UserVariable,
 } from '@/types';
@@ -379,4 +381,8 @@ export interface IPluginTransfer {
 /** PluginManager 构造注入依赖（仅跨模块 config；源码 store 是域内协作者，内部 new） */
 export interface PluginManagerDeps {
     config: IConfig;
+    /** 会话运行日志端口：安装 / 更新 / 订阅动作留痕 */
+    sessionLog: SessionLogPort;
+    /** 插件调用诊断端口 */
+    diagnostics: DiagnosticsPort;
 }

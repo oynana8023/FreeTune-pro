@@ -140,7 +140,12 @@ import { RepeatMode } from './types';
 import type { SlotHooks } from './slots';
 import type { SourceResolver } from './sourceResolver';
 import type { AudioItem } from '@/native/audioEngine';
-import type { MusicItem, QualityKey } from '@/types';
+import type {
+    MusicItem,
+    QualityKey,
+    SessionLogPort,
+    DiagnosticsPort,
+} from '@/types';
 
 const engine = audioEngine as jest.Mocked<typeof audioEngine>;
 
@@ -149,6 +154,14 @@ const track = (id: string): MusicItem =>
 
 const A = track('a');
 const B = track('b');
+
+const sessionLog: SessionLogPort = { record: jest.fn(), action: jest.fn() };
+const diagnostics: DiagnosticsPort = {
+    record: jest.fn(),
+    notePluginCall: jest.fn(),
+    noteResolve: jest.fn(),
+    isVendorUnhealthy: () => false,
+};
 
 function makeQueue(items: MusicItem[] = [A, B]): PlayQueue {
     const queue = new PlayQueue();
@@ -181,6 +194,8 @@ function makeController(
         } as never,
         queue,
         hooks,
+        sessionLog,
+        diagnostics,
     });
     return { controller, hooks };
 }
@@ -2305,7 +2320,9 @@ describe('SlotController · 用户点歌失败不许自己跳走', () => {
 
 describe('SlotController · 取源对账兜底', () => {
     it('slotId 脱同步但 cacheKey 命中：沿用账本槽解析，仍能拿回完整曲目', async () => {
-        const resolve = jest.fn().mockResolvedValue({ ok: true, source: okSource });
+        const resolve = jest
+            .fn()
+            .mockResolvedValue({ ok: true, source: okSource });
         const { controller, hooks } = makeController(RepeatMode.Queue, {
             resolve,
         } as unknown as Partial<SourceResolver>);
@@ -2330,7 +2347,9 @@ describe('SlotController · 取源对账兜底', () => {
     });
 
     it('脱同步命中后把账本号贴回原生号：后续 started 事件不再丢', async () => {
-        const resolve = jest.fn().mockResolvedValue({ ok: true, source: okSource });
+        const resolve = jest
+            .fn()
+            .mockResolvedValue({ ok: true, source: okSource });
         const { controller, hooks } = makeController(RepeatMode.Queue, {
             resolve,
         } as unknown as Partial<SourceResolver>);
@@ -2348,7 +2367,9 @@ describe('SlotController · 取源对账兜底', () => {
     });
 
     it('slotId 与 cacheKey 都对不上：按原生回带的曲目本身解析（不拿当前槽顶包）', async () => {
-        const resolve = jest.fn().mockResolvedValue({ ok: true, source: okSource });
+        const resolve = jest
+            .fn()
+            .mockResolvedValue({ ok: true, source: okSource });
         const { controller } = makeController(RepeatMode.Queue, {
             resolve,
         } as unknown as Partial<SourceResolver>);

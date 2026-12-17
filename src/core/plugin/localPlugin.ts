@@ -14,6 +14,7 @@ import { buildExtensions, buildMethods } from './methods';
 
 import type { Plugin, PluginMethods } from './types';
 import type {
+    DiagnosticsPort,
     MediaSource,
     MusicItem,
     PluginDefinition,
@@ -89,10 +90,26 @@ async function getLocalMusicInfo(
 }
 
 /** 方法归口：共用 buildMethods 委托 definition（load 恒 ready，无需等待） */
+const noopDiagnostics: DiagnosticsPort = {
+    record: () => undefined,
+    notePluginCall: () => undefined,
+    noteResolve: () => undefined,
+    isVendorUnhealthy: () => false,
+};
+let localDiagnostics: DiagnosticsPort = noopDiagnostics;
+
+/** 由容器装配真实诊断端口（本地插件离线读文件，缺省 no-op 不影响主链路） */
+export function configureLocalPluginDiagnostics(port: DiagnosticsPort): void {
+    localDiagnostics = port;
+}
+
 const localCtx = {
     platform: localPluginPlatform,
     getDefinition: () => localDefinition,
     ensureLoaded: () => Promise.resolve(),
+    get diagnostics(): DiagnosticsPort {
+        return localDiagnostics;
+    },
 };
 const localMethods: PluginMethods = buildMethods(localCtx);
 const localExt = buildExtensions(localCtx);

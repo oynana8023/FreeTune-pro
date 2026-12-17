@@ -5,6 +5,7 @@ import type {
     MediaRef,
     MusicItem,
     PlaylistItemBase,
+    SessionLogPort,
 } from '@/types';
 import type { LOCAL_MEDIA_PLATFORM } from '@/utils/media';
 
@@ -340,4 +341,6 @@ export interface PlaylistDeps {
     config: IConfig;
     /** 本地数据在启动装载 / 迁移时损坏或抛错的静默降级路径，只往这里留痕（不弹任何提示） */
     errorLog: IErrorLog;
+    /** 会话运行日志端口 */
+    sessionLog: SessionLogPort;
 }

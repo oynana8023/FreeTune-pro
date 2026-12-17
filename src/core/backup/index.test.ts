@@ -181,6 +181,7 @@ const deps = {
         getStored: configGetStored,
         set: jest.fn(),
         subscribe: jest.fn(),
+        getKeys: jest.fn(() => []),
         // 值域规则由 core/config 自己的用例覆盖；这里只需可控地开关校验结果
         isValid: <K extends ConfigKey>(
             key: K,

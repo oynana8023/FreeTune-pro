@@ -7,4 +7,5 @@ export type * from './mediaMeta';
 export type * from './music';
 export type * from './playlist';
 export type * from './plugin';
+export type * from './ports';
 export type * from './utility';

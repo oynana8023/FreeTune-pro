@@ -5,14 +5,21 @@
  * 旧页面却仍拿旧方法名当「能力」查（如 getRecommendSheetsByTag），
  * 不翻译就永远匹配不到，页面会误报「没有支持该功能的插件」。
  */
-import { deprecatedMethodFallbacks } from '@/core/plugin/normalizer';
+import { DEPRECATED_METHOD_FALLBACKS } from '@/utils/pluginMethodAliases';
 
 /** 旧插件（FreeTune 生态）里表达「导入歌单」的方法名，任一声明即视为具备该能力 */
-export const LEGACY_IMPORT_METHODS = ['importMusicSheet', 'importPlaylist', 'importMusicItem'] as const;
+export const LEGACY_IMPORT_METHODS = [
+    'importMusicSheet',
+    'importPlaylist',
+    'importMusicItem',
+] as const;
 
 /** 旧方法名 → 上游规范方法名 */
 const LEGACY_TO_CANONICAL: ReadonlyMap<string, string> = new Map(
-    Object.entries(deprecatedMethodFallbacks).map(([canonical, legacy]) => [legacy, canonical]),
+    Object.entries(DEPRECATED_METHOD_FALLBACKS).map(([canonical, legacy]) => [
+        legacy,
+        canonical,
+    ]),
 );
 
 /**
@@ -29,7 +36,9 @@ export function capabilityImpliedBy(
         case 'lyric':
             return methods.has('getLyric');
         case 'topList':
-            return methods.has('getTopLists') || methods.has('getTopListDetail');
+            return (
+                methods.has('getTopLists') || methods.has('getTopListDetail')
+            );
         case 'recommend':
             return (
                 methods.has('getRecommendPlaylistTags') ||
@@ -51,7 +60,10 @@ export function hasPluginAbility(
     ability: string,
     methods: ReadonlySet<string>,
 ): boolean {
-    if (ability === 'importMusicSheet' && LEGACY_IMPORT_METHODS.some(m => methods.has(m))) {
+    if (
+        ability === 'importMusicSheet' &&
+        LEGACY_IMPORT_METHODS.some(m => methods.has(m))
+    ) {
         return true;
     }
     const canonical = LEGACY_TO_CANONICAL.get(ability) ?? ability;

@@ -14,7 +14,12 @@ import type {
     PluginMethods,
     PluginState,
 } from './types';
-import type { MediaType, PluginDefinition, UserVariable } from '@/types';
+import type {
+    MediaType,
+    PluginDefinition,
+    UserVariable,
+    DiagnosticsPort,
+} from '@/types';
 
 /** Plugin 运行期依赖（由 PluginManager 装配：源码读取来自 store，用户变量来自 meta） */
 export interface PluginRuntimeDeps {
@@ -22,6 +27,8 @@ export interface PluginRuntimeDeps {
     readSource(file: string): Promise<string>;
     /** 该插件的用户变量（注入沙箱 env） */
     getUserVariables(): Record<string, string>;
+    /** 插件调用诊断端口 */
+    diagnostics: DiagnosticsPort;
 }
 
 export class PluginImpl implements Plugin {
@@ -84,6 +91,7 @@ export class PluginImpl implements Plugin {
             supportedSearchTypes: meta.supportedSearchTypes,
             getDefinition: (): PluginDefinition | undefined => this.#definition,
             ensureLoaded: (): Promise<void> => this.load(),
+            diagnostics: deps.diagnostics,
         };
         this.methods = buildMethods(ctx);
         this.ext = buildExtensions(ctx);

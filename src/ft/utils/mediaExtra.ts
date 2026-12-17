@@ -1,11 +1,11 @@
 /**
  * 媒体资源的附加属性
  */
-import getOrCreateMMKV from "@ft/utils/getOrCreateMMKV";
-import { getMediaUniqueKey } from "@ft/utils/mediaUtils";
-import { useEffect, useState } from "react";
+import getOrCreateMMKV from '@ft/utils/getOrCreateMMKV';
+import { getMediaUniqueKey } from '@ft/utils/mediaKey';
+import { useEffect, useState } from 'react';
 
-import { safeParse } from "./jsonUtil";
+import { safeParse } from './jsonUtil';
 
 // Internal Method
 const getPluginStore = (pluginName: string) => {
@@ -21,18 +21,22 @@ interface IMediaExtraProperties {
     /** 歌词偏移 */
     lyricOffset?: number;
     /** 关联歌词 */
-    associatedLrc?: ICommon.IMediaBase
+    associatedLrc?: ICommon.IMediaBase;
 }
 
-
-const observerCallbacks = new Map<string, Set<(extra: IMediaExtraProperties | null) => void>>();
+const observerCallbacks = new Map<
+    string,
+    Set<(extra: IMediaExtraProperties | null) => void>
+>();
 
 /**
  * 获取媒体资源的全部附加属性
  * @param mediaItem 媒体资源
- * @returns 
+ * @returns
  */
-function getMediaExtra(mediaItem: ICommon.IMediaBase | null): IMediaExtraProperties | null {
+function getMediaExtra(
+    mediaItem: ICommon.IMediaBase | null,
+): IMediaExtraProperties | null {
     if (!mediaItem?.platform || !mediaItem.id) {
         return null;
     }
@@ -47,14 +51,16 @@ function getMediaExtra(mediaItem: ICommon.IMediaBase | null): IMediaExtraPropert
     return parsedMeta;
 }
 
-
 /**
  * 获取媒体资源的附加属性值
- * @param mediaItem 
- * @param key 
- * @returns 
+ * @param mediaItem
+ * @param key
+ * @returns
  */
-function getMediaExtraProperty<K extends keyof IMediaExtraProperties>(mediaItem: ICommon.IMediaBase | null, key: K): IMediaExtraProperties[K] | null {
+function getMediaExtraProperty<K extends keyof IMediaExtraProperties>(
+    mediaItem: ICommon.IMediaBase | null,
+    key: K,
+): IMediaExtraProperties[K] | null {
     const meta = getMediaExtra(mediaItem);
     return meta ? meta[key] : null;
 }
@@ -63,9 +69,12 @@ function getMediaExtraProperty<K extends keyof IMediaExtraProperties>(mediaItem:
  * 更新媒体资源的附加属性
  * @param mediaItem 媒体资源
  * @param extra 附加属性
- * @returns 
+ * @returns
  */
-function patchMediaExtra(mediaItem: ICommon.IMediaBase, extra: Partial<IMediaExtraProperties>) {
+function patchMediaExtra(
+    mediaItem: ICommon.IMediaBase,
+    extra: Partial<IMediaExtraProperties>,
+) {
     if (!mediaItem.platform || !mediaItem.id) {
         return null;
     }
@@ -93,9 +102,12 @@ function patchMediaExtra(mediaItem: ICommon.IMediaBase, extra: Partial<IMediaExt
  * 直接替换媒体资源的附加属性
  * @param mediaItem 媒体资源
  * @param extra 附加属性
- * @returns 
+ * @returns
  */
-function setMediaExtra(mediaItem: ICommon.IMediaBase, extra: IMediaExtraProperties) {
+function setMediaExtra(
+    mediaItem: ICommon.IMediaBase,
+    extra: IMediaExtraProperties,
+) {
     if (!mediaItem.platform || !mediaItem.id) {
         return null;
     }
@@ -116,7 +128,7 @@ function setMediaExtra(mediaItem: ICommon.IMediaBase, extra: IMediaExtraProperti
 /**
  * 删除媒体资源的附加属性
  * @param mediaItem 媒体资源
- * @returns 
+ * @returns
  */
 function removeMediaExtra(mediaItem: ICommon.IMediaBase) {
     if (!mediaItem.platform || !mediaItem.id) {
@@ -147,7 +159,7 @@ function removeAllMediaExtra(pluginName: string) {
     // 寻找所有pluginName开头的key
     const keys = observerCallbacks.keys();
     for (const key of keys) {
-        if (key.startsWith(pluginName + "@")) {
+        if (key.startsWith(pluginName + '@')) {
             const callbacks = observerCallbacks.get(key);
 
             if (callbacks && callbacks.size > 0) {
@@ -159,15 +171,14 @@ function removeAllMediaExtra(pluginName: string) {
     }
 }
 
-
 function useMediaExtra(mediaItem: ICommon.IMediaBase) {
-    const [mediaExtraState, setMediaExtraState] = useState<IMediaExtraProperties | null>(getMediaExtra(mediaItem));
+    const [mediaExtraState, setMediaExtraState] =
+        useState<IMediaExtraProperties | null>(getMediaExtra(mediaItem));
 
     useEffect(() => {
         const callback = (mediaExtra: IMediaExtraProperties | null) => {
             setMediaExtraState(mediaExtra);
         };
-
 
         if (!mediaItem) {
             setMediaExtraState(null);
@@ -184,7 +195,6 @@ function useMediaExtra(mediaItem: ICommon.IMediaBase) {
             }
         }
 
-
         return () => {
             const mediaKey = getMediaUniqueKey(mediaItem);
             if (observerCallbacks.has(mediaKey)) {
@@ -195,7 +205,6 @@ function useMediaExtra(mediaItem: ICommon.IMediaBase) {
                         observerCallbacks.delete(mediaKey);
                     }
                 }
-
             }
         };
     }, [mediaItem]);
@@ -203,9 +212,13 @@ function useMediaExtra(mediaItem: ICommon.IMediaBase) {
     return mediaExtraState;
 }
 
-
-function useMediaExtraProperty<K extends keyof IMediaExtraProperties>(mediaItem: ICommon.IMediaBase, key: K) {
-    const [mediaExtraPropertyState, setMediaExtraPropertyState] = useState<IMediaExtraProperties[K] | null>(getMediaExtraProperty(mediaItem, key));
+function useMediaExtraProperty<K extends keyof IMediaExtraProperties>(
+    mediaItem: ICommon.IMediaBase,
+    key: K,
+) {
+    const [mediaExtraPropertyState, setMediaExtraPropertyState] = useState<
+        IMediaExtraProperties[K] | null
+    >(getMediaExtraProperty(mediaItem, key));
 
     useEffect(() => {
         const callback = (mediaExtra: IMediaExtraProperties | null) => {
@@ -227,7 +240,6 @@ function useMediaExtraProperty<K extends keyof IMediaExtraProperties>(mediaItem:
             }
         }
 
-
         return () => {
             const mediaKey = getMediaUniqueKey(mediaItem);
             if (observerCallbacks.has(mediaKey)) {
@@ -240,12 +252,11 @@ function useMediaExtraProperty<K extends keyof IMediaExtraProperties>(mediaItem:
                 }
             }
         };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 上游按需裁剪依赖以控制重取时机；补齐需真机回归
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- 上游按需裁剪依赖以控制重取时机；补齐需真机回归
     }, [mediaItem]);
 
     return mediaExtraPropertyState;
 }
-
 
 export {
     getMediaExtra,

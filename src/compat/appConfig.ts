@@ -15,11 +15,10 @@
  */
 import { useEffect, useState } from 'react';
 
-import { config } from '@/core/config';
-import { configDefaults } from '@/core/config/types';
+import { config, configDefaults } from '@/core/config';
 import { getObject, getOrCreateMMKV, setObject } from '@/infra/storage';
 
-import type { ConfigKey, ConfigSchema } from '@/core/config/types';
+import type { ConfigKey, ConfigSchema } from '@/core/config';
 import type {
     AppConfigPropertyKey,
     IAppConfigProperties,
@@ -57,7 +56,7 @@ const legacyStore = getOrCreateMMKV('FreeTune.legacyConfig');
  * 用户在「主题设置」里关掉就落成 false（存了就优先生效）。
  */
 const OVERLAY_DEFAULTS: Record<string, unknown> = {
-    "theme.followSystem": true,
+    'theme.followSystem': true,
 };
 
 /** overlay 变更的本地订阅者（上游 config.subscribe 只看得到自己的 store） */
@@ -115,7 +114,9 @@ const appConfigCompat = {
             .filter((k): k is ConfigKey => !!k);
         const hasOverlay = keys.some(key => !resolveKey(key));
 
-        const unsubUpstream = upstream.length ? config.subscribe(upstream, cb) : () => {};
+        const unsubUpstream = upstream.length
+            ? config.subscribe(upstream, cb)
+            : () => {};
         const overlayCb = () => cb();
         if (hasOverlay) overlayListeners.add(overlayCb);
 
@@ -134,7 +135,9 @@ export function useAppConfig<K extends AppConfigPropertyKey>(
 ): IAppConfigProperties[K] | undefined;
 export function useAppConfig<T = unknown>(key: string): T | undefined;
 export function useAppConfig<T = unknown>(key: string): T | undefined {
-    const [value, setValue] = useState<T | undefined>(() => appConfigCompat.getConfig<T>(key));
+    const [value, setValue] = useState<T | undefined>(() =>
+        appConfigCompat.getConfig<T>(key),
+    );
 
     useEffect(() => {
         const read = () => setValue(appConfigCompat.getConfig<T>(key));

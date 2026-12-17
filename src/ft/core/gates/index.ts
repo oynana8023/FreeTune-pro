@@ -19,16 +19,14 @@ import {
     request,
 } from 'react-native-permissions';
 
-import { getPlugins } from '@/core/plugin/store';
+import { getPlugins } from '@/core/plugin';
 import { checkStorageReadAccess } from '@/infra/permission';
 import systemGates from '@/infra/systemGates';
 import { atomStore } from '@/utils/atomStore';
 
-
 import { getOrCreateGateStore } from './store';
 
 import type { ILanguageData } from '@ft/types/core/i18n';
-
 
 export type GateId =
     | 'battery'
@@ -50,7 +48,8 @@ export interface GateSpec {
 }
 
 /** 通知运行时权限（react-native-permissions 5.x 未导出该常量，直接用系统权限名） */
-const POST_NOTIFICATIONS_PERMISSION = 'android.permission.POST_NOTIFICATIONS' as never;
+const POST_NOTIFICATIONS_PERMISSION =
+    'android.permission.POST_NOTIFICATIONS' as never;
 
 const isAndroid = Platform.OS === 'android';
 const sdk = isAndroid ? Number(Platform.Version) : 0;
@@ -193,7 +192,8 @@ export async function probeGate(id: GateId): Promise<GateStatus> {
                 if (!isAndroid || sdk < 23) {
                     return 'ok';
                 }
-                const ignoring = await systemGates.isIgnoringBatteryOptimizations();
+                const ignoring =
+                    await systemGates.isIgnoringBatteryOptimizations();
                 return ignoring ? 'ok' : 'missing';
             }
             case 'plugin':

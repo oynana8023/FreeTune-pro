@@ -37,7 +37,12 @@ import type { PlaylistMusicEntry, StoredPlaylistSummary } from './storage';
 import type { LocalPlaylistDetail, LocalPlaylistTransferItem } from './types';
 import type { IConfig } from '@/core/config';
 import type { IErrorLog } from '@/core/errorLog';
-import type { MediaRef, MusicItem, PlaylistItemBase } from '@/types';
+import type {
+    MediaRef,
+    MusicItem,
+    PlaylistItemBase,
+    SessionLogPort,
+} from '@/types';
 
 interface FakeStore {
     getString(key: string): string | undefined;
@@ -46,6 +51,8 @@ interface FakeStore {
     remove(key: string): void;
     clearAll(): void;
 }
+
+const sessionLog: SessionLogPort = { record: jest.fn(), action: jest.fn() };
 
 // setLoadedDetail 包一层可控假体：模拟装载中途抛错（1e28c0a 修过的封面字段畸形就是从这一步炸出来的）
 jest.mock('./store', () => {
@@ -211,7 +218,7 @@ function localTransfer(
 }
 
 async function setupFresh(): Promise<Playlist> {
-    const playlist = new Playlist({ config, errorLog });
+    const playlist = new Playlist({ config, errorLog, sessionLog });
     await playlist.setup();
     return playlist;
 }
@@ -1550,7 +1557,7 @@ describe('持久化回归', () => {
             { platform: 'p', id: 'm1' },
             { platform: 'p', id: 'm2' },
         ]);
-        const reloaded = new Playlist({ config, errorLog });
+        const reloaded = new Playlist({ config, errorLog, sessionLog });
         await reloaded.setup();
         const detail = await reloaded.loadLocalPlaylist('a');
         expect(detail!.sortMode).toBe('manual');
@@ -1591,7 +1598,7 @@ describe('持久化回归', () => {
 
     it('setup 记忆化：多次调用返回同一 Promise、只初始化一次', async () => {
         seedIndex([favoriteSummary(), userSummary('a')]);
-        const playlist = new Playlist({ config, errorLog });
+        const playlist = new Playlist({ config, errorLog, sessionLog });
         const first = playlist.setup();
         const second = playlist.setup();
         expect(first).toBe(second);
@@ -2151,7 +2158,7 @@ describe('备份传输：恢复普通歌单', () => {
         expect(getStoreVersion(getOrCreateMMKV(PLAYLIST_INDEX_STORE_ID))).toBe(
             2,
         );
-        const restarted = new Playlist({ config, errorLog });
+        const restarted = new Playlist({ config, errorLog, sessionLog });
         await restarted.setup();
         expect(restarted.getStatus()).toBe('ready');
         expect(restarted.getLocalPlaylists().map(p => p.title)).toEqual([
@@ -2292,7 +2299,7 @@ describe('备份传输：恢复普通歌单', () => {
             0,
         );
         // 迁移仍未完成：重启重跑迁移（本例仍损坏 → 仍 degraded），恢复不跨重启粘住、但 legacy 不丢
-        const restarted = new Playlist({ config, errorLog });
+        const restarted = new Playlist({ config, errorLog, sessionLog });
         await restarted.setup();
         expect(restarted.getStatus()).toBe('degraded');
     });

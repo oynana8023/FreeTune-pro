@@ -1,7 +1,5 @@
 import { AppState } from 'react-native';
 
-import { diagnostics } from '@/core/diagnostics';
-import { sessionLog } from '@/core/sessionLog';
 import { os } from '@/infra/device';
 import { delay } from '@/infra/timer';
 import {
@@ -33,7 +31,12 @@ import { vendorOfItem } from './vendor';
 
 import type { PlayQueue } from './queue';
 import type { SourceResolver } from './sourceResolver';
-import type { MusicItem, QualityKey } from '@/types';
+import type {
+    MusicItem,
+    QualityKey,
+    SessionLogPort,
+    DiagnosticsPort,
+} from '@/types';
 
 /** 出错跳下一首前的基础延迟（ms），连续失败时逐步延长 */
 const ERROR_SKIP_DELAY_MS = 500;
@@ -89,6 +92,8 @@ export interface SlotControllerDeps {
     cache: SourceCache;
     queue: PlayQueue;
     hooks: SlotHooks;
+    sessionLog: SessionLogPort;
+    diagnostics: DiagnosticsPort;
 }
 
 /**
@@ -132,6 +137,8 @@ export class SlotController {
     readonly #cache: SourceCache;
     readonly #queue: PlayQueue;
     readonly #hooks: SlotHooks;
+    readonly #sessionLog: SessionLogPort;
+    readonly #diagnostics: DiagnosticsPort;
 
     #current: Slot | null = null;
     #next: Slot | null = null;
@@ -179,6 +186,8 @@ export class SlotController {
         this.#cache = deps.cache;
         this.#queue = deps.queue;
         this.#hooks = deps.hooks;
+        this.#sessionLog = deps.sessionLog;
+        this.#diagnostics = deps.diagnostics;
     }
 
     /**
@@ -485,18 +494,20 @@ export class SlotController {
             };
             cur.item = item;
             // 通知栏 / 锁屏补一句来源平台：插件出链后才知道实际是哪家，用户在通知栏就能看出不是盗链曲。
-        // 只改这一份 meta 的 artist 文案，槽里的 audioItem 原样保留（事件回带的身份不能被动过）。
-        const originLabel = originLabelOf(atomStore.get(sourceOriginAtom)?.origin);
-        await audioEngine.updateMeta(
-            originLabel
-                ? {
-                      ...cur.audioItem,
-                      artist: cur.audioItem.artist
-                          ? `${cur.audioItem.artist} · ${originLabel}`
-                          : originLabel,
-                  }
-                : cur.audioItem,
-        );
+            // 只改这一份 meta 的 artist 文案，槽里的 audioItem 原样保留（事件回带的身份不能被动过）。
+            const originLabel = originLabelOf(
+                atomStore.get(sourceOriginAtom)?.origin,
+            );
+            await audioEngine.updateMeta(
+                originLabel
+                    ? {
+                          ...cur.audioItem,
+                          artist: cur.audioItem.artist
+                              ? `${cur.audioItem.artist} · ${originLabel}`
+                              : originLabel,
+                      }
+                    : cur.audioItem,
+            );
         });
     }
 
@@ -530,9 +541,11 @@ export class SlotController {
         if (audioItem.cacheKey) {
             slot.cacheKey = audioItem.cacheKey;
         }
-        sessionLog.record(
+        this.#sessionLog.record(
             'player',
-            `对账自愈：${slot.item.title ?? ''} 账本号贴回原生 slotId=${String(audioItem.slotId)}`,
+            `对账自愈：${slot.item.title ?? ''} 账本号贴回原生 slotId=${String(
+                audioItem.slotId,
+            )}`,
         );
     }
 
@@ -558,13 +571,15 @@ export class SlotController {
             this.#next?.cacheKey === audioItem.cacheKey;
         let match = sameSongBothSlots
             ? this.#slotBySlotId(audioItem.slotId)
-            : (this.#slotByCacheKey(audioItem.cacheKey) ??
-              this.#slotBySlotId(audioItem.slotId));
+            : this.#slotByCacheKey(audioItem.cacheKey) ??
+              this.#slotBySlotId(audioItem.slotId);
         if (match && match.slot.slotId !== audioItem.slotId) {
             this.#restampSlot(match.slot, audioItem);
-            sessionLog.record(
+            this.#sessionLog.record(
                 'player',
-                `取源对账按 cacheKey 命中(${match.which}) 回带 slotId=${String(audioItem.slotId)} · 账本 slotId=${String(match.slot.slotId)}`,
+                `取源对账按 cacheKey 命中(${match.which}) 回带 slotId=${String(
+                    audioItem.slotId,
+                )} · 账本 slotId=${String(match.slot.slotId)}`,
             );
         }
         // 账本里查不到这个 slotId（换歌时序 / 旧 load）：**按原生带来的曲目本身解析**。
@@ -583,17 +598,27 @@ export class SlotController {
         if (orphanItem) {
             // 按曲目自愈是**正常兜底**（JS 重载 / 原生留着上一轮槽位），歌词播放照常继续；
             // 记 info 而非 error：真错误由下面的取源失败本身表达，别让自愈把失败率算脏
-            sessionLog.record(
+            this.#sessionLog.record(
                 'player',
-                `取源对账兜底(slotId=${String(audioItem.slotId)}) 原生回带旧号，按其曲目自解：${orphanItem.title} · id=${orphanItem.id} · 账本 current=${String(this.#current?.slotId)}“${this.#current?.item?.title ?? '-'}” next=${String(this.#next?.slotId)} · 发号=${String(slotSeqNow())}`,
+                `取源对账兜底(slotId=${String(
+                    audioItem.slotId,
+                )}) 原生回带旧号，按其曲目自解：${orphanItem.title} · id=${
+                    orphanItem.id
+                } · 账本 current=${String(this.#current?.slotId)}“${
+                    this.#current?.item?.title ?? '-'
+                }” next=${String(this.#next?.slotId)} · 发号=${String(
+                    slotSeqNow(),
+                )}`,
             );
         }
         let outcome: Awaited<ReturnType<SourceResolver['resolve']>>;
         const targetItem = match ? match.slot.item : (orphanItem as MusicItem);
         const targetQuality = match
             ? match.slot.quality
-            : (this.#current?.quality ?? ('standard' as Slot['quality']));
-        const deliveryKey = `${String(audioItem.cacheKey ?? `${audioItem.platform}:${audioItem.id}`)}@${targetQuality}`;
+            : this.#current?.quality ?? ('standard' as Slot['quality']);
+        const deliveryKey = `${String(
+            audioItem.cacheKey ?? `${audioItem.platform}:${audioItem.id}`,
+        )}@${targetQuality}`;
         const recent = this.#recentDeliveries.get(deliveryKey);
         // 必须是「同一个槽」的第二次拉源才算重复：单曲循环的下一轮是同一首、但换了 slotId，
         // 那是独立的一次播放，不能被上一轮的结果顶掉（否则临时文件 / 音质选择会串）
@@ -603,26 +628,26 @@ export class SlotController {
             recent.slotId === audioItem.slotId &&
             Date.now() - recent.at <= 5000
         ) {
-            sessionLog.record(
+            this.#sessionLog.record(
                 'player',
-                `重复取源已合并：${targetItem.title ?? '--'} · 距上次 ${String(Date.now() - recent.at)}ms`,
+                `重复取源已合并：${targetItem.title ?? '--'} · 距上次 ${String(
+                    Date.now() - recent.at,
+                )}ms`,
             );
             return recent.source;
         }
         try {
-            outcome = await this.#resolver.resolve(
-                targetItem,
-                targetQuality,
-                {
-                    allowSimilarFallback: true,
-                    preferredLocalPath: match?.slot.preferredLocalPath,
-                },
-            );
+            outcome = await this.#resolver.resolve(targetItem, targetQuality, {
+                allowSimilarFallback: true,
+                preferredLocalPath: match?.slot.preferredLocalPath,
+            });
         } catch (e: unknown) {
             // 解析抛错（不是「拿不到源」而是代码炸了）：写进日志，别静默变成 E_RESOLVE
-            sessionLog.record(
+            this.#sessionLog.record(
                 'error',
-                `取源异常：${targetItem.title} - ${targetItem.artist} · ${e instanceof Error ? e.message : String(e)}`,
+                `取源异常：${targetItem.title} - ${targetItem.artist} · ${
+                    e instanceof Error ? e.message : String(e)
+                }`,
             );
             return null;
         }
@@ -630,9 +655,15 @@ export class SlotController {
             return null;
         }
         if (!outcome.ok) {
-            sessionLog.record(
+            this.#sessionLog.record(
                 'player',
-                `取源失败(${outcome.reason}) ${targetItem.title} · platform=${targetItem.platform} · id=${targetItem.id} · quality=${targetQuality} · 用时=${String(Date.now() - startedAt)}ms · app=${String(AppState.currentState)}`,
+                `取源失败(${outcome.reason}) ${targetItem.title} · platform=${
+                    targetItem.platform
+                } · id=${
+                    targetItem.id
+                } · quality=${targetQuality} · 用时=${String(
+                    Date.now() - startedAt,
+                )}ms · app=${String(AppState.currentState)}`,
             );
             if (match) {
                 if (outcome.reason === 'cellularBlocked') {
@@ -667,13 +698,20 @@ export class SlotController {
          * 现在两种情况都写，并带上本次取源用时与 id，日志能自己说明白。
          */
         {
-            const origin = resolved.originSource ?? String(targetItem.platform ?? '') ?? 'unknown';
+            const origin =
+                resolved.originSource ??
+                String(targetItem.platform ?? '') ??
+                'unknown';
             const ms = Date.now() - startedAt;
-            sessionLog.record(
+            this.#sessionLog.record(
                 'player',
                 resolved.swapped && resolved.originSource
-                    ? `换源出声：${targetItem.title ?? '--'} · 由 ${origin} 提供 · ${String(ms)}ms`
-                    : `直连出声：${targetItem.title ?? '--'} · ${origin} · ${String(ms)}ms`,
+                    ? `换源出声：${
+                          targetItem.title ?? '--'
+                      } · 由 ${origin} 提供 · ${String(ms)}ms`
+                    : `直连出声：${
+                          targetItem.title ?? '--'
+                      } · ${origin} · ${String(ms)}ms`,
             );
         }
         const builtType = audioItem.streamType ?? StreamType.Progressive;
@@ -686,7 +724,7 @@ export class SlotController {
             return out;
         }
         if (resolved.streamType !== builtType) {
-            sessionLog.record(
+            this.#sessionLog.record(
                 'player',
                 `流类型不符：${match.slot.item.title} · 槽=${builtType} 实际=${resolved.streamType} · 重发该槽`,
             );
@@ -862,7 +900,7 @@ export class SlotController {
             this.#current.slotId !== this.#audioLatencySlot
         ) {
             this.#audioLatencySlot = this.#current.slotId;
-            diagnostics.record({
+            this.#diagnostics.record({
                 layer: 'L4',
                 owner: 'app',
                 stage: 'player.firstAudio',
@@ -938,11 +976,15 @@ export class SlotController {
             );
         } catch (e) {
             // 桥 reject（malformed 等）→ 回滚账本，UI / native 仍指旧曲
-            sessionLog.record(
+            this.#sessionLog.record(
                 'error',
-                `装槽回滚：${item.title ?? ''} · slotId=${String(current.slotId)} · 原因=${String(
+                `装槽回滚：${item.title ?? ''} · slotId=${String(
+                    current.slotId,
+                )} · 原因=${String(
                     (e as Error)?.message ?? e,
-                )} · 回滚到 current=${String(prevCurrent?.slotId)} next=${String(prevNext?.slotId)}`,
+                )} · 回滚到 current=${String(
+                    prevCurrent?.slotId,
+                )} next=${String(prevNext?.slotId)}`,
             );
             this.#current = prevCurrent;
             this.#next = prevNext;
@@ -1129,7 +1171,7 @@ export class SlotController {
         // 用户亲手点的这一曲：重试仍失败就停在这一首（配合提示），不自动跳到别的歌
         if (slot.userInitiated) {
             this.#intent = 'stopped';
-            sessionLog.record(
+            this.#sessionLog.record(
                 'error',
                 `取源彻底失败：${slot.item.title} - ${slot.item.artist} · 停在本曲不跳`,
             );
@@ -1475,7 +1517,7 @@ export class SlotController {
         if (!match) {
             return; // 旧 load 的迟到错误 / 已被取代 → 按 slotId 忽略
         }
-        sessionLog.record(
+        this.#sessionLog.record(
             'error',
             `原生播放错误(${error.code}) ${match.slot.item.title} · platform=${match.slot.item.platform} · quality=${match.slot.quality} · ${error.message}`,
         );
@@ -1509,9 +1551,15 @@ export class SlotController {
             item.id &&
             this.#current.item.platform !== item.platform
         ) {
-            sessionLog.record(
+            this.#sessionLog.record(
                 'error',
-                `播放错位：账本当前 ${String(this.#current.item.title ?? '')}（${this.#current.item.platform}:${String(this.#current.item.id)}）· 实际出声 ${String(item.title ?? '')}（${item.platform}:${String(item.id)}）`,
+                `播放错位：账本当前 ${String(
+                    this.#current.item.title ?? '',
+                )}（${this.#current.item.platform}:${String(
+                    this.#current.item.id,
+                )}）· 实际出声 ${String(item.title ?? '')}（${
+                    item.platform
+                }:${String(item.id)}）`,
             );
         }
         // 出过声就说明这次加载拿到了源：不论它还在不在两槽里（可能已被重新下发换了身份），都撤掉它的流量拦截记录
@@ -1567,20 +1615,32 @@ export class SlotController {
         }
         const startedAt = Date.now();
         try {
-            const outcome = await this.#resolver.resolve(next.item, next.quality, {
-                allowSimilarFallback: true,
-                preferredLocalPath: next.preferredLocalPath,
-            });
+            const outcome = await this.#resolver.resolve(
+                next.item,
+                next.quality,
+                {
+                    allowSimilarFallback: true,
+                    preferredLocalPath: next.preferredLocalPath,
+                },
+            );
             if (!outcome.ok) {
-                sessionLog.record(
+                this.#sessionLog.record(
                     'player',
                     `预热次曲失败(${outcome.reason}) ${next.item.title} · id=${next.item.id}`,
                 );
             } else {
                 // 成功也要留痕：否则「切歌仍然慢」时无法判断是预热没做、还是预热做了但没命中
-                sessionLog.record(
+                this.#sessionLog.record(
                     'player',
-                    `预热次曲 ${Date.now() - startedAt <= 3 ? '命中缓存' : `成 ${String(Date.now() - startedAt)}ms`}${outcome.source?.originSource && outcome.source.swapped ? ` · 由 ${outcome.source.originSource} 兜底` : ''} · ${next.item.title}`,
+                    `预热次曲 ${
+                        Date.now() - startedAt <= 3
+                            ? '命中缓存'
+                            : `成 ${String(Date.now() - startedAt)}ms`
+                    }${
+                        outcome.source?.originSource && outcome.source.swapped
+                            ? ` · 由 ${outcome.source.originSource} 兜底`
+                            : ''
+                    } · ${next.item.title}`,
                 );
             }
         } catch {

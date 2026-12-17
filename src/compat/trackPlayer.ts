@@ -15,18 +15,18 @@ import { TrackPlayerEvents } from '@ft/core.defination/trackPlayer';
 import EventEmitter from '@ft/utils/eventBus';
 import { getDefaultStore } from 'jotai';
 
-import { player } from '@/core/player';
-import { usePlaybackState as _usePlaybackState } from '@/core/player/hooks';
 import {
+    player,
+    usePlaybackState as _usePlaybackState,
     currentMusicAtom,
     playbackStateAtom,
     progressAtom,
     queueAtom,
     repeatModeAtom,
-} from '@/core/player/store';
-import { PlaybackState , PlaybackState as _PS } from '@/native/audioEngine';
+} from '@/core/player';
+import { PlaybackState, PlaybackState as _PS } from '@/native/audioEngine';
 
-import type { RepeatMode } from '@/core/player/types';
+import type { RepeatMode } from '@/core/player';
 import type { MusicItem } from '@/types';
 
 const store = getDefaultStore();
@@ -38,7 +38,10 @@ const store = getDefaultStore();
 const bus = new EventEmitter<{
     [TrackPlayerEvents.PlayEnd]: () => void;
     [TrackPlayerEvents.CurrentMusicChanged]: (item: MusicItem | null) => void;
-    [TrackPlayerEvents.ProgressChanged]: (p: { position: number; duration: number }) => void;
+    [TrackPlayerEvents.ProgressChanged]: (p: {
+        position: number;
+        duration: number;
+    }) => void;
 }>();
 
 let busWired = false;
@@ -46,11 +49,17 @@ function wireBus() {
     if (busWired) return;
     busWired = true;
     store.sub(currentMusicAtom, () => {
-        bus.emit(TrackPlayerEvents.CurrentMusicChanged, store.get(currentMusicAtom) as never);
+        bus.emit(
+            TrackPlayerEvents.CurrentMusicChanged,
+            store.get(currentMusicAtom) as never,
+        );
     });
     store.sub(progressAtom, () => {
         const p = store.get(progressAtom);
-        bus.emit(TrackPlayerEvents.ProgressChanged, { position: p.position, duration: p.duration } as never);
+        bus.emit(TrackPlayerEvents.ProgressChanged, {
+            position: p.position,
+            duration: p.duration,
+        } as never);
     });
 }
 wireBus();
@@ -239,8 +248,7 @@ export {
     useProgress,
     usePreferredQuality as useMusicQuality,
     useSourceOrigin,
-} from '@/core/player/hooks';
-
+} from '@/core/player';
 
 /** 旧 useMusicState：只取播放态枚举 */
 export function useMusicState(): _PS {

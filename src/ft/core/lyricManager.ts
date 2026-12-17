@@ -11,14 +11,19 @@
  * 所以这里不再取词、不再解析，只把 core/lyric 的状态映射成 FT 组件认识的
  * 形状（IParsedLrcItem），保证全 App 只有一份歌词真相。
  */
-import { getDefaultStore } from "jotai";
+import { getDefaultStore } from 'jotai';
 
-import { lyric, useCurrentLyricLine, useLyric } from "@/core/lyric";
-import { currentLineAtom, lyricAtom } from "@/core/lyric/store";
+import {
+    lyric,
+    useCurrentLyricLine,
+    useLyric,
+    currentLineAtom,
+    lyricAtom,
+} from '@/core/lyric';
 
-import type { LyricState } from "@/core/lyric";
-import type { LyricLine, MusicItem } from "@/types";
-import type { IParsedLrcItem } from "@ft/utils/lrcParser";
+import type { LyricState } from '@/core/lyric';
+import type { LyricLine, MusicItem } from '@/types';
+import type { IParsedLrcItem } from '@ft/utils/lrcParser';
 
 interface ILyricState {
     loading: boolean;
@@ -50,7 +55,7 @@ function toLyricState(state: LyricState): ILyricState {
     return {
         // 有词就不算 loading：core 在「已解析出行」时会把 status 切成 loaded，
         // 但万一取词与切歌交错出现 loaded + 空行，也不让页面卡在转圈上
-        loading: state.status === "loading" && state.lines.length === 0,
+        loading: state.status === 'loading' && state.lines.length === 0,
         lyrics: toParsedItems(state.lines),
         hasTranslation: state.hasTranslation,
         meta: state.meta as Record<string, string>,
@@ -103,7 +108,7 @@ class LyricFacade {
     async uploadLocalLyric(
         musicItem: unknown,
         lyricContent: string,
-        type: "raw" | "translation" = "raw",
+        type: 'raw' | 'translation' = 'raw',
     ): Promise<void> {
         const current = await lyric
             .getEffectiveLyric(musicItem as unknown as MusicItem)
@@ -111,9 +116,9 @@ class LyricFacade {
         const existing = current?.text ?? null;
 
         const text =
-            type === "raw"
+            type === 'raw'
                 ? { rawLrc: lyricContent, translation: existing?.translation }
-                : { rawLrc: existing?.rawLrc ?? "", translation: lyricContent };
+                : { rawLrc: existing?.rawLrc ?? '', translation: lyricContent };
 
         if (!text.rawLrc.trim()) {
             return;

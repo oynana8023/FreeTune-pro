@@ -11,10 +11,23 @@ import type { IConfig } from '@/core/config';
 import type { IMediaMeta } from '@/core/mediaMeta';
 import type { IPluginManager, Plugin } from '@/core/plugin';
 import type { NetworkClass } from '@/infra/network';
-import type { MusicItem, QualityKey } from '@/types';
+import type {
+    MusicItem,
+    QualityKey,
+    SessionLogPort,
+    DiagnosticsPort,
+} from '@/types';
 
 const fetchNetwork = jest.fn<Promise<NetworkClass>, []>();
 const networkListeners = new Set<(n: NetworkClass) => void>();
+
+const sessionLog: SessionLogPort = { record: jest.fn(), action: jest.fn() };
+const diagnostics: DiagnosticsPort = {
+    record: jest.fn(),
+    notePluginCall: jest.fn(),
+    noteResolve: jest.fn(),
+    isVendorUnhealthy: () => false,
+};
 
 // resolver 只用到 StreamType 这个纯枚举；桥本体在测试环境注册不了
 jest.mock('@/native/audioEngine', () => ({
@@ -130,6 +143,8 @@ function createResolver(over: {
         mediaMeta,
         config,
         cache,
+        sessionLog,
+        diagnostics,
     });
     return { resolver, resolveWith, rememberStreamType };
 }
@@ -677,7 +692,9 @@ describe('音质回退链', () => {
     it('要登录才给链：首档一次就收手，不再把四档轮流试一遍', async () => {
         const getMediaSource = jest
             .fn()
-            .mockRejectedValue(new Error('插件还没收到登录态：请到设置页重新推送'));
+            .mockRejectedValue(
+                new Error('插件还没收到登录态：请到设置页重新推送'),
+            );
         const { resolver } = createResolver({
             plugin: pluginWith(getMediaSource),
         });
@@ -836,13 +853,21 @@ describe('缓存键是否精确', () => {
 
         const { resolver } = createResolver({ plugin });
         const outcome = await resolver.resolve(
-            { platform: 'demo', id: 'qq:abc', title: 't', artist: 'a' } as MusicItem,
+            {
+                platform: 'demo',
+                id: 'qq:abc',
+                title: 't',
+                artist: 'a',
+            } as MusicItem,
             'standard',
         );
 
         expect(outcome).toMatchObject({
             ok: true,
-            source: { source: { url: 'https://cdn/ne.mp3' }, approximate: true },
+            source: {
+                source: { url: 'https://cdn/ne.mp3' },
+                approximate: true,
+            },
         });
         expect(search).toHaveBeenCalledTimes(1);
     });
@@ -853,7 +878,13 @@ describe('缓存键是否精确', () => {
             supportedMethods: new Set(['search', 'getMediaSource']),
             methods: {
                 search: jest.fn().mockResolvedValue({
-                    data: [{ platform: 'demo', id: 'netease:7', title: '完全不同' }],
+                    data: [
+                        {
+                            platform: 'demo',
+                            id: 'netease:7',
+                            title: '完全不同',
+                        },
+                    ],
                 }),
                 getMediaSource: jest.fn().mockResolvedValue(null),
             },
@@ -862,7 +893,12 @@ describe('缓存键是否精确', () => {
 
         const { resolver } = createResolver({ plugin });
         const outcome = await resolver.resolve(
-            { platform: 'demo', id: 'qq:abc', title: 't', artist: 'a' } as MusicItem,
+            {
+                platform: 'demo',
+                id: 'qq:abc',
+                title: 't',
+                artist: 'a',
+            } as MusicItem,
             'standard',
         );
 
@@ -875,7 +911,14 @@ describe('缓存键是否精确', () => {
             supportedMethods: new Set(['search', 'getMediaSource']),
             methods: {
                 search: jest.fn().mockResolvedValue({
-                    data: [{ platform: 'demo', id: 'netease:5', title: 't', artist: 'a' }],
+                    data: [
+                        {
+                            platform: 'demo',
+                            id: 'netease:5',
+                            title: 't',
+                            artist: 'a',
+                        },
+                    ],
                 }),
                 getMediaSource: jest.fn((it: MusicItem) =>
                     Promise.resolve(
@@ -890,13 +933,21 @@ describe('缓存键是否精确', () => {
 
         const { resolver } = createResolver({ plugin });
         const outcome = await resolver.resolve(
-            { platform: 'demo', id: 'qq:x', title: 't (Live)', artist: 'a' } as MusicItem,
+            {
+                platform: 'demo',
+                id: 'qq:x',
+                title: 't (Live)',
+                artist: 'a',
+            } as MusicItem,
             'standard',
         );
 
         expect(outcome).toMatchObject({
             ok: true,
-            source: { source: { url: 'https://cdn/plain.mp3' }, approximate: true },
+            source: {
+                source: { url: 'https://cdn/plain.mp3' },
+                approximate: true,
+            },
         });
     });
 
@@ -906,7 +957,14 @@ describe('缓存键是否精确', () => {
             supportedMethods: new Set(['search', 'getMediaSource']),
             methods: {
                 search: jest.fn().mockResolvedValue({
-                    data: [{ platform: 'demo', id: 'netease:8', title: 't', artist: 'b' }],
+                    data: [
+                        {
+                            platform: 'demo',
+                            id: 'netease:8',
+                            title: 't',
+                            artist: 'b',
+                        },
+                    ],
                 }),
                 getMediaSource: jest.fn((it: MusicItem) =>
                     Promise.resolve(
@@ -921,7 +979,12 @@ describe('缓存键是否精确', () => {
 
         const { resolver } = createResolver({ plugin });
         const outcome = await resolver.resolve(
-            { platform: 'demo', id: 'qq:y', title: 't', artist: 'a' } as MusicItem,
+            {
+                platform: 'demo',
+                id: 'qq:y',
+                title: 't',
+                artist: 'a',
+            } as MusicItem,
             'standard',
         );
 
@@ -976,7 +1039,10 @@ describe('缓存键是否精确', () => {
             definition: {},
         } as unknown as Plugin;
 
-        const { resolver } = createResolver({ plugin, similarPlugins: [plugin] });
+        const { resolver } = createResolver({
+            plugin,
+            similarPlugins: [plugin],
+        });
         const outcome = await resolver.resolve(
             {
                 platform: 'demo',

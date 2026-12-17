@@ -2,9 +2,7 @@ import { exists } from '@dr.pogodin/react-native-fs';
 import CryptoJS from 'crypto-js';
 import { URL as WhatwgURL } from 'react-native-url-polyfill';
 
-import { diagnostics } from '@/core/diagnostics';
 import { vendorOfItem } from '@/core/player/vendor';
-import { sessionLog } from '@/core/sessionLog';
 import { getNetworkClass, onNetworkClassChange } from '@/infra/network';
 import { delay, TimeoutError, withTimeout } from '@/infra/timer';
 import { StreamType, type AudioSource } from '@/native/audioEngine';
@@ -28,7 +26,13 @@ import type { IConfig } from '@/core/config';
 import type { IMediaMeta } from '@/core/mediaMeta';
 import type { IPluginManager, Plugin } from '@/core/plugin';
 import type { NetworkClass } from '@/infra/network';
-import type { MediaSource, MusicItem, QualityKey } from '@/types';
+import type {
+    MediaSource,
+    MusicItem,
+    QualityKey,
+    SessionLogPort,
+    DiagnosticsPort,
+} from '@/types';
 
 /** 同插件内换源时最多看几条搜索结果（要跨 qq/kugou/kuwo/netease 各取一条） */
 const SAME_PLATFORM_CANDIDATES = 8;
@@ -54,16 +58,16 @@ function stripVersionSuffix(title: string): string {
  * 现在统一交给 core 的厂商判定（插件可声明 idPrefixes，内置表兜底）。
  */
 function upstreamSourceOf(item: MusicItem): string {
-    if (typeof item.qqSongId === "string" && item.qqSongId) {
-        return "qq";
+    if (typeof item.qqSongId === 'string' && item.qqSongId) {
+        return 'qq';
     }
     const vendor = vendorOfItem(item as any);
     if (vendor) {
         return vendor;
     }
-    const id = typeof item.id === "string" ? item.id : "";
-    const idx = id.indexOf(":");
-    return idx > 0 ? id.slice(0, idx).toLowerCase() : "";
+    const id = typeof item.id === 'string' ? item.id : '';
+    const idx = id.indexOf(':');
+    return idx > 0 ? id.slice(0, idx).toLowerCase() : '';
 }
 
 /** 相似歌搜索时每个插件取前几条候选 */
@@ -254,6 +258,8 @@ export interface SourceResolverDeps {
     mediaMeta: IMediaMeta;
     config: IConfig;
     cache: SourceCache;
+    sessionLog: SessionLogPort;
+    diagnostics: DiagnosticsPort;
 }
 
 export interface ResolveOptions {
@@ -296,6 +302,8 @@ export class SourceResolver {
     readonly #mediaMeta: IMediaMeta;
     readonly #config: IConfig;
     readonly #cache: SourceCache;
+    readonly #sessionLog: SessionLogPort;
+    readonly #diagnostics: DiagnosticsPort;
     /** 当前网络归类；订阅首报到达前是 unknown，届时按需现查一次 */
     #network: NetworkClass = 'unknown';
 
@@ -304,6 +312,8 @@ export class SourceResolver {
         this.#mediaMeta = deps.mediaMeta;
         this.#config = deps.config;
         this.#cache = deps.cache;
+        this.#sessionLog = deps.sessionLog;
+        this.#diagnostics = deps.diagnostics;
         // 单例常驻，退订函数不保留
         onNetworkClassChange(next => {
             this.#network = next;
@@ -346,7 +356,6 @@ export class SourceResolver {
         this.#forceFullSource.add(mediaKey(item));
     }
 
-
     async resolve(
         item: MusicItem,
         quality: QualityKey,
@@ -359,7 +368,7 @@ export class SourceResolver {
         const forcedFull = this.#forceFullSource.has(mediaKey(item));
         const key = `${sourceCacheKey(item, quality)}|${
             opts?.allowSimilarFallback === false ? 0 : 1
-        }|${opts?.preferredLocalPath ?? ""}|${forcedFull ? "full" : "any"}`;
+        }|${opts?.preferredLocalPath ?? ''}|${forcedFull ? 'full' : 'any'}`;
         const running = this.#inflight.get(key);
         if (running) {
             return running;
@@ -375,11 +384,12 @@ export class SourceResolver {
             if (forcedFull) {
                 this.#forceFullSource.delete(mediaKey(item));
             }
-            diagnostics.noteResolve({
+            this.#diagnostics.noteResolve({
                 ok: outcome.ok,
                 reason: outcome.ok ? undefined : outcome.reason,
-                vendor: vendorOfItem(item as any) ?? String(item.platform ?? ""),
-                title: `${item.title ?? ""} · ${item.artist ?? ""}`,
+                vendor:
+                    vendorOfItem(item as any) ?? String(item.platform ?? ''),
+                title: `${item.title ?? ''} · ${item.artist ?? ''}`,
                 durationMs: Date.now() - startedAt,
             });
             return outcome;
@@ -568,12 +578,14 @@ export class SourceResolver {
             const levelMs = Date.now() - startedAt;
             // 超过 800ms 的级写进运行日志：用户截图就能看出「卡在哪一级」，不必再导诊断包
             if (levelMs >= 800) {
-                sessionLog.record(
+                this.#sessionLog.record(
                     'player',
-                    `链路 ${level} ${ok ? '成' : '败'} ${String(levelMs)}ms · ${item.title}`,
+                    `链路 ${level} ${ok ? '成' : '败'} ${String(levelMs)}ms · ${
+                        item.title
+                    }`,
                 );
             }
-            diagnostics.record({
+            this.#diagnostics.record({
                 layer: 'L3',
                 owner: ok ? 'app' : 'source',
                 stage: `resolve.${level}`,
@@ -636,7 +648,7 @@ export class SourceResolver {
             Date.now() - (this.#authBlockedAt.get(parser.platform) ?? 0) <
                 AUTH_BLOCK_MEMORY_MS;
         const vendorSuspect = upstream
-            ? diagnostics.isVendorUnhealthy(upstream)
+            ? this.#diagnostics.isVendorUnhealthy(upstream)
             : false;
         const speculativeCross =
             (vendorSuspect || authBlocked) && Date.now() < deadline
@@ -672,7 +684,12 @@ export class SourceResolver {
                 const r = await perLevel(
                     this.#tryPluginSource(solo, item, quality, deadline),
                 );
-                noteLevel('soloPackage', !!r, levelAt, vendorOfItem(item as any));
+                noteLevel(
+                    'soloPackage',
+                    !!r,
+                    levelAt,
+                    vendorOfItem(item as any),
+                );
                 if (r) {
                     return { ...r, similar: true };
                 }
@@ -758,7 +775,10 @@ export class SourceResolver {
             return null;
         }
         // 这一级自己的封顶：别把整级预算花完，后面还有换源
-        const levelDeadline = Math.min(deadline, Date.now() + DIRECT_LEVEL_CAP_MS);
+        const levelDeadline = Math.min(
+            deadline,
+            Date.now() + DIRECT_LEVEL_CAP_MS,
+        );
         // TODO 错误恢复的“已试候选”上下文（跳过失败过的 url/音质/插件继续回退）在 slots 错误处理处接入
         const direction = this.#config.get('basic.playQualityOrder') ?? 'asc';
         const order = getQualityFallbackOrder(quality, direction);
@@ -805,7 +825,9 @@ export class SourceResolver {
                             ? { originArtwork: ms.originArtwork }
                             : {}),
                         // 插件若知道「这链是哪个 id 出的」（网易云兜底必知），交给上层去做取词/取评论
-                        ...(ms.originId ? { originId: String(ms.originId) } : {}),
+                        ...(ms.originId
+                            ? { originId: String(ms.originId) }
+                            : {}),
                     },
                     maxAge:
                         ms.maxAge ??
@@ -837,9 +859,13 @@ export class SourceResolver {
             }
             // 插件调用单独记一条：以后能一眼分清「慢在插件请求」还是「慢在原生解码」
             const callAt = Date.now();
-            const noteCall = (status: 'ok' | 'fail', code: string, why?: string) => {
+            const noteCall = (
+                status: 'ok' | 'fail',
+                code: string,
+                why?: string,
+            ) => {
                 const ms = Date.now() - callAt;
-                diagnostics.record({
+                this.#diagnostics.record({
                     layer: 'L3',
                     owner: status === 'ok' ? 'plugin' : 'network',
                     stage: 'plugin.getMediaSource',
@@ -850,12 +876,16 @@ export class SourceResolver {
                     errorCode: code,
                     // 插件自报的失败原因要落进 detail：Toast 只能看到最终 outcome.reason='unavailable'，
                     // 用户想知道「是没收录还是要会员」全靠这条原文
-                    detail: `${quality} · ${plugin.platform}${why ? ` · ${why}` : ''}`,
+                    detail: `${quality} · ${plugin.platform}${
+                        why ? ` · ${why}` : ''
+                    }`,
                 });
                 if (ms >= 800) {
-                    sessionLog.record(
+                    this.#sessionLog.record(
                         'player',
-                        `插件取链 ${status === 'ok' ? '成' : '败'} ${String(ms)}ms · ${plugin.platform} · ${quality} · ${item.title}`,
+                        `插件取链 ${status === 'ok' ? '成' : '败'} ${String(
+                            ms,
+                        )}ms · ${plugin.platform} · ${quality} · ${item.title}`,
                     );
                 }
             };
@@ -879,11 +909,16 @@ export class SourceResolver {
                 // 插件抛出的错误文案里带登录语义（"请登录"/"登录态"/"token"…）时，
                 // 这一家的每一档都会是同一个错，别把四档都试完
                 const msg = String((e as Error)?.message ?? e);
-                const authRequired = /登录|登陆|token|未授权|请先\s*login/i.test(msg);
+                const authRequired =
+                    /登录|登陆|token|未授权|请先\s*login/i.test(msg);
                 if (authRequired) {
                     this.#authBlockedAt.set(plugin.platform, Date.now());
                 }
-                noteCall('fail', authRequired ? 'AUTH_REQUIRED' : 'METHOD_FAIL', msg);
+                noteCall(
+                    'fail',
+                    authRequired ? 'AUTH_REQUIRED' : 'METHOD_FAIL',
+                    msg,
+                );
                 if (
                     retryOnError &&
                     !authRequired &&
@@ -1042,7 +1077,8 @@ export class SourceResolver {
                         resolved: {
                             ...r.resolved,
                             originSource:
-                                upstreamSourceOf(match) || r.resolved.originSource,
+                                upstreamSourceOf(match) ||
+                                r.resolved.originSource,
                             swapped: true,
                             // 严格同曲命中：match 的 id 就是实际出声那条，歌词 / 评论按它直取
                             originId: String(match.id ?? ''),
@@ -1146,7 +1182,8 @@ export class SourceResolver {
         ];
         // 同厂商多包去重：最近在这家失败过的组合先绕开；全都冷却中才退回全量（不锁死）
         const cooled = (p: { platform: string }) =>
-            Date.now() - (this.#crossFailAt.get(`${p.platform}#${originVendor}`) ?? 0) <
+            Date.now() -
+                (this.#crossFailAt.get(`${p.platform}#${originVendor}`) ?? 0) <
             CROSS_FAIL_MEMORY_MS;
         const fresh = ordered.filter(p => !cooled(p));
         const queue = fresh.length ? fresh : ordered;
@@ -1172,7 +1209,10 @@ export class SourceResolver {
                 );
                 candidates = (result?.data ?? []).slice(0, 10);
             } catch {
-                this.#crossFailAt.set(`${plugin.platform}#${originVendor}`, Date.now());
+                this.#crossFailAt.set(
+                    `${plugin.platform}#${originVendor}`,
+                    Date.now(),
+                );
                 continue;
             }
             // 熔断：窗口内该厂商连续失败且 0 成功 → 先绕开，别让它把整次解析拖死；
@@ -1182,13 +1222,19 @@ export class SourceResolver {
                 c => (vendorOfItem(c as any) ?? '') !== originVendor,
             );
             const healthy = pool0.filter(
-                c => !diagnostics.isVendorUnhealthy(vendorOfItem(c as any) ?? ''),
+                c =>
+                    !this.#diagnostics.isVendorUnhealthy(
+                        vendorOfItem(c as any) ?? '',
+                    ),
             );
             const pool = healthy.length ? healthy : pool0;
             const match = pickSameSongStrict(item, pool);
             if (!match) {
                 // 搜到货但没有严格同曲：这个组合对「这首歌」没解，冷却一段再重试（下一首不受影响）
-                this.#crossFailAt.set(`${plugin.platform}#${originVendor}`, Date.now());
+                this.#crossFailAt.set(
+                    `${plugin.platform}#${originVendor}`,
+                    Date.now(),
+                );
                 continue;
             }
             const resolved = await this.#tryPluginSource(
@@ -1200,7 +1246,7 @@ export class SourceResolver {
             if (resolved) {
                 this.#crossFailAt.delete(`${plugin.platform}#${originVendor}`);
                 // 该厂商取链成功：记一次健康，解除熔断计数
-                diagnostics.noteResolve({
+                this.#diagnostics.noteResolve({
                     ok: true,
                     vendor: vendorOfItem(match as any),
                     durationMs: Date.now() - attemptStart,
@@ -1217,9 +1263,12 @@ export class SourceResolver {
                     },
                 };
             }
-            this.#crossFailAt.set(`${plugin.platform}#${originVendor}`, Date.now());
+            this.#crossFailAt.set(
+                `${plugin.platform}#${originVendor}`,
+                Date.now(),
+            );
             // 取链失败也按厂商记一次，连续失败才能触发熔断
-            diagnostics.noteResolve({
+            this.#diagnostics.noteResolve({
                 ok: false,
                 reason: 'unavailable',
                 vendor: vendorOfItem(match as any),

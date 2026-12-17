@@ -257,10 +257,15 @@ export function pickLyricSource(
     let bestDelta = Infinity;
     for (const candidate of candidates) {
         const candidateTitle = normalizeMatchText(candidate.title);
-        if (candidateTitle !== targetTitle && candidateTitle !== targetRawTitle) {
+        if (
+            candidateTitle !== targetTitle &&
+            candidateTitle !== targetRawTitle
+        ) {
             continue;
         }
-        if (!artistMatches(targetArtist, normalizeMatchText(candidate.artist))) {
+        if (
+            !artistMatches(targetArtist, normalizeMatchText(candidate.artist))
+        ) {
             continue;
         }
         const candidateDuration = durationSeconds(candidate.duration);
@@ -288,7 +293,7 @@ function durationSeconds(value: unknown): number {
     return raw > 3600 ? raw / 1000 : raw;
 }
 
- /** 歌手名是否指同一人：全等 / 首个歌手相同 / 一方包含另一方（短到两字以下不认包含，避免「风」匹配「风格」） */
+/** 歌手名是否指同一人：全等 / 首个歌手相同 / 一方包含另一方（短到两字以下不认包含，避免「风」匹配「风格」） */
 function artistMatches(a: string, b: string): boolean {
     if (!a || !b) {
         return false;
@@ -359,4 +364,24 @@ export function pickSimilarMusic(
         }
     }
     return best;
+}
+
+/** 曲目一句话描述：歌名 - 歌手 · 平台:id。日志 / 播放器统一口径 */
+export function describeMedia(
+    item?: {
+        title?: string;
+        artist?: string;
+        platform?: string;
+        id?: string | number;
+        rawId?: string;
+    } | null,
+): string {
+    if (!item) {
+        return '无曲目';
+    }
+    const title = item.title ? String(item.title) : '未知曲名';
+    const artist = item.artist ? String(item.artist) : '未知歌手';
+    const platform = item.platform ? String(item.platform) : '未知平台';
+    const id = String(item.rawId ?? item.id ?? '');
+    return `${title} - ${artist} · ${platform}${id ? `:${id}` : ''}`;
 }

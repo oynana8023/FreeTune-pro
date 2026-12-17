@@ -5,21 +5,20 @@
  * 没有声明（旧版插件 / 外部导入的 v1 包）时一律返回 undefined，调用方按"支持"处理，
  * 保证兼容：能力不确定 ≠ 不能做。
  */
-import { EXTENSION_PACKAGES, VendorAbilities } from "@ft/extensions/registry";
+import { EXTENSION_PACKAGES, VendorAbilities } from '@ft/extensions/registry';
 
-import { vendorOfItem as coreVendorOfItem } from "@/core/player/vendor";
-
+import { vendorOfItem as coreVendorOfItem } from '@/core/player';
 
 export type VendorAbilityKey =
-    | "search"
-    | "play"
-    | "lyric"
-    | "comment"
-    | "mv"
-    | "rank"
-    | "sheet"
-    | "album"
-    | "artist";
+    | 'search'
+    | 'play'
+    | 'lyric'
+    | 'comment'
+    | 'mv'
+    | 'rank'
+    | 'sheet'
+    | 'album'
+    | 'artist';
 
 export const vendorOfItem = coreVendorOfItem;
 
@@ -64,7 +63,10 @@ export function vendorAbility(
 
 /** 便捷判断：只有明确声明 0 才返回 false */
 export function canUseVendorAbility(
-    item: { id?: string; rawId?: string; source?: string | string[] } | null | undefined,
+    item:
+        | { id?: string; rawId?: string; source?: string | string[] }
+        | null
+        | undefined,
     key: VendorAbilityKey,
 ): boolean {
     return vendorAbility(vendorOfItem(item), key) !== false;

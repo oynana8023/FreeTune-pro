@@ -1,38 +1,37 @@
+import FastImage from '@ft/base/fastImage';
+import { IIconName } from '@ft/base/icon';
+import ListItem from '@ft/base/listItem';
+import ThemeText from '@ft/base/themeText';
+import { showDialog } from '@ft/components/dialogs/useDialog';
+import PanelBase from '@ft/components/panels/base/panelBase';
+import LocalMusicSheet from '@ft/core/localMusicSheet';
+import lyricManager from '@ft/core/lyricManager';
+import mediaCache from '@ft/core/mediaCache';
+import musicHistory from '@ft/core/musicHistory';
+import { hasMvSupport, listMusicMVs } from '@ft/core/mv';
+import useOrientation from '@ft/hooks/useOrientation';
+import { useI18N } from '@ft/i18n';
+import { ROUTE_PATH, useNavigate } from '@ft/router';
+import { ImgAsset } from '@ft/tokens/assetsConst';
+import { localMusicSheetId, musicHistorySheetId } from '@ft/tokens/commonConst';
+import { iconSizeConst } from '@ft/tokens/uiConst';
+import { getMediaExtraProperty } from '@ft/utils/mediaExtra';
+import rpx, { responsiveStyles } from '@ft/utils/rpx';
+import Toast from '@ft/utils/toast';
+import React from 'react';
+import { Share, StyleSheet, View } from 'react-native';
+import { FlatList } from 'react-native-gesture-handler';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import FastImage from "@ft/base/fastImage";
-import { IIconName } from "@ft/base/icon";
-import ListItem from "@ft/base/listItem";
-import ThemeText from "@ft/base/themeText";
-import { showDialog } from "@ft/components/dialogs/useDialog";
-import PanelBase from "@ft/components/panels/base/panelBase";
-import LocalMusicSheet from "@ft/core/localMusicSheet";
-import lyricManager from "@ft/core/lyricManager";
-import mediaCache from "@ft/core/mediaCache";
-import musicHistory from "@ft/core/musicHistory";
-import { hasMvSupport, listMusicMVs } from "@ft/core/mv";
-import useOrientation from "@ft/hooks/useOrientation";
-import { useI18N } from "@ft/i18n";
-import { ROUTE_PATH, useNavigate } from "@ft/router";
-import { ImgAsset } from "@ft/tokens/assetsConst";
-import { localMusicSheetId, musicHistorySheetId } from "@ft/tokens/commonConst";
-import { iconSizeConst } from "@ft/tokens/uiConst";
-import { getMediaExtraProperty } from "@ft/utils/mediaExtra";
-import rpx, { responsiveStyles } from "@ft/utils/rpx";
-import Toast from "@ft/utils/toast";
-import React from "react";
-import { Share, StyleSheet, View } from "react-native";
-import { FlatList } from "react-native-gesture-handler";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Config from '@/compat/appConfig';
+import MusicSheet from '@/compat/musicSheet';
+import pluginManager from '@/compat/pluginManager';
+import TrackPlayer from '@/compat/trackPlayer';
+import { download } from '@/core/download';
 
-import Config from "@/compat/appConfig";
-import MusicSheet from "@/compat/musicSheet";
-import pluginManager from "@/compat/pluginManager";
-import TrackPlayer from "@/compat/trackPlayer";
-import { download } from "@/core/download";
+import { hidePanel, showPanel } from '../usePanel';
 
-import { hidePanel, showPanel } from "../usePanel";
-
-import type { QualityKey } from "@/types";
+import type { QualityKey } from '@/types';
 
 interface IMusicItemOptionsProps {
     /** 歌曲信息 */
@@ -56,12 +55,12 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
     const navigate = useNavigate();
     const orientation = useOrientation();
     /** 横屏菜单是两列，竖屏保持单列；不是把单列拉宽 */
-    const landscape = orientation === "horizontal";
+    const landscape = orientation === 'horizontal';
 
     const safeAreaInsets = useSafeAreaInsets();
 
     const downloaded = LocalMusicSheet.isLocalMusic(musicItem);
-    const associatedLrc = getMediaExtraProperty(musicItem, "associatedLrc");
+    const associatedLrc = getMediaExtraProperty(musicItem, 'associatedLrc');
 
     /*
      * MV 入口：只在音源支持 MV 两个扩展方法时出现。
@@ -77,7 +76,7 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
         const list = await listMusicMVs(musicItem, 1);
         const first = list[0];
         if (!first) {
-            Toast.warn(t("mv.notFoundHint"));
+            Toast.warn(t('mv.notFoundHint'));
             return;
         }
         navigate(ROUTE_PATH.MV_DETAIL, { mvItem: first, musicItem });
@@ -91,76 +90,82 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
     };
     // 歌手字段可能是数组或多个歌手（如「王以太、艾热 AIR」），取第一个更利于命中
     const firstArtist =
-        String(musicItem?.artist ?? "").split(/[、,，/]/)[0]?.trim() ?? "";
+        String(musicItem?.artist ?? '')
+            .split(/[、,，/]/)[0]
+            ?.trim() ?? '';
 
     const options: IOption[] = [
         {
-            icon: "user",
+            icon: 'user',
             show: !!firstArtist,
-            title: t("panel.musicItemOptions.author", { artist: musicItem.artist }),
-            onPress: () => searchMedia(firstArtist, "artist"),
+            title: t('panel.musicItemOptions.author', {
+                artist: musicItem.artist,
+            }),
+            onPress: () => searchMedia(firstArtist, 'artist'),
         },
         {
-            icon: "album-outline",
+            icon: 'album-outline',
             show: !!musicItem.album,
-            title: t("panel.musicItemOptions.album", { album: musicItem.album }),
-            onPress: () => searchMedia(String(musicItem.album), "album"),
+            title: t('panel.musicItemOptions.album', {
+                album: musicItem.album,
+            }),
+            onPress: () => searchMedia(String(musicItem.album), 'album'),
         },
         {
-            icon: "motion-play",
-            title: t("musicListEditor.addToNextPlay"),
+            icon: 'motion-play',
+            title: t('musicListEditor.addToNextPlay'),
             onPress: () => {
                 TrackPlayer.addNext(musicItem);
                 hidePanel();
             },
         },
         {
-            icon: "folder-plus",
-            title: t("musicListEditor.addToSheet"),
+            icon: 'folder-plus',
+            title: t('musicListEditor.addToSheet'),
             onPress: () => {
-                showPanel("AddToMusicSheet", { musicItem });
+                showPanel('AddToMusicSheet', { musicItem });
             },
         },
         {
-            icon: "arrow-down-tray",
-            title: t("common.download"),
+            icon: 'arrow-down-tray',
+            title: t('common.download'),
             show: !downloaded,
             onPress: async () => {
-                showPanel("MusicQuality", {
+                showPanel('MusicQuality', {
                     musicItem,
-                    type: "download",
-                    async onQualityPress(quality) {
+                    type: 'download',
+                    async onQualityPress(quality: IMusic.IQualityKey) {
                         download.enqueue([musicItem], quality);
                     },
                 });
             },
         },
         {
-            icon: "check-circle-outline",
-            title: t("panel.musicItemOptions.downloaded"),
+            icon: 'check-circle-outline',
+            title: t('panel.musicItemOptions.downloaded'),
             show: !!downloaded,
         },
         {
-            icon: "play",
+            icon: 'play',
             show: mvSupported,
-            title: t("panel.musicItemOptions.playMv"),
+            title: t('panel.musicItemOptions.playMv'),
             onPress: openMv,
         },
         {
-            icon: "share",
-            title: t("panel.musicItemOptions.shareSong"),
+            icon: 'share',
+            title: t('panel.musicItemOptions.shareSong'),
             onPress: () => {
                 // 系统分享只带歌名/歌手，不拼平台链接，避免把用户引到站外
                 hidePanel();
                 void Share.share({
                     title: musicItem.title,
-                    message: `${musicItem.title} - ${musicItem.artist ?? ""}`,
+                    message: `${musicItem.title} - ${musicItem.artist ?? ''}`,
                 }).catch(() => undefined);
             },
         },
         {
-            icon: "album-outline",
-            title: t("panel.musicItemOptions.sharePoster"),
+            icon: 'album-outline',
+            title: t('panel.musicItemOptions.sharePoster'),
             onPress: () => {
                 // 必须先收面板：海报页是不透明全屏页，面板留在上面会盖住它，
                 // 用户点「保存/分享」时被挡住的正是这些按钮（真机上就是这么撞上的）
@@ -169,8 +174,8 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
             },
         },
         {
-            icon: "trash-outline",
-            title: t("common.delete"),
+            icon: 'trash-outline',
+            title: t('common.delete'),
             show: !!musicSheet,
             onPress: async () => {
                 if (musicSheet?.id === localMusicSheetId) {
@@ -180,24 +185,30 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
                 } else {
                     await MusicSheet.removeMusic(musicSheet!.id, musicItem);
                 }
-                Toast.success(t("toast.deleteSuccess"));
+                Toast.success(t('toast.deleteSuccess'));
                 hidePanel();
             },
         },
         {
-            icon: "trash-outline",
-            title: t("panel.musicItemOptions.deleteLocalDownload"),
+            icon: 'trash-outline',
+            title: t('panel.musicItemOptions.deleteLocalDownload'),
             show: !!downloaded,
             onPress: () => {
-                showDialog("SimpleDialog", {
-                    title: t("panel.musicItemOptions.deleteLocalDownload"),
-                    content: t("panel.musicItemOptions.deleteLocalDownloadConfirm"),
+                showDialog('SimpleDialog', {
+                    title: t('panel.musicItemOptions.deleteLocalDownload'),
+                    content: t(
+                        'panel.musicItemOptions.deleteLocalDownloadConfirm',
+                    ),
                     async onOk() {
                         try {
                             await LocalMusicSheet.removeMusic(musicItem, true);
-                            Toast.success(t("toast.deleteSuccess"));
+                            Toast.success(t('toast.deleteSuccess'));
                         } catch (e: unknown) {
-                            Toast.warn(`${t("panel.musicItemOptions.deleteFailed")} ${(e as Error | undefined)?.message ?? e}`);
+                            Toast.warn(
+                                `${t('panel.musicItemOptions.deleteFailed')} ${
+                                    (e as Error | undefined)?.message ?? e
+                                }`,
+                            );
                         }
                     },
                 });
@@ -205,9 +216,11 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
             },
         },
         {
-            icon: "chat-bubble-oval-left-ellipsis",
-            title: t("panel.musicItemOptions.readComment"),
-            show: !!pluginManager.getByMedia(musicItem)?.supportedMethods.has("getMusicComments"),
+            icon: 'chat-bubble-oval-left-ellipsis',
+            title: t('panel.musicItemOptions.readComment'),
+            show: !!pluginManager
+                .getByMedia(musicItem)
+                ?.supportedMethods.has('getMusicComments'),
             onPress: () => {
                 if (!musicItem) {
                     return;
@@ -217,48 +230,51 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
             },
         },
         {
-            icon: "link",
+            icon: 'link',
             title: associatedLrc
-                ? t("panel.musicItemOptions.associatedLyric", { platform: associatedLrc.platform, id: associatedLrc.id })
-                : t("panel.musicItemOptions.associateLyric"),
+                ? t('panel.musicItemOptions.associatedLyric', {
+                      platform: associatedLrc.platform,
+                      id: associatedLrc.id,
+                  })
+                : t('panel.musicItemOptions.associateLyric'),
             onPress: async () => {
-                if (
-                    Config.getConfig("basic.associateLyricType") === "input"
-                ) {
-                    showPanel("AssociateLrc", {
+                if (Config.getConfig('basic.associateLyricType') === 'input') {
+                    showPanel('AssociateLrc', {
                         musicItem,
                     });
                 } else {
-                    showPanel("SearchLrc", {
+                    showPanel('SearchLrc', {
                         musicItem,
                     });
                 }
             },
         },
         {
-            icon: "link-slash",
-            title: t("panel.musicItemOptions.unassociateLyric"),
+            icon: 'link-slash',
+            title: t('panel.musicItemOptions.unassociateLyric'),
             show: !!associatedLrc,
             onPress: async () => {
                 lyricManager.unassociateLyric(musicItem);
-                Toast.success(t("panel.musicItemOptions.unassociateLyricSuccess"));
+                Toast.success(
+                    t('panel.musicItemOptions.unassociateLyricSuccess'),
+                );
                 hidePanel();
             },
         },
         {
-            icon: "alarm-outline",
-            title: t("panel.musicItemOptions.timingClose"),
+            icon: 'alarm-outline',
+            title: t('panel.musicItemOptions.timingClose'),
             show: from === ROUTE_PATH.MUSIC_DETAIL,
             onPress: () => {
-                showPanel("TimingClose");
+                showPanel('TimingClose');
             },
         },
         {
-            icon: "strategy",
-            title: t("panel.musicQuality.title", { type: t("common.play") }),
+            icon: 'strategy',
+            title: t('panel.musicQuality.title', { type: t('common.play') }),
             show: from === ROUTE_PATH.MUSIC_DETAIL,
             onPress: () => {
-                showPanel("MusicQuality", {
+                showPanel('MusicQuality', {
                     musicItem,
                     async onQualityPress(quality: QualityKey) {
                         return TrackPlayer.changeQuality(quality);
@@ -267,17 +283,17 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
             },
         },
         {
-            icon: "play-circle-outline",
-            title: t("panel.playRate.title"),
+            icon: 'play-circle-outline',
+            title: t('panel.playRate.title'),
             show: from === ROUTE_PATH.MUSIC_DETAIL,
-            onPress: () => showPanel("PlayRate"),
+            onPress: () => showPanel('PlayRate'),
         },
         {
-            icon: "archive-box-x-mark",
-            title: t("panel.musicItemOptions.clearPluginCache"),
+            icon: 'archive-box-x-mark',
+            title: t('panel.musicItemOptions.clearPluginCache'),
             onPress: () => {
                 mediaCache.removeMediaCache(musicItem);
-                Toast.success(t("panel.musicItemOptions.cacheCleared"));
+                Toast.success(t('panel.musicItemOptions.cacheCleared'));
             },
         },
     ];
@@ -303,15 +319,16 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
                             <ThemeText
                                 fontColor="textSecondary"
                                 numberOfLines={2}
-                                fontSize="description">
-                                {musicItem?.artist}{" "}
-                                {musicItem?.album ? `- ${musicItem.album}` : ""}
+                                fontSize="description"
+                            >
+                                {musicItem?.artist}{' '}
+                                {musicItem?.album ? `- ${musicItem.album}` : ''}
                             </ThemeText>
                         </View>
                     </View>
                     <View style={style.wrapper}>
                         <FlatList
-                            key={landscape ? "landscape-2col" : "portrait-1col"}
+                            key={landscape ? 'landscape-2col' : 'portrait-1col'}
                             numColumns={landscape ? 2 : 1}
                             columnWrapperStyle={
                                 landscape ? style.columnWrapper : undefined
@@ -326,18 +343,21 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
                             ]}
                             keyExtractor={_ => _.title}
                             renderItem={({ item }) => (
-                                    <ListItem
-                                        withHorizontalPadding
-                                        heightType="small"
-                                        style={landscape ? style.menuCell : undefined}
-                                        onPress={item.onPress}>
-                                        <ListItem.ListItemIcon
-                                            width={rpx(48)}
-                                            icon={item.icon}
-                                            iconSize={iconSizeConst.light}
-                                        />
-                                        <ListItem.Content title={item.title} />
-                                    </ListItem>
+                                <ListItem
+                                    withHorizontalPadding
+                                    heightType="small"
+                                    style={
+                                        landscape ? style.menuCell : undefined
+                                    }
+                                    onPress={item.onPress}
+                                >
+                                    <ListItem.ListItemIcon
+                                        width={rpx(48)}
+                                        icon={item.icon}
+                                        iconSize={iconSizeConst.light}
+                                    />
+                                    <ListItem.Content title={item.title} />
+                                </ListItem>
                             )}
                         />
                     </View>
@@ -349,43 +369,43 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
 
 const style = responsiveStyles(() =>
     StyleSheet.create({
-    wrapper: {
-        width: rpx(750),
-        flex: 1,
-    },
-    header: {
-        width: rpx(750),
-        height: rpx(200),
-        flexDirection: "row",
-        padding: rpx(24),
-    },
-    listWrapper: {
-        paddingTop: rpx(12),
-    },
-    columnWrapper: {
-        justifyContent: "space-between",
-    },
-    menuCell: {
-        flex: 1,
-        minWidth: 0,
-    },
-    artwork: {
-        width: rpx(140),
-        height: rpx(140),
-        borderRadius: rpx(16),
-    },
-    content: {
-        marginLeft: rpx(36),
-        width: rpx(526),
-        height: rpx(140),
-        justifyContent: "space-around",
-    },
-    title: {
-        paddingRight: rpx(24),
-    },
-    footer: {
-        width: rpx(750),
-        height: rpx(30),
-    },
+        wrapper: {
+            width: rpx(750),
+            flex: 1,
+        },
+        header: {
+            width: rpx(750),
+            height: rpx(200),
+            flexDirection: 'row',
+            padding: rpx(24),
+        },
+        listWrapper: {
+            paddingTop: rpx(12),
+        },
+        columnWrapper: {
+            justifyContent: 'space-between',
+        },
+        menuCell: {
+            flex: 1,
+            minWidth: 0,
+        },
+        artwork: {
+            width: rpx(140),
+            height: rpx(140),
+            borderRadius: rpx(16),
+        },
+        content: {
+            marginLeft: rpx(36),
+            width: rpx(526),
+            height: rpx(140),
+            justifyContent: 'space-around',
+        },
+        title: {
+            paddingRight: rpx(24),
+        },
+        footer: {
+            width: rpx(750),
+            height: rpx(30),
+        },
     }),
 );

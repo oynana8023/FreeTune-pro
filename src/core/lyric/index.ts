@@ -3,11 +3,6 @@
  * 取词优先用户手动关联的歌词，否则走当前歌所属插件（本地歌经 localPlugin 同一条）；解析走 parser（纯计算）
  * 插件词经 fileStore 的文件缓存，命中即不联网——离线仍有词，插件失效后听过的歌也还留着
  */
-import {
-    effectiveSourceItem,
-    isApproximateSource,
-} from '@/core/player/originAtom';
-import { sessionLog } from '@/core/sessionLog';
 import { withTimeout } from '@/infra/timer';
 import {
     isSameMediaRef,
@@ -53,7 +48,13 @@ import type { IMediaMeta } from '@/core/mediaMeta';
 import type { IPlayer } from '@/core/player';
 import type { IPluginManager } from '@/core/plugin';
 import type { Progress } from '@/native/audioEngine';
-import type { MusicItem, LyricOverride, ParsedLyric, RawLyric } from '@/types';
+import type {
+    MusicItem,
+    LyricOverride,
+    ParsedLyric,
+    RawLyric,
+    SessionLogPort,
+} from '@/types';
 
 /** 没有用户指定时的来源；常量复用，避免每次取词造新对象 */
 const PLUGIN_ORIGIN: LyricOrigin = { kind: 'plugin' };
@@ -146,7 +147,9 @@ function searchMetadataChanged(
 /** 日志用：歌名 - 歌手 · 平台:id(rawId) · 时长。取不到词时要能一眼看出是哪首 */
 function describeItem(item: MusicItem): string {
     const parts = [
-        `${String(item.title ?? '未知曲名')} - ${String(item.artist ?? '未知歌手')}`,
+        `${String(item.title ?? '未知曲名')} - ${String(
+            item.artist ?? '未知歌手',
+        )}`,
         `${String(item.platform ?? '?')}:${String(item.id ?? '?')}`,
     ];
     if (item.rawId) {
@@ -164,6 +167,7 @@ export class Lyric implements ILyric {
     readonly #player: IPlayer;
     readonly #pluginManager: IPluginManager;
     readonly #mediaMeta: IMediaMeta;
+    readonly #sessionLog: SessionLogPort;
 
     #started = false;
     /** 当前播放歌（player 快照）：识别单曲循环同曲重触发 + 关联/解除后据当前对象重取 */
@@ -190,6 +194,7 @@ export class Lyric implements ILyric {
         this.#player = deps.player;
         this.#pluginManager = deps.pluginManager;
         this.#mediaMeta = deps.mediaMeta;
+        this.#sessionLog = deps.sessionLog;
     }
 
     setup(): void {
@@ -467,15 +472,17 @@ export class Lyric implements ILyric {
          * 否则只能拿原平台歌名去搜——古典曲 / 冷门曲 / 同名曲一律搜不准。
          * 严格同曲才替换身份，相似歌兜底猜出来的 id 不用（会拿到别的版本的词）。
          */
-        const item = effectiveSourceItem(rawItem);
+        const item = this.#player.effectiveSourceItem(rawItem);
         /*
          * 近似曲（换源时只找到「像」的另一首）：用户听到的和条目不是同一首歌，
          * 这时给词必然是错的，直接当作没词，并说明原因。
          */
-        if (isApproximateSource()) {
-            sessionLog.record(
+        if (this.#player.isApproximateSource()) {
+            this.#sessionLog.record(
                 'player',
-                `歌词：无 · 当前为近似匹配音源（非同一首），不取词 · ${String(rawItem.title ?? '')}`,
+                `歌词：无 · 当前为近似匹配音源（非同一首），不取词 · ${String(
+                    rawItem.title ?? '',
+                )}`,
             );
             return null;
         }
@@ -484,9 +491,11 @@ export class Lyric implements ILyric {
             return cached.text;
         }
         if (cached.kind === 'none') {
-            sessionLog.record(
+            this.#sessionLog.record(
                 'player',
-                `歌词：无 · 命中了「没词」缓存（24h 内不再请求）· ${describeItem(item)}`,
+                `歌词：无 · 命中了「没词」缓存（24h 内不再请求）· ${describeItem(
+                    item,
+                )}`,
             );
             return null;
         }
@@ -494,9 +503,11 @@ export class Lyric implements ILyric {
         // 插件不在或不支持取词：这不是「这首没词」，不记负缓存
         // （也避免为此懒编译整个插件）
         if (!plugin?.supportedMethods.has('getLyric')) {
-            sessionLog.record(
+            this.#sessionLog.record(
                 'player',
-                `歌词：无 · 没有能取词的插件（${describeItem(item)}）· 已装插件里没有声明 getLyric 的`,
+                `歌词：无 · 没有能取词的插件（${describeItem(
+                    item,
+                )}）· 已装插件里没有声明 getLyric 的`,
             );
             return null;
         }
@@ -509,28 +520,38 @@ export class Lyric implements ILyric {
             );
         } catch (error) {
             // 网络失败 / 插件出错 / 超时：暂时性的，不记负缓存
-            sessionLog.record(
+            this.#sessionLog.record(
                 'player',
-                `歌词：请求失败 · ${describeItem(item)} · 插件 ${String(plugin.platform)} · ${String(
+                `歌词：请求失败 · ${describeItem(item)} · 插件 ${String(
+                    plugin.platform,
+                )} · ${String(
                     (error as Error)?.message ?? error,
-                )} · 用时 ${String(Date.now() - startedAt)}ms（这类失败会重试，不写没词缓存）`,
+                )} · 用时 ${String(
+                    Date.now() - startedAt,
+                )}ms（这类失败会重试，不写没词缓存）`,
             );
             return null;
         }
         const text = toStoredText(raw);
         if (!text) {
-            sessionLog.record(
+            this.#sessionLog.record(
                 'player',
-                `歌词：无 · ${describeItem(item)} · 插件 ${String(plugin.platform)} 返回 ${
-                    raw ? '空歌词（rawLrc 为空串/格式不可解析）' : 'null（该平台没有这首的词）'
+                `歌词：无 · ${describeItem(item)} · 插件 ${String(
+                    plugin.platform,
+                )} 返回 ${
+                    raw
+                        ? '空歌词（rawLrc 为空串/格式不可解析）'
+                        : 'null（该平台没有这首的词）'
                 } · 用时 ${String(Date.now() - startedAt)}ms`,
             );
             await writeCachedMiss(item);
             return null;
         }
-        sessionLog.record(
+        this.#sessionLog.record(
             'player',
-            `歌词：命中 · ${describeItem(item)} · 插件 ${String(plugin.platform)} · ${String(
+            `歌词：命中 · ${describeItem(item)} · 插件 ${String(
+                plugin.platform,
+            )} · ${String(
                 ((text as { rawLrc?: string }).rawLrc ?? '').split('\n').length,
             )} 行 · 用时 ${String(Date.now() - startedAt)}ms`,
         );
@@ -553,7 +574,9 @@ export class Lyric implements ILyric {
             return byMedia;
         }
         const idText = String(item.id ?? '');
-        const prefix = idText.includes(':') ? idText.slice(0, idText.indexOf(':')) : '';
+        const prefix = idText.includes(':')
+            ? idText.slice(0, idText.indexOf(':'))
+            : '';
         if (prefix) {
             const byPrefix = this.#pluginManager.getByPlatform(prefix);
             if (byPrefix?.supportedMethods.has('getLyric')) {
@@ -747,6 +770,7 @@ export function provideLyric(instance: ILyric): void {
 
 export { useCurrentLyricLine, useLyric, useLyricOffset } from './hooks';
 export { parseLyric } from './parser';
+export { currentLineAtom, lyricAtom } from './store';
 export type {
     ActiveLine,
     EffectiveLyric,

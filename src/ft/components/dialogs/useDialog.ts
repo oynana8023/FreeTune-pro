@@ -1,12 +1,9 @@
-import { GlobalState } from "@ft/utils/stateMapper";
-import { useCallback } from "react";
+import { GlobalState } from '@ft/utils/stateMapper';
+import { useCallback } from 'react';
 
-import { IDialogKey, IDialogType } from "./components";
+import type { DialogInfo, DialogKey } from './dialogTypes';
 
-interface IDialogInfo {
-    name: IDialogKey | null;
-    payload: any;
-}
+type IDialogInfo = DialogInfo;
 
 export const dialogInfoStore = new GlobalState<IDialogInfo>({
     name: null,
@@ -24,21 +21,18 @@ function cancelCurrent() {
     const current = dialogInfoStore.getValue();
     const onCancel = (current?.payload as { onCancel?: () => void } | undefined)
         ?.onCancel;
-    if (typeof onCancel === "function") {
+    if (typeof onCancel === 'function') {
         // 回调属于业务侧，谁在里面写了空引用都不该让整个 App 陪葬：
         // 只记一条日志（排查用），流程照常收尾
         try {
             onCancel();
         } catch (error) {
-            console.warn("[dialog] onCancel 抛错，已忽略", error);
+            console.warn('[dialog] onCancel 抛错，已忽略', error);
         }
     }
 }
 
-export function showDialog<T extends keyof IDialogType>(
-    name: T,
-    payload?: Parameters<IDialogType[T]>[0],
-) {
+export function showDialog<T extends DialogKey>(name: T, payload?: any) {
     cancelCurrent();
     dialogInfoStore.setValue({
         name,
@@ -55,18 +49,12 @@ export function hideDialog() {
 }
 
 export default function useDialog() {
-    const show = useCallback(
-        <T extends keyof IDialogType>(
-            name: T,
-            payload?: Parameters<IDialogType[T]>[0],
-        ) => {
-            dialogInfoStore.setValue({
-                name,
-                payload,
-            });
-        },
-        [],
-    );
+    const show = useCallback(<T extends DialogKey>(name: T, payload?: any) => {
+        dialogInfoStore.setValue({
+            name,
+            payload,
+        });
+    }, []);
 
     const hide = useCallback(() => {
         dialogInfoStore.setValue({

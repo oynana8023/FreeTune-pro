@@ -3,6 +3,7 @@
  * 只做「规范化」：platform 盖章 / 默认值 / sheet 出站归一 / 结果整形；缓存·重试·mediaMeta·本地歌词一律包在归口外（core/player·lyric·mediaMeta）
  */
 import { isFiniteNumber, isNonEmptyString, isRecord } from '@/utils/guards';
+import { DEPRECATED_METHOD_FALLBACKS } from '@/utils/pluginMethodAliases';
 
 import type { PluginMethods } from './types';
 import type {
@@ -222,14 +223,10 @@ function normalizeComments(raw: unknown, withReplies: boolean): Comment[] {
  * deprecated 归口方法 → 插件旧方法名（单一源）
  * 老插件只实现旧名时，归口回退调旧名；supportedMethods 探测（sandbox.ts）反用此表识别能力
  */
-export const deprecatedMethodFallbacks = {
-    getPlaylistInfo: 'getMusicSheetInfo',
-    importPlaylist: 'importMusicSheet',
-    getRecommendPlaylistTags: 'getRecommendSheetTags',
-    getRecommendPlaylistsByTag: 'getRecommendSheetsByTag',
-} as const satisfies Partial<
-    Record<keyof PluginMethods, keyof PluginDefinition>
->;
+export const deprecatedMethodFallbacks =
+    DEPRECATED_METHOD_FALLBACKS satisfies Partial<
+        Record<keyof PluginMethods, keyof PluginDefinition>
+    >;
 
 /** 归口出站整形的上下文 */
 interface NormalizeCtx {

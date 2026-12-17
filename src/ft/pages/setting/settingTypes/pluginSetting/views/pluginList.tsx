@@ -1,39 +1,40 @@
-import AppBar from "@ft/base/appBar";
-import Empty from "@ft/base/empty";
-import Fab from "@ft/base/fab";
-import HorizontalSafeAreaView from "@ft/base/horizontalSafeAreaView";
-import { IIconName } from "@ft/base/icon";
-import Loading from "@ft/base/loading";
-import ThemeText from "@ft/base/themeText";
-import { showDialog } from "@ft/components/dialogs/useDialog";
-import { showPanel } from "@ft/components/panels/usePanel";
-import { installPluginsFromZip } from "@ft/core/zipImport";
-import { useI18N } from "@ft/i18n";
-import { IInstallPluginResult } from "@ft/types/core/pluginManager";
-import { trace } from "@ft/utils/log";
-import rpx, { responsiveStyles } from "@ft/utils/rpx";
-import Toast from "@ft/utils/toast";
-import { useNavigation } from "@react-navigation/native";
-import axios from "axios";
-import * as DocumentPicker from "expo-document-picker";
-import React, { useState } from "react";
-import { FlatList, StyleSheet, View } from "react-native";
+import AppBar from '@ft/base/appBar';
+import Empty from '@ft/base/empty';
+import Fab from '@ft/base/fab';
+import HorizontalSafeAreaView from '@ft/base/horizontalSafeAreaView';
+import { IIconName } from '@ft/base/icon';
+import Loading from '@ft/base/loading';
+import ThemeText from '@ft/base/themeText';
+import { showDialog } from '@ft/components/dialogs/useDialog';
+import { showPanel } from '@ft/components/panels/usePanel';
+import { installPluginsFromZip } from '@ft/core/zipImport';
+import { useI18N } from '@ft/i18n';
+import { IInstallPluginResult } from '@ft/types/core/pluginManager';
+import { trace } from '@ft/utils/log';
+import rpx, { responsiveStyles } from '@ft/utils/rpx';
+import Toast from '@ft/utils/toast';
+import { useNavigation } from '@react-navigation/native';
+import axios from 'axios';
+import * as DocumentPicker from 'expo-document-picker';
+import React, { useState } from 'react';
+import { FlatList, StyleSheet, View } from 'react-native';
 
-import Config from "@/compat/appConfig";
-import PluginManager, { useSortedPlugins } from "@/compat/pluginManager";
+import Config from '@/compat/appConfig';
+import PluginManager, { useSortedPlugins } from '@/compat/pluginManager';
 import {
     formatDomainList,
     scanDomains,
     type IDomainHit,
-} from "@/ft/extensions/domainScan";
-import { fetchTextWithMirrors } from "@/ft/extensions/githubMirror";
-import { resolveRepoManifest, resolveRepoManifestUrl } from "@/ft/extensions/registry";
-import { showConfirm } from "@/ft/utils/confirm";
-import { readAsStringAsync } from "@/ft/utils/fileSystemShim";
+} from '@/ft/extensions/domainScan';
+import { fetchTextWithMirrors } from '@/ft/extensions/githubMirror';
+import {
+    resolveRepoManifest,
+    resolveRepoManifestUrl,
+} from '@/ft/extensions/registry';
+import { showConfirm } from '@/ft/utils/confirm';
+import { readAsStringAsync } from '@/ft/utils/fileSystemShim';
 
-
-import PluginItem from "../components/pluginItem";
-
+import PluginItem from '../components/pluginItem';
 
 interface IOption {
     icon: IIconName;
@@ -56,19 +57,21 @@ function SourceOrderCard({
     const { t } = useI18N();
     const enabled = plugins.filter(plugin => plugin.enabled);
     const lines = [
-        t("plugin.order.line.order"),
-        t("plugin.order.line.cooldown"),
-        t("plugin.order.line.strict"),
-        t("plugin.order.line.lyric"),
+        t('plugin.order.line.order'),
+        t('plugin.order.line.cooldown'),
+        t('plugin.order.line.strict'),
+        t('plugin.order.line.lyric'),
     ];
     return (
         <View style={style.orderCard}>
-            <ThemeText style={style.orderTitle}>{t("plugin.order.title")}</ThemeText>
+            <ThemeText style={style.orderTitle}>
+                {t('plugin.order.title')}
+            </ThemeText>
             {enabled.length ? (
                 <ThemeText style={style.orderList}>
                     {enabled
                         .map((plugin, index) => `${index + 1}. ${plugin.name}`)
-                        .join("  ")}
+                        .join('  ')}
                 </ThemeText>
             ) : null}
             {lines.map((line, index) => (
@@ -85,16 +88,20 @@ function SourceOrderCard({
  * 只读源码文本做正则，不联网、不改插件；用户不确认就不装。
  * 读不到源码时放行——不能因为扫描失败把正常安装也堵死。
  */
-async function confirmDomains(code: string, name: string, t: ReturnType<typeof useI18N>["t"]): Promise<boolean> {
+async function confirmDomains(
+    code: string,
+    name: string,
+    t: ReturnType<typeof useI18N>['t'],
+): Promise<boolean> {
     const hits = scanDomains(code);
     if (!hits.length) return true;
     return showConfirm({
-        title: t("plugin.scan.title"),
-        message: t("plugin.scan.body", {
+        title: t('plugin.scan.title'),
+        message: t('plugin.scan.body', {
             name,
             list: formatDomainList(hits),
         }),
-        cancelText: t("common.cancel"),
+        cancelText: t('common.cancel'),
     });
 }
 
@@ -106,21 +113,21 @@ async function confirmDomains(code: string, name: string, t: ReturnType<typeof u
  */
 async function fetchForScan(
     url: string,
-    t: ReturnType<typeof useI18N>["t"],
+    t: ReturnType<typeof useI18N>['t'],
 ): Promise<string | null> {
     try {
-        const text = (await axios.get(url, { responseType: "text" })).data;
-        if (typeof text !== "string" || !text.length) return null;
-        const ok = await confirmDomains(text, url.split("/").pop() ?? url, t);
-        if (!ok) throw new Error(t("plugin.scan.cancelled"));
+        const text = (await axios.get(url, { responseType: 'text' })).data;
+        if (typeof text !== 'string' || !text.length) return null;
+        const ok = await confirmDomains(text, url.split('/').pop() ?? url, t);
+        if (!ok) throw new Error(t('plugin.scan.cancelled'));
         return text;
     } catch (e: unknown) {
-        if ((e as Error | undefined)?.message === t("plugin.scan.cancelled")) throw e;
+        if ((e as Error | undefined)?.message === t('plugin.scan.cancelled'))
+            throw e;
         // 扫描拿不到源码不该挡住安装：退回原路径，让管理器自己下载并报错
         return null;
     }
 }
-
 
 /**
  * 批量安装（订阅清单一次展开多个插件）
@@ -131,17 +138,16 @@ async function fetchForScan(
  */
 async function installBatchFromUrls(
     urls: string[],
-    t: ReturnType<typeof useI18N>["t"],
+    t: ReturnType<typeof useI18N>['t'],
 ): Promise<IInstallPluginResult[]> {
     const fetched = await Promise.all(
         urls.map(async url => {
             try {
-                const text = (await axios.get(url, { responseType: "text" }))
+                const text = (await axios.get(url, { responseType: 'text' }))
                     .data;
                 return {
                     url,
-                    text:
-                        typeof text === "string" && text.length ? text : null,
+                    text: typeof text === 'string' && text.length ? text : null,
                 };
             } catch {
                 return { url, text: null };
@@ -169,29 +175,32 @@ async function installBatchFromUrls(
     });
     if (domains.size) {
         const ok = await showConfirm({
-            title: t("plugin.scan.title"),
-            message: t("plugin.scan.body", {
+            title: t('plugin.scan.title'),
+            message: t('plugin.scan.body', {
                 name: `${String(urls.length)} 个插件`,
                 list: formatDomainList(Array.from(domains.values())),
             }),
-            cancelText: t("common.cancel"),
+            cancelText: t('common.cancel'),
         });
         if (!ok) {
-            throw new Error(t("plugin.scan.cancelled"));
+            throw new Error(t('plugin.scan.cancelled'));
         }
     }
     const results: IInstallPluginResult[] = [];
     for (const item of fetched) {
         if (item.text) {
             results.push(
-                await PluginManager.installPluginFromSource(item.text, item.url),
+                await PluginManager.installPluginFromSource(
+                    item.text,
+                    item.url,
+                ),
             );
             continue;
         }
         results.push(
             await PluginManager.installPluginFromUrl(item.url, {
                 notCheckVersion: Config.getConfig(
-                    "basic.notCheckPluginVersion",
+                    'basic.notCheckPluginVersion',
                 ),
             }),
         );
@@ -209,26 +218,26 @@ export default function PluginList() {
 
     const menuOptions: IOption[] = [
         {
-            icon: "bookmark-square",
-            title: t("pluginSetting.menu.subscriptionSetting"),
+            icon: 'bookmark-square',
+            title: t('pluginSetting.menu.subscriptionSetting'),
             async onPress() {
-                navigator.navigate("/pluginsetting/subscribe");
+                navigator.navigate('/pluginsetting/subscribe');
             },
         },
         {
-            icon: "bars-3",
-            title: t("pluginSetting.menu.sort"),
+            icon: 'bars-3',
+            title: t('pluginSetting.menu.sort'),
             onPress() {
-                navigator.navigate("/pluginsetting/sort");
+                navigator.navigate('/pluginsetting/sort');
             },
         },
         {
-            icon: "trash-outline",
-            title: t("pluginSetting.menu.uninstallAll"),
+            icon: 'trash-outline',
+            title: t('pluginSetting.menu.uninstallAll'),
             onPress() {
-                showDialog("SimpleDialog", {
-                    title: t("pluginSetting.menu.uninstallAll"),
-                    content: t("pluginSetting.menu.uninstallAllContent"),
+                showDialog('SimpleDialog', {
+                    title: t('pluginSetting.menu.uninstallAll'),
+                    content: t('pluginSetting.menu.uninstallAllContent'),
                     async onOk() {
                         setLoading(true);
                         await PluginManager.uninstallAllPlugins();
@@ -245,10 +254,10 @@ export default function PluginList() {
                 copyToCacheDirectory: true,
                 multiple: true,
                 type: [
-                    "application/javascript",
-                    "text/javascript",
-                    "application/zip",
-                    "application/x-zip-compressed",
+                    'application/javascript',
+                    'text/javascript',
+                    'application/zip',
+                    'application/x-zip-compressed',
                 ],
             });
             if (results.canceled) {
@@ -268,29 +277,34 @@ export default function PluginList() {
                                 return [
                                     {
                                         success: false,
-                                        message: String((e as Error | undefined)?.message ?? e),
+                                        message: String(
+                                            (e as Error | undefined)?.message ??
+                                                e,
+                                        ),
                                     } as IInstallPluginResult,
                                 ];
                             }
                         }
                         try {
                             if (/\.js$/i.test(it.name ?? it.uri)) {
-                                let code = "";
+                                let code = '';
                                 try {
-                                    code = await readAsStringAsync(it.uri, { encoding: "utf8" });
+                                    code = await readAsStringAsync(it.uri, {
+                                        encoding: 'utf8',
+                                    });
                                 } catch {
-                                    code = "";
+                                    code = '';
                                 }
                                 const ok = await confirmDomains(
                                     code,
-                                    it.name ?? t("plugin.itemFallback"),
+                                    it.name ?? t('plugin.itemFallback'),
                                     t,
                                 );
                                 if (!ok) {
                                     return [
                                         {
                                             success: false,
-                                            message: t("plugin.scan.cancelled"),
+                                            message: t('plugin.scan.cancelled'),
                                         } as IInstallPluginResult,
                                     ];
                                 }
@@ -300,7 +314,7 @@ export default function PluginList() {
                                     it.uri,
                                     {
                                         notCheckVersion: Config.getConfig(
-                                            "basic.notCheckPluginVersion",
+                                            'basic.notCheckPluginVersion',
                                         ),
                                         useExpoFs: true,
                                     },
@@ -311,7 +325,8 @@ export default function PluginList() {
                                 {
                                     success: false,
                                     message:
-                                        (e as Error | undefined)?.message ?? t("plugin.unknownError"),
+                                        (e as Error | undefined)?.message ??
+                                        t('plugin.unknownError'),
                                 } as IInstallPluginResult,
                             ];
                         }
@@ -322,52 +337,63 @@ export default function PluginList() {
             const failed = installResults.filter(r => !r.success);
             if (failed.length) {
                 const reasons = failed
-                    .map(r => t("plugin.listLine", {
-                        name: r.pluginName ?? t("plugin.itemFallback"),
-                        message: r.message ?? t("plugin.failFallback"),
-                    }))
-                    .join("\n");
-                Toast.warn(t("plugin.installFailed", { reasons }), { type: "warn" });
+                    .map(r =>
+                        t('plugin.listLine', {
+                            name: r.pluginName ?? t('plugin.itemFallback'),
+                            message: r.message ?? t('plugin.failFallback'),
+                        }),
+                    )
+                    .join('\n');
+                Toast.warn(t('plugin.installFailed', { reasons }), {
+                    type: 'warn',
+                });
             } else {
                 // 跳过 / 已是同源最新时，结果里带原因，别让用户以为换了新版本
                 const note = installResults[0]?.message;
                 Toast.success(
-                    t("toast.installPluginSuccess") + (note ? ` · ${note}` : ""),
+                    t('toast.installPluginSuccess') +
+                        (note ? ` · ${note}` : ''),
                 );
             }
         } catch (e: unknown) {
-            trace("插件安装失败", (e as Error | undefined)?.message);
-            Toast.warn(t("toast.installPluginFail", {
-                reason: (e as Error | undefined)?.message ?? "",
-            }));
+            trace('插件安装失败', (e as Error | undefined)?.message);
+            Toast.warn(
+                t('toast.installPluginFail', {
+                    reason: (e as Error | undefined)?.message ?? '',
+                }),
+            );
         }
         setLoading(false);
     }
 
     async function onInstallFromNetworkClick() {
-        showPanel("SimpleInput", {
-            title: t("pluginSetting.menu.installPlugin"),
-            placeholder: t("pluginSetting.menu.installPluginDialogPlaceholder"),
+        showPanel('SimpleInput', {
+            title: t('pluginSetting.menu.installPlugin'),
+            placeholder: t('pluginSetting.menu.installPluginDialogPlaceholder'),
             maxLength: 200,
-            async onOk(text, closePanel) {
+            async onOk(text: string, closePanel: () => void) {
                 setLoading(true);
                 closePanel();
 
                 const raw = text.trim();
                 const looksRepo =
-                    /github\.com|raw\.githubusercontent\.com|gitee\.com/i.test(raw) &&
-                    !/\.js(\?|$)/i.test(raw);
+                    /github\.com|raw\.githubusercontent\.com|gitee\.com/i.test(
+                        raw,
+                    ) && !/\.js(\?|$)/i.test(raw);
                 let result: IInstallPluginResult[] = [];
                 if (looksRepo) {
                     // 在线仓库导入：先读仓库里的 manifest.json，再按清单逐个装
                     const pkgs = await resolveRepoManifest(raw);
                     if (pkgs.length) {
                         for (const pkg of pkgs) {
-                            const one = await installPluginFromUrl(pkg.urls?.[0] ?? '', t).catch(() => []);
+                            const one = await installPluginFromUrl(
+                                pkg.urls?.[0] ?? '',
+                                t,
+                            ).catch(() => []);
                             result.push(...one);
                         }
                     } else {
-                        Toast.warn("仓库里没有找到 plugins/manifest.json");
+                        Toast.warn('仓库里没有找到 plugins/manifest.json');
                         setLoading(false);
                         return;
                     }
@@ -390,26 +416,47 @@ export default function PluginList() {
                 if (!failResults.length) {
                     const extra = successResults[0]?.message;
                     Toast.success(
-                        t("toast.installPluginSuccess") +
-                            (extra ? ` · ${extra}` : ""),
+                        t('toast.installPluginSuccess') +
+                            (extra ? ` · ${extra}` : ''),
                     );
                 } else {
-                    Toast.warn(successResults.length ? t("toast.partialPluginInstallFailed") : t("toast.allPluginInstallFailed"), {
-                        "type": "warn",
-                        "actionText": t("common.view"),
-                        "onActionClick": () => {
-                            showDialog("SimpleDialog", {
-                                title: t("pluginSetting.menu.pluginInstallFailedDialogTitle"),
-                                content: t("pluginSetting.pluginInstallFailedDialogContent", {
-                                    detail: failResults.map(it => (it.pluginUrl ?? "") + "\n" + t("pluginSetting.failReason", {
-                                        reason: it.message ?? "",
-                                    })).join("\n-----\n"),
-                                }),
-                            });
+                    Toast.warn(
+                        successResults.length
+                            ? t('toast.partialPluginInstallFailed')
+                            : t('toast.allPluginInstallFailed'),
+                        {
+                            type: 'warn',
+                            actionText: t('common.view'),
+                            onActionClick: () => {
+                                showDialog('SimpleDialog', {
+                                    title: t(
+                                        'pluginSetting.menu.pluginInstallFailedDialogTitle',
+                                    ),
+                                    content: t(
+                                        'pluginSetting.pluginInstallFailedDialogContent',
+                                        {
+                                            detail: failResults
+                                                .map(
+                                                    it =>
+                                                        (it.pluginUrl ?? '') +
+                                                        '\n' +
+                                                        t(
+                                                            'pluginSetting.failReason',
+                                                            {
+                                                                reason:
+                                                                    it.message ??
+                                                                    '',
+                                                            },
+                                                        ),
+                                                )
+                                                .join('\n-----\n'),
+                                        },
+                                    ),
+                                });
+                            },
                         },
-                    });
+                    );
                 }
-
 
                 setLoading(false);
             },
@@ -417,9 +464,9 @@ export default function PluginList() {
     }
 
     async function onSubscribeClick() {
-        const urls = Config.getConfig<string>("plugin.subscribeUrl");
+        const urls = Config.getConfig<string>('plugin.subscribeUrl');
         if (!urls) {
-            Toast.warn(t("toast.noSubscription"));
+            Toast.warn(t('toast.noSubscription'));
         }
         setLoading(true);
 
@@ -441,7 +488,7 @@ export default function PluginList() {
                         // 清单解析成 0 个插件：以前这里静默跳过，用户只看到「订阅完了没反应」
                         failResults.push({
                             success: false,
-                            message: t("toast.subscriptionInvalid"),
+                            message: t('toast.subscriptionInvalid'),
                             pluginUrl: item.url,
                         });
                     }
@@ -453,40 +500,63 @@ export default function PluginList() {
             if (!failResults.length) {
                 const extra = successResults[0]?.message;
                 Toast.success(
-                    t("toast.installPluginSuccess") +
-                        (extra ? ` · ${extra}` : ""),
+                    t('toast.installPluginSuccess') +
+                        (extra ? ` · ${extra}` : ''),
                 );
             } else {
-                Toast.warn((successResults.length ? t("toast.partialPluginInstallFailed") : t("toast.allPluginInstallFailed")), {
-                    "type": "warn",
-                    "actionText": t("common.view"),
-                    "onActionClick": () => {
-                        showDialog("SimpleDialog", {
-                            title: t("pluginSetting.menu.pluginInstallFailedDialogTitle"),
-                            content: t("pluginSetting.pluginInstallFailedDialogContent", {
-                                detail: failResults.map(it => (it.pluginUrl ?? "") + "\n" + t("pluginSetting.failReason", {
-                                    reason: it.message ?? "",
-                                })).join("\n-----\n"),
-                            }),
-                        });
+                Toast.warn(
+                    successResults.length
+                        ? t('toast.partialPluginInstallFailed')
+                        : t('toast.allPluginInstallFailed'),
+                    {
+                        type: 'warn',
+                        actionText: t('common.view'),
+                        onActionClick: () => {
+                            showDialog('SimpleDialog', {
+                                title: t(
+                                    'pluginSetting.menu.pluginInstallFailedDialogTitle',
+                                ),
+                                content: t(
+                                    'pluginSetting.pluginInstallFailedDialogContent',
+                                    {
+                                        detail: failResults
+                                            .map(
+                                                it =>
+                                                    (it.pluginUrl ?? '') +
+                                                    '\n' +
+                                                    t(
+                                                        'pluginSetting.failReason',
+                                                        {
+                                                            reason:
+                                                                it.message ??
+                                                                '',
+                                                        },
+                                                    ),
+                                            )
+                                            .join('\n-----\n'),
+                                    },
+                                ),
+                            });
+                        },
                     },
-                });
+                );
             }
-
         } catch {
             if (urls?.length) {
                 const result = await installPluginFromUrl(urls, t);
                 const first = result[0];
                 if (first) {
                     if (first.success) {
-                        Toast.success(t("toast.installPluginSuccess"));
+                        Toast.success(t('toast.installPluginSuccess'));
                     } else {
-                        Toast.warn(t("toast.partialPluginInstallFailedWithReason", {
-                            reason: first.message ?? "",
-                        }));
+                        Toast.warn(
+                            t('toast.partialPluginInstallFailedWithReason', {
+                                reason: first.message ?? '',
+                            }),
+                        );
                     }
                 } else {
-                    Toast.warn(t("toast.subscriptionInvalid"));
+                    Toast.warn(t('toast.subscriptionInvalid'));
                 }
             }
         }
@@ -516,35 +586,58 @@ export default function PluginList() {
             }
 
             if (!failResults.length) {
-                Toast.success(t("toast.updatePluginSuccess"));
+                Toast.success(t('toast.updatePluginSuccess'));
             } else {
-                Toast.warn((successResults.length ? t("toast.partialPluginUpdateFailed") : t("toast.allPluginUpdateFailed")), {
-                    "type": "warn",
-                    "actionText": t("common.view"),
-                    "onActionClick": () => {
-                        showDialog("SimpleDialog", {
-                            title: t("pluginSetting.menu.pluginUpdateFailedDialogTitle"),
-                            content: t("pluginSetting.pluginUpdateFailedDialogContent", {
-                                detail: failResults.map(it => (it.pluginUrl ?? "") + "\n" + t("pluginSetting.failReason", {
-                                    reason: it.message ?? "",
-                                })).join("\n-----\n"),
-                            }),
-                        });
+                Toast.warn(
+                    successResults.length
+                        ? t('toast.partialPluginUpdateFailed')
+                        : t('toast.allPluginUpdateFailed'),
+                    {
+                        type: 'warn',
+                        actionText: t('common.view'),
+                        onActionClick: () => {
+                            showDialog('SimpleDialog', {
+                                title: t(
+                                    'pluginSetting.menu.pluginUpdateFailedDialogTitle',
+                                ),
+                                content: t(
+                                    'pluginSetting.pluginUpdateFailedDialogContent',
+                                    {
+                                        detail: failResults
+                                            .map(
+                                                it =>
+                                                    (it.pluginUrl ?? '') +
+                                                    '\n' +
+                                                    t(
+                                                        'pluginSetting.failReason',
+                                                        {
+                                                            reason:
+                                                                it.message ??
+                                                                '',
+                                                        },
+                                                    ),
+                                            )
+                                            .join('\n-----\n'),
+                                    },
+                                ),
+                            });
+                        },
                     },
-                });
+                );
             }
-
         } catch (e: unknown) {
-            Toast.warn(t("toast.unknownError", {
-                reason: (e as Error | undefined)?.message ?? e,
-            }));
+            Toast.warn(
+                t('toast.unknownError', {
+                    reason: (e as Error | undefined)?.message ?? e,
+                }),
+            );
         }
         setLoading(false);
     }
 
     return (
         <>
-            <AppBar menu={menuOptions}>{t("sidebar.pluginManagement")}</AppBar>
+            <AppBar menu={menuOptions}>{t('sidebar.pluginManagement')}</AppBar>
             <HorizontalSafeAreaView style={style.wrapper}>
                 <>
                     {loading ? (
@@ -554,9 +647,8 @@ export default function PluginList() {
                             ListEmptyComponent={Empty}
                             ListHeaderComponent={
                                 <>
-                                    <ThemeText
-                                        style={style.disclaimer}>
-                                        {t("plugin.disclaimer")}
+                                    <ThemeText style={style.disclaimer}>
+                                        {t('plugin.disclaimer')}
                                     </ThemeText>
                                     <SourceOrderCard plugins={plugins ?? []} />
                                 </>
@@ -573,12 +665,18 @@ export default function PluginList() {
                                     onMoveOrder={direction => {
                                         const list = [...(plugins ?? [])];
                                         const target = index + direction;
-                                        if (target < 0 || target >= list.length) {
+                                        if (
+                                            target < 0 ||
+                                            target >= list.length
+                                        ) {
                                             return;
                                         }
-                                        [list[index], list[target]] = [list[target]!, list[index]!];
+                                        [list[index], list[target]] = [
+                                            list[target]!,
+                                            list[index]!,
+                                        ];
                                         PluginManager.setPluginOrder(list);
-                                        Toast.success(t("toast.saveSuccess"));
+                                        Toast.success(t('toast.saveSuccess'));
                                     }}
                                 />
                             )}
@@ -587,38 +685,53 @@ export default function PluginList() {
 
                     <Fab
                         icon="plus"
-                        accessibilityLabel={t("pluginSetting.menu.installPlugin")}
+                        accessibilityLabel={t(
+                            'pluginSetting.menu.installPlugin',
+                        )}
                         onPress={() => {
-                            showPanel("SimpleSelect", {
-                                header: t("pluginSetting.menu.installPlugin"),
+                            showPanel('SimpleSelect', {
+                                header: t('pluginSetting.menu.installPlugin'),
                                 candidates: [
                                     {
-                                        value: "installLocal",
-                                        title: t("pluginSetting.fabOptions.installFromLocal"),
+                                        value: 'installLocal',
+                                        title: t(
+                                            'pluginSetting.fabOptions.installFromLocal',
+                                        ),
                                     },
                                     {
-                                        value: "installNetwork",
-                                        title: t("pluginSetting.fabOptions.installFromNetwork"),
+                                        value: 'installNetwork',
+                                        title: t(
+                                            'pluginSetting.fabOptions.installFromNetwork',
+                                        ),
                                     },
                                     {
-                                        value: "updateAll",
-                                        title: t("pluginSetting.fabOptions.updateAllPlugins"),
+                                        value: 'updateAll',
+                                        title: t(
+                                            'pluginSetting.fabOptions.updateAllPlugins',
+                                        ),
                                     },
                                     {
-                                        value: "updateSubscription",
-                                        title: t("pluginSetting.fabOptions.updateSubscription"),
+                                        value: 'updateSubscription',
+                                        title: t(
+                                            'pluginSetting.fabOptions.updateSubscription',
+                                        ),
                                     },
                                 ],
-                                onPress(item) {
-                                    if (item.value === "installLocal") {
+                                onPress(item: {
+                                    value: string | number;
+                                    title?: string;
+                                }) {
+                                    if (item.value === 'installLocal') {
                                         onInstallFromLocalClick();
                                     } else if (
-                                        item.value === "installNetwork"
+                                        item.value === 'installNetwork'
                                     ) {
                                         onInstallFromNetworkClick();
-                                    } else if (item.value === "updateSubscription") {
+                                    } else if (
+                                        item.value === 'updateSubscription'
+                                    ) {
                                         onSubscribeClick();
-                                    } else if (item.value === "updateAll") {
+                                    } else if (item.value === 'updateAll') {
                                         onUpdateAllClick();
                                     }
                                 },
@@ -633,51 +746,49 @@ export default function PluginList() {
 
 const style = responsiveStyles(() =>
     StyleSheet.create({
-    wrapper: {
-        width: "100%",
-        flex: 1,
-    },
-    disclaimer: {
-        paddingHorizontal: rpx(24),
-        paddingVertical: rpx(20),
-        fontSize: rpx(22),
-        lineHeight: rpx(34),
-        opacity: 0.6,
-    },
-    orderCard: {
-        marginHorizontal: rpx(24),
-        marginBottom: rpx(24),
-        paddingHorizontal: rpx(20),
-        paddingVertical: rpx(18),
-        borderRadius: rpx(12),
-        backgroundColor: "rgba(127,127,127,0.08)",
-    },
-    orderTitle: {
-        fontSize: rpx(24),
-        fontWeight: "600",
-        marginBottom: rpx(10),
-    },
-    orderList: {
-        fontSize: rpx(22),
-        lineHeight: rpx(32),
-        marginBottom: rpx(8),
-    },
-    orderLine: {
-        fontSize: rpx(22),
-        lineHeight: rpx(32),
-        opacity: 0.7,
-    },
-    blank: {
-        height: rpx(200),
-    },
+        wrapper: {
+            width: '100%',
+            flex: 1,
+        },
+        disclaimer: {
+            paddingHorizontal: rpx(24),
+            paddingVertical: rpx(20),
+            fontSize: rpx(22),
+            lineHeight: rpx(34),
+            opacity: 0.6,
+        },
+        orderCard: {
+            marginHorizontal: rpx(24),
+            marginBottom: rpx(24),
+            paddingHorizontal: rpx(20),
+            paddingVertical: rpx(18),
+            borderRadius: rpx(12),
+            backgroundColor: 'rgba(127,127,127,0.08)',
+        },
+        orderTitle: {
+            fontSize: rpx(24),
+            fontWeight: '600',
+            marginBottom: rpx(10),
+        },
+        orderList: {
+            fontSize: rpx(22),
+            lineHeight: rpx(32),
+            marginBottom: rpx(8),
+        },
+        orderLine: {
+            fontSize: rpx(22),
+            lineHeight: rpx(32),
+            opacity: 0.7,
+        },
+        blank: {
+            height: rpx(200),
+        },
     }),
 );
 
-
-
 async function installPluginFromUrl(
     text: string,
-    t?: ReturnType<typeof useI18N>["t"],
+    t?: ReturnType<typeof useI18N>['t'],
 ): Promise<IInstallPluginResult[]> {
     try {
         let urls: string[] = [];
@@ -692,7 +803,7 @@ async function installPluginFromUrl(
                 inputUrl = resolved;
             }
         }
-        if (inputUrl.endsWith(".json")) {
+        if (inputUrl.endsWith('.json')) {
             const hit = await fetchTextWithMirrors(inputUrl);
             if (!hit) {
                 throw new Error(`读取清单失败：${inputUrl}`);
@@ -713,11 +824,11 @@ async function installPluginFromUrl(
              * 只认第一种是这次「订阅完什么都没装」的根因：清单被当成空列表，一个都没装
              */
             const base = inputUrl.split(/[?#]/)[0] ?? inputUrl;
-            const dir = base.slice(0, base.lastIndexOf("/") + 1);
+            const dir = base.slice(0, base.lastIndexOf('/') + 1);
             const resolve = (raw: unknown): string => {
-                const value = typeof raw === "string" ? raw.trim() : "";
+                const value = typeof raw === 'string' ? raw.trim() : '';
                 if (!value) {
-                    return "";
+                    return '';
                 }
                 if (/^https?:\/\//i.test(value)) {
                     return value;
@@ -729,9 +840,13 @@ async function installPluginFromUrl(
                 : undefined;
             if (packages) {
                 urls = packages
-                    .flatMap((entry: { file?: string; url?: string }) => [resolve(entry?.file), resolve(entry?.url)])
-                    .filter((url: string, index: number, all: string[]) =>
-                        Boolean(url) && all.indexOf(url) === index,
+                    .flatMap((entry: { file?: string; url?: string }) => [
+                        resolve(entry?.file),
+                        resolve(entry?.url),
+                    ])
+                    .filter(
+                        (url: string, index: number, all: string[]) =>
+                            Boolean(url) && all.indexOf(url) === index,
                     );
             } else {
                 urls = (jsonFile?.plugins ?? [])
@@ -754,12 +869,18 @@ async function installPluginFromUrl(
                 }
                 return PluginManager.installPluginFromUrl(url, {
                     notCheckVersion: Config.getConfig(
-                        "basic.notCheckPluginVersion",
+                        'basic.notCheckPluginVersion',
                     ),
                 });
             }),
         );
     } catch (e: unknown) {
-        return [{ success: false, message: (e as Error | undefined)?.message, pluginUrl: text }];
+        return [
+            {
+                success: false,
+                message: (e as Error | undefined)?.message,
+                pluginUrl: text,
+            },
+        ];
     }
 }

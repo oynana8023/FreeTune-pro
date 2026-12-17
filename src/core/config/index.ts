@@ -71,6 +71,10 @@ export class Config implements IConfig {
         });
         return () => listener.remove();
     }
+
+    getKeys(): readonly ConfigKey[] {
+        return Object.keys(configDefaults) as ConfigKey[];
+    }
 }
 
 /** 裸对象 live-binding，UX / core 经此读写；由 app/container 装配 */
@@ -89,3 +93,4 @@ export function useConfig<K extends ConfigKey>(
 }
 
 export type { IConfig, ConfigKey, ConfigSchema } from './types';
+export { configDefaults, configRules } from './types';

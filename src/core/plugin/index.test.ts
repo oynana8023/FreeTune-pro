@@ -9,6 +9,7 @@ import type {
     SubscribeSource,
 } from './types';
 import type { IConfig } from '@/core/config';
+import type { SessionLogPort, DiagnosticsPort } from '@/types';
 
 interface FakeStore {
     getString(key: string): string | undefined;
@@ -115,7 +116,10 @@ jest.mock('@dr.pogodin/react-native-fs', () => ({ readFile: jest.fn() }));
 jest.mock('@/infra/timer', () => ({
     delay: () => new Promise<void>(() => {}),
 }));
-jest.mock('@/infra/device', () => ({ appVersion: '1.0.0', pluginEngineVersion: '1.0.0' }));
+jest.mock('@/infra/device', () => ({
+    appVersion: '1.0.0',
+    pluginEngineVersion: '1.0.0',
+}));
 // hooks.ts 直接 import react-native-mmkv（ESM，Jest 不转译）；快照不用 hooks，stub 即可
 jest.mock('react-native-mmkv', () => ({
     useMMKVObject: () => [undefined, jest.fn()],
@@ -170,6 +174,18 @@ const config = {
     }),
 } as unknown as IConfig;
 
+const sessionLog: SessionLogPort = {
+    record: jest.fn(),
+    action: jest.fn(),
+};
+
+const diagnostics: DiagnosticsPort = {
+    record: jest.fn(),
+    notePluginCall: jest.fn(),
+    noteResolve: jest.fn(),
+    isVendorUnhealthy: () => false,
+};
+
 /** 改配置并同步派发订阅（对齐 MMKV 的同步回调） */
 function setConfig(key: string, value: unknown): void {
     configValues.set(key, value);
@@ -197,7 +213,7 @@ function seedPlugins(plugins: Plugin[]): void {
 }
 
 async function setupFresh(): Promise<PluginManager> {
-    const manager = new PluginManager({ config });
+    const manager = new PluginManager({ config, sessionLog, diagnostics });
     await manager.setup();
     return manager;
 }
@@ -299,7 +315,7 @@ describe('snapshotPlugins', () => {
 
     it('对账失败 → 拒绝快照（不产出残缺备份）', async () => {
         mockList.mockRejectedValueOnce(new Error('fs 挂了'));
-        const manager = new PluginManager({ config });
+        const manager = new PluginManager({ config, sessionLog, diagnostics });
         await manager.setup().catch(() => undefined);
 
         await expect(manager.snapshotPlugins()).rejects.toThrow();
@@ -525,7 +541,11 @@ describe('更新源', () => {
         const file = storedMeta().file as string;
         mockList.mockResolvedValue([file]);
         setConfig('basic.autoUpdatePlugin', true);
-        const restarted = new PluginManager({ config });
+        const restarted = new PluginManager({
+            config,
+            sessionLog,
+            diagnostics,
+        });
         await restarted.setup();
         expect(restarted.getAll()[0]?.definition).toBeUndefined();
         routeHttp({});
@@ -536,9 +556,11 @@ describe('更新源', () => {
         expect(requested()).toEqual([OFFICIAL, MIRROR]);
         // 第一次更新会为「失败可回退」留一份 prev 源码，读一次旧文件是必须的；
         // 这里要守的是「不为了排候选去额外读源码」：读数不会随候选数量增长
-        expect(mockRead.mock.calls.every(([path]) => /old\.js$/.test(String(path)))).toBe(
-            true,
-        );
+        expect(
+            mockRead.mock.calls.every(([path]) =>
+                /old\.js$/.test(String(path)),
+            ),
+        ).toBe(true);
         expect(mockRead.mock.calls.length).toBeLessThanOrEqual(1);
     });
 
@@ -574,7 +596,9 @@ describe('更新源', () => {
         // 「不为了排候选额外读源码」：读数不随候选数量增长，且只可能是那个旧文件
         expect(mockRead.mock.calls.length).toBeLessThanOrEqual(1);
         expect(
-            mockRead.mock.calls.every(([path]) => /old\.js$/.test(String(path))),
+            mockRead.mock.calls.every(([path]) =>
+                /old\.js$/.test(String(path)),
+            ),
         ).toBe(true);
     });
 
@@ -1264,7 +1288,7 @@ describe('restorePlugins', () => {
 
     it('对账失败：整段拒绝，不发起安装', async () => {
         mockList.mockRejectedValueOnce(new Error('fs 挂了'));
-        const manager = new PluginManager({ config });
+        const manager = new PluginManager({ config, sessionLog, diagnostics });
         await manager.setup().catch(() => undefined);
         routeHttp({ 'https://ex/n.js': pluginSource('newp') });
 
@@ -1388,7 +1412,7 @@ describe('autoUpdate', () => {
     it('开关关：不等启动对账即返回', async () => {
         setConfig('basic.autoUpdatePlugin', false);
         // 从不 setup：#ready 永不解除，若开关判定排在其后本用例会超时
-        const manager = new PluginManager({ config });
+        const manager = new PluginManager({ config, sessionLog, diagnostics });
 
         await expect(manager.autoUpdate()).resolves.toBeUndefined();
     });
@@ -1405,7 +1429,7 @@ describe('autoUpdate', () => {
 
     it('启动对账失败：不更新也不记账', async () => {
         mockList.mockRejectedValueOnce(new Error('fs 挂了'));
-        const manager = new PluginManager({ config });
+        const manager = new PluginManager({ config, sessionLog, diagnostics });
         await manager.setup().catch(() => undefined);
         seedPlugins([fakePlugin('a', { srcUrl: 'https://ex/a.js' })]);
         routeHttp({ 'https://ex/a.js': pluginSource('a', '2.0.0') });

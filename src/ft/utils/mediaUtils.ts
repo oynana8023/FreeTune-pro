@@ -1,51 +1,18 @@
 import {
     internalSerializeKey,
     localPluginPlatform,
-} from "@ft/tokens/commonConst";
+} from '@ft/tokens/commonConst';
 
-import { getMediaExtraProperty } from "./mediaExtra";
+import { getMediaExtraProperty } from './mediaExtra';
 
-/**
- * 获取媒体资源的唯一key
- * @param mediaItem 
- * @returns 
- */
-export function getMediaUniqueKey(mediaItem: ICommon.IMediaBase) {
-    return `${mediaItem.platform}@${mediaItem.id}`;
-}
-
-/**
- * 解析媒体资源的唯一key
- * @param key 
- * @returns 
- */
-export function parseMediaUniqueKey(key: string): ICommon.IMediaBase {
-    try {
-        const str = JSON.parse(key.trim());
-        let platform, id;
-        if (typeof str === "string") {
-            [platform, id] = str.split("@");
-        } else {
-            platform = str?.platform;
-            id = str?.id;
-        }
-        if (!platform || !id) {
-            throw new Error("mediakey不完整");
-        }
-        return {
-            platform,
-            id,
-        };
-    } catch (e: unknown) {
-        throw e;
-    }
-}
+/** 唯一 key 的纯函数已下沉到叶子文件，避免键工具与附加属性存储互相成环 */
+export { getMediaUniqueKey, parseMediaUniqueKey } from './mediaKey';
 
 /**
  * 比较两个媒体资源是否相同
- * @param a 
- * @param b 
- * @returns 
+ * @param a
+ * @param b
+ * @returns
  */
 export function isSameMediaItem(
     a: ICommon.IMediaBase | null | undefined,
@@ -54,7 +21,6 @@ export function isSameMediaItem(
     // eslint-disable-next-line eqeqeq
     return !!(a && b && a.id == b.id && a.platform === b.platform);
 }
-
 
 /** 获取复位的mediaItem */
 export function resetMediaItem<T extends ICommon.IMediaBase>(
@@ -84,8 +50,8 @@ export function resetMediaItem<T extends ICommon.IMediaBase>(
 
 /**
  * 获取媒体资源的本地路径，如果本地路径不存在，则返回null
- * @param mediaItem 
- * @returns 
+ * @param mediaItem
+ * @returns
  */
 export function getLocalPath(mediaItem: ICommon.IMediaBase) {
     if (!mediaItem) {
@@ -93,18 +59,22 @@ export function getLocalPath(mediaItem: ICommon.IMediaBase) {
     }
 
     // 如果本身就是一个内部音乐
-    if (mediaItem.url && (mediaItem.url.startsWith("file://") || mediaItem.url.startsWith("content://"))) {
+    if (
+        mediaItem.url &&
+        (mediaItem.url.startsWith('file://') ||
+            mediaItem.url.startsWith('content://'))
+    ) {
         return mediaItem.url;
     }
 
     // 尝试从内部数据中获取 -- legacy logic
     const legacyLocalPath = mediaItem?.[internalSerializeKey]?.localPath;
-    if (legacyLocalPath && typeof legacyLocalPath === "string") {
+    if (legacyLocalPath && typeof legacyLocalPath === 'string') {
         return legacyLocalPath;
     }
 
     // 从附加信息中获取
-    const localPathInMediaExtra = getMediaExtraProperty(mediaItem, "localPath");
+    const localPathInMediaExtra = getMediaExtraProperty(mediaItem, 'localPath');
 
     return localPathInMediaExtra ?? null;
 }

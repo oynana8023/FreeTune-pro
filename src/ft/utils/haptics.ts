@@ -1,6 +1,6 @@
-import { Platform, Vibration } from "react-native";
+import { Platform, Vibration } from 'react-native';
 
-import NativeSystem from "@/native/specs/NativeSystem";
+import { haptic as nativeHaptic } from '@/native/system';
 
 /**
  * 轻触反馈（haptics）。
@@ -17,10 +17,10 @@ import NativeSystem from "@/native/specs/NativeSystem";
  * 手感比"不震"更差，因此 iOS 直接跳过，等原生桥就位再开。
  */
 
-type THapticKind = "tap" | "success" | "warn";
+type THapticKind = 'tap' | 'success' | 'warn';
 
 /** 原生桥约定：global.FreeTuneHaptics = { tap(), success(), warn() } */
-const BRIDGE_KEY = "FreeTuneHaptics";
+const BRIDGE_KEY = 'FreeTuneHaptics';
 
 let enabled = true;
 
@@ -37,7 +37,7 @@ function fire(kind: THapticKind) {
         return;
     }
     const bridge = (global as any)?.[BRIDGE_KEY];
-    if (bridge && typeof bridge[kind] === "function") {
+    if (bridge && typeof bridge[kind] === 'function') {
         try {
             bridge[kind]();
             return;
@@ -46,20 +46,20 @@ function fire(kind: THapticKind) {
         }
     }
     // 原生桥优先：performHapticFeedback 是真正的系统触感（短促无声、走系统触感设置）
-    if (Platform.OS === "android") {
+    if (Platform.OS === 'android') {
         try {
-            NativeSystem.haptic(kind);
+            nativeHaptic(kind);
             return;
         } catch {
             /* 桥不可用时退回震动兜底 */
         }
     }
-    if (Platform.OS !== "android") {
+    if (Platform.OS !== 'android') {
         return;
     }
     // Android：短振动近似轻触。需 AndroidManifest 声明 VIBRATE（普通权限，无弹窗）
     try {
-        Vibration.vibrate(kind === "warn" ? 18 : 8);
+        Vibration.vibrate(kind === 'warn' ? 18 : 8);
     } catch {
         /* 部分设备/模拟器无马达，忽略 */
     }
@@ -67,15 +67,15 @@ function fire(kind: THapticKind) {
 
 /** 点击、切页、开关等常规轻触 */
 export function hapticTap() {
-    fire("tap");
+    fire('tap');
 }
 
 /** 完成类反馈：收藏成功、导入完成、更新完成 */
 export function hapticSuccess() {
-    fire("success");
+    fire('success');
 }
 
 /** 警示类反馈：删除、失败、超限 */
 export function hapticWarn() {
-    fire("warn");
+    fire('warn');
 }

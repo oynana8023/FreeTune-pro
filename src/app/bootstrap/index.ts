@@ -13,8 +13,7 @@ import { floatingLyric } from '@/core/floatingLyric';
 import { history } from '@/core/history';
 import { lyric } from '@/core/lyric';
 import { mediaLibrary } from '@/core/mediaLibrary';
-import { player } from '@/core/player';
-import { setPlaybackIssue } from '@/core/player/store';
+import { player, setPlaybackIssue } from '@/core/player';
 import { playlist } from '@/core/playlist';
 import { pluginManager } from '@/core/plugin';
 import { sessionLog } from '@/core/sessionLog';
@@ -22,8 +21,8 @@ import { sessionLyric } from '@/core/sessionLyric';
 import { sleepTimer } from '@/core/sleepTimer';
 import { openGate } from '@/ft/core/gates';
 import { showLoginNoticeOnce } from '@/ft/core/loginNotice';
-import { readAccount } from '@/ft/core/pluginAccountStore';
 import { markBoot, markStage } from '@/ft/core/perfBaseline';
+import { readAccount } from '@/ft/core/pluginAccountStore';
 import { pushCookieToPlugin } from '@/ft/extensions/kugouLite';
 import { readCookie } from '@/ft/extensions/kugouLite/api';
 import { navigateTo, ROUTE_PATH } from '@/ft/router';
@@ -162,13 +161,12 @@ export async function bootstrap(): Promise<void> {
                  * 只会让用户觉得系统不认识自己的登录态。这类交给运行日志记录即可。
                  */
                 const failingPlatform = String(error.item?.platform ?? '');
-                if (
-                    failingPlatform &&
-                    readAccount(failingPlatform)
-                ) {
+                if (failingPlatform && readAccount(failingPlatform)) {
                     sessionLog.record(
                         'player',
-                        `需要登录但本地已有凭据 · ${failingPlatform} · ${error.item?.title ?? ''}`,
+                        `需要登录但本地已有凭据 · ${failingPlatform} · ${
+                            error.item?.title ?? ''
+                        }`,
                     );
                     return;
                 }
@@ -177,8 +175,7 @@ export async function bootstrap(): Promise<void> {
                     body: t('login.notice.body'),
                     goText: t('login.notice.go'),
                     snoozeText: t('login.notice.snooze'),
-                    onGo: () =>
-                        navigateTo(ROUTE_PATH.KUGOU_ACCOUNT as never),
+                    onGo: () => navigateTo(ROUTE_PATH.KUGOU_ACCOUNT as never),
                 });
                 if (shown) {
                     return;
@@ -202,10 +199,10 @@ export async function bootstrap(): Promise<void> {
             const detailedHint = /会员|vip|付费/i.test(recentFailText)
                 ? 'feedback.playback.hint.vipOnly'
                 : /未收录|没搜到|都没找到|没找到/i.test(recentFailText)
-                  ? 'feedback.playback.hint.notFound'
-                  : /地区|region/i.test(recentFailText)
-                    ? 'feedback.playback.hint.region'
-                    : null;
+                ? 'feedback.playback.hint.notFound'
+                : /地区|region/i.test(recentFailText)
+                ? 'feedback.playback.hint.region'
+                : null;
             const codeHint =
                 detailedHint ??
                 (lastFailure?.errorCode === 'COPYRIGHT'
@@ -214,8 +211,8 @@ export async function bootstrap(): Promise<void> {
             const hint = codeHint
                 ? t(codeHint as never)
                 : hintOwner
-                  ? t(`feedback.playback.hint.${hintOwner}` as never)
-                  : '';
+                ? t(`feedback.playback.hint.${hintOwner}` as never)
+                : '';
             const base = t(key);
             const message = hint ? `${base}（${hint}）` : base;
             Toast.warn(

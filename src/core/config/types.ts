@@ -170,6 +170,8 @@ export interface IConfig {
     ): value is ConfigSchema[K];
     /** 订阅指定 key 的变更（只通知、不回放当前值），返回退订；供非 React 的 core 用 */
     subscribe(keys: readonly ConfigKey[], cb: () => void): () => void;
+    /** 列出中央默认表里的全部配置 key（供需要遍历订阅 / 快照配置的模块） */
+    getKeys(): readonly ConfigKey[];
 }
 
 /**

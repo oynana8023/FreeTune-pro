@@ -6,14 +6,12 @@ import { readFile } from '@dr.pogodin/react-native-fs';
 import axios from 'axios';
 import CryptoJS from 'crypto-js';
 
-import { setDeclaredVendorPrefixes } from '@/core/player/vendor';
-import { sessionLog } from '@/core/sessionLog';
-import { pluginEngineVersion } from '@/infra/device';
 import { delay } from '@/infra/timer';
 import { safeParse } from '@/utils/json';
 import { isLocalPlatform } from '@/utils/media';
 import { clamp } from '@/utils/number';
 import { looksLikeHttpUrl } from '@/utils/url';
+import { setDeclaredVendorPrefixes } from '@/utils/vendor';
 
 import { localPlugin } from './localPlugin';
 import { isJsonSource, parsePluginUrls } from './manifest';
@@ -21,9 +19,12 @@ import { PluginMeta } from './meta';
 import { PluginImpl } from './plugin';
 import { compile, createSandboxEnv } from './sandbox';
 import { sourcePluginOf } from './sourcePlugin';
-import { appVersionMismatch as appVersionMismatchOf, isNewer as isNewerOf } from './versions';
 import { PluginSourceStore } from './sourceStore';
 import { getPlugins, setPlugins } from './store';
+import {
+    appVersionMismatch as appVersionMismatchOf,
+    isNewer as isNewerOf,
+} from './versions';
 
 import type {
     InstallResult,
@@ -41,7 +42,13 @@ import type {
     NetworkFailureDetail,
 } from './types';
 import type { IConfig } from '@/core/config';
-import type { MediaBase, MediaType, PluginDefinition } from '@/types';
+import type {
+    MediaBase,
+    MediaType,
+    PluginDefinition,
+    SessionLogPort,
+    DiagnosticsPort,
+} from '@/types';
 
 /** 待删清单保留期：编译失败的陌生文件超此时长才删（宽限自身 bug 修复发版的周期） */
 const QUARANTINE_RETENTION_MS = 20 * 24 * 60 * 60 * 1000;
@@ -69,8 +76,12 @@ function sanitizeIdPrefixes(
         return undefined;
     }
     const out: Record<string, string> = {};
-    for (const [prefix, vendor] of Object.entries(value as Record<string, unknown>)) {
-        const p = String(prefix ?? '').trim().toLowerCase();
+    for (const [prefix, vendor] of Object.entries(
+        value as Record<string, unknown>,
+    )) {
+        const p = String(prefix ?? '')
+            .trim()
+            .toLowerCase();
         const v = typeof vendor === 'string' ? vendor.trim().toLowerCase() : '';
         if (!p || !v) continue;
         if (p.length > 32 || v.length > 32) continue;
@@ -239,6 +250,8 @@ function summarizeInstall(results: readonly InstallResult[]): string {
 
 export class PluginManager implements IPluginManager, IPluginTransfer {
     readonly #config: IConfig;
+    readonly #sessionLog: SessionLogPort;
+    readonly #diagnostics: DiagnosticsPort;
     readonly #store = new PluginSourceStore();
     readonly #meta = new PluginMeta();
     /** setup 完成注册表与源码文件同步后解除 ready 屏障；写操作会先等待该屏障，避免启动期间的更新被全量发布覆盖 */
@@ -251,6 +264,8 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
 
     constructor(deps: PluginManagerDeps) {
         this.#config = deps.config;
+        this.#sessionLog = deps.sessionLog;
+        this.#diagnostics = deps.diagnostics;
         this.#ready = new Promise<void>(resolve => {
             this.#markReady = resolve;
         });
@@ -286,10 +301,10 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
 
     async installFromUrl(url: string): Promise<InstallResult[]> {
         await this.#ready;
-        sessionLog.action('plugin', '从网络安装插件', url);
+        this.#sessionLog.action('plugin', '从网络安装插件', url);
         const fetched = await this.#fetchSource(url);
         if (!fetched.ok) {
-            sessionLog.action(
+            this.#sessionLog.action(
                 'plugin',
                 '从网络安装失败',
                 `${url} · ${fetched.reason}${
@@ -313,7 +328,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
         const manifestUrls = parsePluginUrls(text, url);
         if (isJsonSource(url) || manifestUrls !== null) {
             if (manifestUrls === null) {
-                sessionLog.action(
+                this.#sessionLog.action(
                     'plugin',
                     '订阅清单不可用',
                     `${url} · 既不是 {plugins:[{url}]} 也不是 {packages:[{file|url}]}`,
@@ -322,10 +337,15 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
                 return [{ ok: false, reason: 'invalid' }];
             }
             if (manifestUrls.length === 0) {
-                sessionLog.action('plugin', '订阅清单是空的', url, 'fail');
+                this.#sessionLog.action(
+                    'plugin',
+                    '订阅清单是空的',
+                    url,
+                    'fail',
+                );
                 return [];
             }
-            sessionLog.action(
+            this.#sessionLog.action(
                 'plugin',
                 '订阅清单展开',
                 `${url} · ${String(manifestUrls.length)} 个插件`,
@@ -401,10 +421,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
         }
 
         const existing = this.#meta.getMeta(platform);
-        if (
-            onlyIfNewer &&
-            !isNewerOf(definition.version, existing?.version)
-        ) {
+        if (onlyIfNewer && !isNewerOf(definition.version, existing?.version)) {
             return { ok: true, platform, alreadyInstalled: true };
         }
         // 仅当不存在才装（恢复恒增量用）：platform 已被任何来源占用 → 跳过，绝不替换现有插件
@@ -736,8 +753,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
                 continue;
             }
             const mismatch =
-                !ignoreAppVersion &&
-                appVersionMismatchOf(record.appVersion);
+                !ignoreAppVersion && appVersionMismatchOf(record.appVersion);
             if (mismatch !== (existing.errorReason === 'versionMismatch')) {
                 next.set(
                     platform,
@@ -777,7 +793,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
                 registry.delete(platform);
             }
         }
-    const referenced = new Set(
+        const referenced = new Set(
             [...registry.values()].map(record => record.file),
         );
 
@@ -845,8 +861,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
         const plugins = new Map<string, Plugin>();
         for (const [platform, record] of registry) {
             const versionMismatch =
-                !ignoreAppVersion &&
-                appVersionMismatchOf(record.appVersion);
+                !ignoreAppVersion && appVersionMismatchOf(record.appVersion);
             plugins.set(
                 platform,
                 this.#createPlugin(platform, record, versionMismatch),
@@ -859,11 +874,11 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
 
     async update(platform: string): Promise<InstallResult> {
         await this.#ready;
-        sessionLog.action('plugin', '更新插件', platform);
+        this.#sessionLog.action('plugin', '更新插件', platform);
         const plugin = this.getByPlatform(platform);
         const [result] = plugin ? await this.#updatePlugins([plugin]) : [];
         const out = result ?? { ok: false, reason: 'invalid' as const };
-        sessionLog.action(
+        this.#sessionLog.action(
             'plugin',
             '更新插件结果',
             `${platform} · ${out.ok ? 'ok' : out.reason}`,
@@ -874,9 +889,13 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
 
     async updateAll(): Promise<InstallResult[]> {
         await this.#ready;
-        sessionLog.action('plugin', '更新全部插件', `共 ${String(this.getAll().length)} 个`);
+        this.#sessionLog.action(
+            'plugin',
+            '更新全部插件',
+            `共 ${String(this.getAll().length)} 个`,
+        );
         const results = await this.#updatePlugins(this.getAll());
-        sessionLog.action(
+        this.#sessionLog.action(
             'plugin',
             '更新全部插件结果',
             summarizeInstall(results),
@@ -888,12 +907,12 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
     /** 更新选中的插件：仅重装有更新源的选中项，无源的静默跳过 */
     async updateMany(platforms: string[]): Promise<InstallResult[]> {
         await this.#ready;
-        sessionLog.action('plugin', '更新选中插件', platforms.join(', '));
+        this.#sessionLog.action('plugin', '更新选中插件', platforms.join(', '));
         const selected = new Set(platforms);
         const results = await this.#updatePlugins(
             this.getAll().filter(plugin => selected.has(plugin.platform)),
         );
-        sessionLog.action(
+        this.#sessionLog.action(
             'plugin',
             '更新选中插件结果',
             summarizeInstall(results),
@@ -1467,6 +1486,7 @@ export class PluginManager implements IPluginManager, IPluginTransfer {
             {
                 readSource: file => this.#store.read(file),
                 getUserVariables: () => this.#meta.getUserVariables(platform),
+                diagnostics: this.#diagnostics,
             },
             versionMismatch
                 ? { state: 'error', errorReason: 'versionMismatch' }
@@ -1608,6 +1628,10 @@ export {
 } from './hooks';
 
 export { capabilitiesOf } from './capabilities';
+export { deprecatedMethodFallbacks } from './normalizer';
+export { auditPluginMethods, protocolIssueText } from './audit';
+export { getPlugins } from './store';
+export { configureLocalPluginDiagnostics } from './localPlugin';
 
 export { pluginQueryKey } from './queryKeys';
 
@@ -1615,6 +1639,7 @@ export type {
     IPluginManager,
     IPluginTransfer,
     Plugin,
+    PluginMethods,
     InstallFailure,
     InstallResult,
     InstalledPluginTransfer,

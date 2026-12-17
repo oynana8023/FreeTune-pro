@@ -17,14 +17,14 @@ async function callExtension<T = unknown>(
     const startedAt = Date.now();
     try {
         const result = (await fn.apply(def, args)) ?? null;
-        diagnostics.notePluginCall({
+        ctx.diagnostics.notePluginCall({
             plugin: ctx.platform,
             method: name,
             durationMs: Date.now() - startedAt,
         });
         return result;
     } catch (error) {
-        diagnostics.notePluginCall({
+        ctx.diagnostics.notePluginCall({
             plugin: ctx.platform,
             method: name,
             durationMs: Date.now() - startedAt,
@@ -39,8 +39,6 @@ async function callExtension<T = unknown>(
  * 单方法 = ensureLoaded() → 取 definition 方法（无则回退 deprecated 旧名）→ normalizeArgs → 调用 → normalizeResult / defaultResult
  * 只做规范化；缓存·重试·mediaMeta·本地歌词包在归口外（core/player·lyric·mediaMeta）
  */
-import { diagnostics } from '@/core/diagnostics';
-
 import {
     deprecatedMethodFallbacks,
     methodNormalizers,
@@ -49,7 +47,7 @@ import {
 } from './normalizer';
 
 import type { PluginExtensions, PluginMethods } from './types';
-import type { PluginDefinition } from '@/types';
+import type { DiagnosticsPort, PluginDefinition } from '@/types';
 
 /** 归口运行期上下文（PluginImpl / localPlugin 各自装配） */
 export interface MethodContext {
@@ -61,6 +59,8 @@ export interface MethodContext {
     getDefinition(): PluginDefinition | undefined;
     /** 触发懒编译（幂等） */
     ensureLoaded(): Promise<void>;
+    /** 插件调用诊断端口 */
+    diagnostics: DiagnosticsPort;
 }
 
 type PluginFn = (...args: unknown[]) => unknown;
@@ -117,14 +117,14 @@ async function callPluginMethod<R>(
         const result = (
             spec.normalizeResult ? spec.normalizeResult(raw, ctx.platform) : raw
         ) as R;
-        diagnostics.notePluginCall({
+        ctx.diagnostics.notePluginCall({
             plugin: ctx.platform,
             method,
             durationMs: Date.now() - startedAt,
         });
         return result;
     } catch (error) {
-        diagnostics.notePluginCall({
+        ctx.diagnostics.notePluginCall({
             plugin: ctx.platform,
             method,
             durationMs: Date.now() - startedAt,

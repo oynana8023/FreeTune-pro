@@ -9,22 +9,22 @@
  * - 每一步独立超时，单步失败不影响其它步骤；
  * - 结果落 MMKV（带时间戳），重启后仍能看到上次体检结论。
  */
-import { vendorOfItem } from "@ft/core/vendor";
+import { vendorOfItem } from '@ft/core/vendor';
 
-import PluginManager from "@/compat/pluginManager";
-import { getObject, getOrCreateMMKV, setObject } from "@/infra/storage";
+import PluginManager from '@/compat/pluginManager';
+import { getObject, getOrCreateMMKV, setObject } from '@/infra/storage';
 
-import type { PluginMethods } from "@/core/plugin/types";
-import type { MusicItem, PlaylistGroup, PlaylistItemBase } from "@/types";
+import type { PluginMethods } from '@/core/plugin';
+import type { MusicItem, PlaylistGroup, PlaylistItemBase } from '@/types';
 
-const STORE = "freetune_diag";
-const KEY = "plugin.probe.v1";
+const STORE = 'freetune_diag';
+const KEY = 'plugin.probe.v1';
 const STEP_TIMEOUT = 9000;
 
-export type ProbeStatus = "ok" | "fail" | "skip";
+export type ProbeStatus = 'ok' | 'fail' | 'skip';
 
 export interface ProbeStep {
-    key: "search" | "rank" | "play";
+    key: 'search' | 'rank' | 'play';
     label: string;
     status: ProbeStatus;
     ms: number;
@@ -66,7 +66,7 @@ function withTimeout<T>(p: Promise<T>, ms = STEP_TIMEOUT): Promise<T> {
 }
 
 async function step(
-    key: ProbeStep["key"],
+    key: ProbeStep['key'],
     label: string,
     run: () => Promise<unknown>,
 ): Promise<ProbeStep> {
@@ -74,10 +74,16 @@ async function step(
     try {
         const value = await withTimeout(run());
         const ok = value !== undefined && value !== null;
-        return { key, label, status: ok ? "ok" : "fail", ms: Date.now() - start, reason: ok ? undefined : "返回空" };
+        return {
+            key,
+            label,
+            status: ok ? 'ok' : 'fail',
+            ms: Date.now() - start,
+            reason: ok ? undefined : '返回空',
+        };
     } catch (e: unknown) {
         const reason = e instanceof Error ? e.message : String(e);
-        return { key, label, status: "fail", ms: Date.now() - start, reason };
+        return { key, label, status: 'fail', ms: Date.now() - start, reason };
     }
 }
 
@@ -90,18 +96,18 @@ export function getLastProbe(): ProbeReport | undefined {
 }
 
 const VENDOR_NAME: Record<string, string> = {
-    kugou: "酷狗",
-    netease: "网易云",
-    qq: "QQ音乐",
+    kugou: '酷狗',
+    netease: '网易云',
+    qq: 'QQ音乐',
 };
 
 type AnyMusic = MusicItem & { rawId?: string };
 
 /** 同一个厂商的榜单：按 list 的 id/source 前缀认 */
 function matchVendorList(vendor: string, list: PlaylistItemBase): boolean {
-    const probe = `${list?.id ?? ""}|${list?.source ?? ""}`.toLowerCase();
-    if (vendor === "netease") return /ne_|ne:|netease/.test(probe);
-    if (vendor === "qq") return /qq/.test(probe);
+    const probe = `${list?.id ?? ''}|${list?.source ?? ''}`.toLowerCase();
+    if (vendor === 'netease') return /ne_|ne:|netease/.test(probe);
+    if (vendor === 'qq') return /qq/.test(probe);
     return !/ne_|ne:|netease|qq/.test(probe);
 }
 
@@ -123,7 +129,7 @@ async function probeVendor(
     // 榜单：找到该平台的第一个榜，再拉详情；顺带给出取链样本
     let rankSong: AnyMusic | undefined;
     steps.push(
-        await step("rank", "榜单", async () => {
+        await step('rank', '榜单', async () => {
             let list: PlaylistItemBase | undefined;
             for (const group of groups) {
                 const arr = group?.data ?? [];
@@ -134,12 +140,12 @@ async function probeVendor(
                 }
             }
             if (!list) {
-                throw new Error("该平台没有榜单入口");
+                throw new Error('该平台没有榜单入口');
             }
             const detail = await methods.getTopListDetail(list, 1);
             const songs = detail?.musicList ?? [];
             if (!songs.length) {
-                throw new Error("榜单详情为空");
+                throw new Error('榜单详情为空');
             }
             rankSong = songs[0];
             return detail;
@@ -148,15 +154,18 @@ async function probeVendor(
 
     // 播放取链：优先搜索命中，其次榜单第一首（两者都拿不到才算真失败）
     steps.push(
-        await step("play", "取链", async () => {
+        await step('play', '取链', async () => {
             const candidate = sample ?? rankSong;
             if (!candidate) {
-                throw new Error("搜索与榜单都没有该平台的歌，取链未测到");
+                throw new Error('搜索与榜单都没有该平台的歌，取链未测到');
             }
-            const res = await methods.getMediaSource(candidate as MusicItem, "standard");
-            const url = typeof res === "string" ? res : res?.url;
+            const res = await methods.getMediaSource(
+                candidate as MusicItem,
+                'standard',
+            );
+            const url = typeof res === 'string' ? res : res?.url;
             if (!url || !/^https?:/.test(String(url))) {
-                throw new Error("取链为空（可能需要登录或该曲无版权）");
+                throw new Error('取链为空（可能需要登录或该曲无版权）');
             }
             return res;
         }),
@@ -166,7 +175,9 @@ async function probeVendor(
 }
 
 /** 跑一次体检；没有已装插件时返回 undefined */
-export async function runPluginProbe(platform?: string): Promise<ProbeReport | undefined> {
+export async function runPluginProbe(
+    platform?: string,
+): Promise<ProbeReport | undefined> {
     const plugin = platform
         ? PluginManager.getByPlatform(platform)
         : PluginManager.getSortedPlugins().find(p => p.enabled);
@@ -178,17 +189,17 @@ export async function runPluginProbe(platform?: string): Promise<ProbeReport | u
     let items: AnyMusic[] = [];
 
     steps.push(
-        await step("search", "搜索", async () => {
+        await step('search', '搜索', async () => {
             /*
              * 参数顺序是 (关键词, 页码, 类型)。以前写成 ("周杰伦", "music", 1)：
              * 页码位塞了字符串，插件拼出来的请求 page=music，接口直接回空，
              * 于是体检永远显示「✕ 搜索 86ms 返回空」——看着像搜索坏了，其实是我们自己调错。
              */
-            const res = await methods.search("周杰伦", 1, "music");
+            const res = await methods.search('周杰伦', 1, 'music');
             items = res?.data ?? [];
             if (!items.length) {
                 // 明确区分「搜索无结果」与「插件报错」：前者多半是关键词/风控，不是你装的包坏了
-                throw new Error("搜索无结果（关键词或风控），不代表插件坏了");
+                throw new Error('搜索无结果（关键词或风控），不代表插件坏了');
             }
             return res;
         }),
@@ -203,36 +214,47 @@ export async function runPluginProbe(platform?: string): Promise<ProbeReport | u
 
     const present = new Set<string>();
     for (const it of items) {
-        const v = vendorOfItem(it as unknown as Parameters<typeof vendorOfItem>[0]);
+        const v = vendorOfItem(
+            it as unknown as Parameters<typeof vendorOfItem>[0],
+        );
         if (v) present.add(v);
     }
     // 榜单里出现但搜索没覆盖到的厂商也一起体检
     for (const group of groups) {
         const arr = group?.data ?? [];
         for (const it of arr) {
-            const v = vendorOfItem(it as unknown as Parameters<typeof vendorOfItem>[0]);
+            const v = vendorOfItem(
+                it as unknown as Parameters<typeof vendorOfItem>[0],
+            );
             if (v) present.add(v);
         }
     }
     if (!present.size) {
-        ["kugou", "netease", "qq"].forEach(v => present.add(v));
+        ['kugou', 'netease', 'qq'].forEach(v => present.add(v));
     }
 
     const vendors: VendorProbe[] = [];
-    for (const vendor of ["kugou", "netease", "qq"].filter(v => present.has(v))) {
-        const sample = items.find(it => vendorOfItem(it as unknown as Parameters<typeof vendorOfItem>[0]) === vendor);
+    for (const vendor of ['kugou', 'netease', 'qq'].filter(v =>
+        present.has(v),
+    )) {
+        const sample = items.find(
+            it =>
+                vendorOfItem(
+                    it as unknown as Parameters<typeof vendorOfItem>[0],
+                ) === vendor,
+        );
         vendors.push(await probeVendor(vendor, methods, sample, groups));
     }
 
     const report: ProbeReport = {
         platform: plugin.platform,
-        version: String((plugin as any).version ?? ""),
+        version: String((plugin as any).version ?? ''),
         at: Date.now(),
         steps,
         vendors,
         pass:
-            steps.every(s => s.status === "ok") &&
-            vendors.every(v => v.steps.every(s => s.status === "ok")),
+            steps.every(s => s.status === 'ok') &&
+            vendors.every(v => v.steps.every(s => s.status === 'ok')),
     };
     try {
         setObject(getOrCreateMMKV(STORE), KEY, report);

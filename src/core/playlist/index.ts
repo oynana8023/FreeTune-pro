@@ -3,14 +3,18 @@
  * #summaries/#starred 是命令侧的内存镜像；store atoms 是发布给 React 的响应式读模型
  * 写入经串行链、MMKV 成功才发布；setup 恒 resolve，迁移失败或 index 损坏都进 degraded 只读
  */
-import { describeMedia, sessionLog } from '@/core/sessionLog';
 import {
     getOrCreateMMKV,
     getStoreVersion,
     setStoreVersion,
 } from '@/infra/storage';
 import { safeParse, safeStringify } from '@/utils/json';
-import { isLocalPlatform, LOCAL_MEDIA_PLATFORM, mediaKey } from '@/utils/media';
+import {
+    describeMedia,
+    isLocalPlatform,
+    LOCAL_MEDIA_PLATFORM,
+    mediaKey,
+} from '@/utils/media';
 import { clampToMaxLength } from '@/utils/text';
 
 import {
@@ -92,6 +96,7 @@ import type {
     MediaRef,
     MusicItem,
     PlaylistItemBase,
+    SessionLogPort,
 } from '@/types';
 import type { MMKV } from 'react-native-mmkv';
 
@@ -120,6 +125,7 @@ export class Playlist
 {
     readonly #config: IConfig;
     readonly #errorLog: IErrorLog;
+    readonly #sessionLog: SessionLogPort;
     /** 本次 setup / 恢复期间记下的本地数据问题，flush 时合成一条记录 */
     #localDataIssues: string[] = [];
     readonly #index: MMKV = getOrCreateMMKV(PLAYLIST_INDEX_STORE_ID);
@@ -149,6 +155,7 @@ export class Playlist
     constructor(deps: PlaylistDeps) {
         this.#config = deps.config;
         this.#errorLog = deps.errorLog;
+        this.#sessionLog = deps.sessionLog;
     }
 
     /**
@@ -631,7 +638,7 @@ export class Playlist
             // 当前态在队列内读：放到入队前读会让连点两次拿到同一个旧值，只翻转一次
             const next = !this.#favorite.has(item);
             const done = await this.#applyFavorite(item, next);
-            sessionLog.action(
+            this.#sessionLog.action(
                 'playlist',
                 next ? '收藏' : '取消收藏',
                 describeMedia(item),
@@ -648,7 +655,7 @@ export class Playlist
     setFavorite(item: MusicItem, favorited: boolean): Promise<boolean> {
         return this.#enqueue(async () => {
             const done = await this.#applyFavorite(item, favorited);
-            sessionLog.action(
+            this.#sessionLog.action(
                 'playlist',
                 favorited ? '收藏' : '取消收藏',
                 `${describeMedia(item)} · 按指定态`,
@@ -1682,6 +1689,7 @@ export {
     PlaylistErrorCode,
     PlaylistMusicSortMode,
 } from './types';
+export { loadedDetailsAtom } from './store';
 export type {
     AddMusicResult,
     CreateLocalPlaylistInput,

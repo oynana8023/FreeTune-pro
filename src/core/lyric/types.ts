@@ -2,7 +2,12 @@ import type { IConfig } from '@/core/config';
 import type { IMediaMeta } from '@/core/mediaMeta';
 import type { IPlayer } from '@/core/player';
 import type { IPluginManager } from '@/core/plugin';
-import type { LyricLine, MusicItem, ParsedLyric } from '@/types';
+import type {
+    LyricLine,
+    MusicItem,
+    ParsedLyric,
+    SessionLogPort,
+} from '@/types';
 
 /** 一份歌词文本：正文与可选的译文，两者都是原始 LRC / 纯文本 */
 export interface LyricText {
@@ -138,4 +143,6 @@ export interface LyricDeps {
     pluginManager: IPluginManager;
     /** 读取和保存单曲的手动歌词偏移 */
     mediaMeta: IMediaMeta;
+    /** 会话运行日志端口 */
+    sessionLog: SessionLogPort;
 }
