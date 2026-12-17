@@ -10,9 +10,8 @@
  *
  * 因此这里的默认是「只给自己」；用户勾选后才扩大到被勾选的那些。
  */
-import { getObject, getOrCreateMMKV, setObject } from '@/infra/storage';
-
 import PluginManager from '@/compat/pluginManager';
+import { getObject, getOrCreateMMKV, setObject } from '@/infra/storage';
 
 const store = getOrCreateMMKV('account-link');
 const KEY_PREFIX = 'linked.';

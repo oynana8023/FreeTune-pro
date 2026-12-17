@@ -1,11 +1,11 @@
-import { useHinge } from "@ft/native/duoHinge";
-import { DESKTOP_SHELL_MIN_WIDTH } from "@ft/tokens/uiTokens";
-import { refreshWindowSize } from "@ft/utils/rpx";
-import { atom, useSetAtom } from "jotai";
-import { useEffect } from "react";
-import { useWindowDimensions } from "react-native";
+import { useHinge } from '@ft/native/duoHinge';
+import { DESKTOP_SHELL_MIN_WIDTH } from '@ft/tokens/uiTokens';
+import { refreshWindowSize } from '@ft/utils/rpx';
+import { atom, useSetAtom } from 'jotai';
+import { useEffect } from 'react';
+import { useWindowDimensions } from 'react-native';
 
-import { breakpoints } from "@/design/tokens/breakpoints";
+import { breakpoints } from '@/design/tokens/breakpoints';
 
 /**
  * 屏幕形态 / 断点系统（FreeTune 改造）
@@ -21,11 +21,11 @@ import { breakpoints } from "@/design/tokens/breakpoints";
  *   expanded >= 840dp ：平板、折叠屏完全展开、分屏大窗口
  */
 
-export type Orientation = "vertical" | "horizontal";
-export type Breakpoint = "compact" | "medium" | "expanded";
+export type Orientation = 'vertical' | 'horizontal';
+export type Breakpoint = 'compact' | 'medium' | 'expanded';
 
 /** 与 iOS UISizeClass 对齐的尺寸类：compact（紧凑）/ regular（标准） */
-export type SizeClass = "compact" | "regular";
+export type SizeClass = 'compact' | 'regular';
 /** 横向/纵向两个轴的 Size Class，等价 iOS 的 horizontal/vertical size class */
 export interface SizeClasses {
     horizontal: SizeClass;
@@ -39,7 +39,7 @@ const MEDIUM_MAX = breakpoints.mediumMax;
 const SMALL_OUTER_MAX = 360;
 
 /** 横竖屏 atom（保留，供外部读取单次快照 / 兼容既有订阅） */
-const orientationAtom = atom<Orientation>("vertical");
+const orientationAtom = atom<Orientation>('vertical');
 
 /** 依据宽高得出方向：保持上游语义，同时用断点修正“阔屏竖持”的误判 */
 function resolveOrientation(width: number, height: number): Orientation {
@@ -48,16 +48,16 @@ function resolveOrientation(width: number, height: number): Orientation {
     // 折叠内屏竖持（900×1000）原来会被判成横屏，顶栏/面板全按横屏压缩。
     // 补一条「确实比宽更矮」才给横向，竖持一律按竖屏。
     if (width >= MEDIUM_MAX && ratio > 0.75 && height < width) {
-        return "horizontal";
+        return 'horizontal';
     }
-    return width < height ? "vertical" : "horizontal";
+    return width < height ? 'vertical' : 'horizontal';
 }
 
 /** 依据宽度得出断点 */
 export function resolveBreakpoint(width: number): Breakpoint {
-    if (width < COMPACT_MAX) return "compact";
-    if (width < MEDIUM_MAX) return "medium";
-    return "expanded";
+    if (width < COMPACT_MAX) return 'compact';
+    if (width < MEDIUM_MAX) return 'medium';
+    return 'expanded';
 }
 
 /**
@@ -122,8 +122,8 @@ export function useWindowSize() {
 export function useSizeClass(): SizeClasses {
     const { width, height } = useWindowDimensions();
     return {
-        horizontal: width >= COMPACT_MAX ? "regular" : "compact",
-        vertical: height >= COMPACT_MAX ? "regular" : "compact",
+        horizontal: width >= COMPACT_MAX ? 'regular' : 'compact',
+        vertical: height >= COMPACT_MAX ? 'regular' : 'compact',
     };
 }
 
@@ -157,7 +157,7 @@ export function useIsWidePortrait(): boolean {
 export function useDualPane(): boolean {
     const orientation = useOrientation();
     const breakpoint = useBreakpoint();
-    return orientation === "horizontal" || breakpoint !== "compact";
+    return orientation === 'horizontal' || breakpoint !== 'compact';
 }
 
 /**
@@ -171,18 +171,18 @@ export function useDualPane(): boolean {
  * 说明：铰链信息依赖原生模块 FTDuoModule，未集成时 `useHinge()` 恒为 null，
  * 本函数自动退化为纯尺寸类判断，行为与 `useDualPane()` 一致，零副作用。
  */
-export type FoldLayout = "compact" | "dualPane" | "tabletop";
+export type FoldLayout = 'compact' | 'dualPane' | 'tabletop';
 
 export function useFoldableLayout(): FoldLayout {
     const dualPane = useDualPane();
     const hinge = useHinge();
 
     // 部分展开且未接近完全展开 → 视为半折/帐篷姿态
-    if (hinge?.status === "partiallyOpen" && hinge.angle < 160) {
-        return "tabletop";
+    if (hinge?.status === 'partiallyOpen' && hinge.angle < 160) {
+        return 'tabletop';
     }
 
-    return dualPane ? "dualPane" : "compact";
+    return dualPane ? 'dualPane' : 'compact';
 }
 
 /**
@@ -197,9 +197,9 @@ export function useFoldableLayout(): FoldLayout {
  * 平板 / 电脑），帐篷模式（铰链半开）下主动关闭，避免导航被折痕遮挡。
  */
 export function useDesktopShell(): boolean {
-    const { width, height } = useWindowDimensions();
+    const { width } = useWindowDimensions();
     const hinge = useHinge();
-    const tabletop = hinge?.status === "partiallyOpen" && hinge.angle < 160;
+    const tabletop = hinge?.status === 'partiallyOpen' && hinge.angle < 160;
     /*
      * 只看宽度 + 姿态：手机横屏（915×412）宽度过了 720，就是要用横版外壳。
      * 以前这里还要求 height >= compactHeight，结果横屏手机被退回「竖屏布局横过来」，

@@ -123,7 +123,11 @@ export default function SessionLogPage() {
             );
             Toast.success(t('sessionLog.copied'));
         } catch (e: unknown) {
-            Toast.warn(t('sessionLog.copyFailed', { reason: (e as Error | undefined)?.message ?? e }));
+            Toast.warn(
+                t('sessionLog.copyFailed', {
+                    reason: (e as Error | undefined)?.message ?? e,
+                }),
+            );
         }
     };
 
@@ -197,7 +201,9 @@ export default function SessionLogPage() {
                           .map(
                               r =>
                                   `### ${r.source} ${r.name}: ${r.message}\n` +
-                                  `route=${String(r.route)} plugins=${r.plugins.join(',')}\n` +
+                                  `route=${String(
+                                      r.route,
+                                  )} plugins=${r.plugins.join(',')}\n` +
                                   (r.spans?.length
                                       ? `spans=\n${r.spans.join('\n')}\n`
                                       : '') +
@@ -244,7 +250,9 @@ export default function SessionLogPage() {
             Toast.success(t('sessionLog.exported'));
         } catch (e: unknown) {
             Toast.warn(
-                t('sessionLog.exportFailed', { reason: (e as Error | undefined)?.message ?? e }),
+                t('sessionLog.exportFailed', {
+                    reason: (e as Error | undefined)?.message ?? e,
+                }),
             );
         }
     };
@@ -322,7 +330,8 @@ export default function SessionLogPage() {
                                     {`${t('perf.boot')}: ${perf.bootMs}ms`}
                                 </ThemeText>
                             ) : null}
-                            {perf.assembleMs !== null || perf.syncBootMs !== null ? (
+                            {perf.assembleMs !== null ||
+                            perf.syncBootMs !== null ? (
                                 <ThemeText
                                     fontSize="description"
                                     style={[
@@ -390,14 +399,18 @@ export default function SessionLogPage() {
                             ]}
                         >
                             <View style={styles.diagHead}>
-                                <Pressable hitSlop={8}
+                                <Pressable
+                                    hitSlop={8}
                                     accessibilityRole="button"
                                     disabled={days.length < 2}
                                     onPress={() => {
-                                        showDialog("RadioDialog", {
-                                            title: t("diag.chain"),
+                                        showDialog('RadioDialog', {
+                                            title: t('diag.chain'),
                                             content: days.map(d => ({
-                                                label: d === "legacy" ? "历史（旧格式）" : d,
+                                                label:
+                                                    d === 'legacy'
+                                                        ? '历史（旧格式）'
+                                                        : d,
                                                 value: d,
                                             })),
                                             defaultSelected: spanDay ?? days[0],
@@ -408,7 +421,9 @@ export default function SessionLogPage() {
                                     }}
                                 >
                                     <ThemeText fontWeight="bold">
-                                        {`${t('diag.chain')} · ${spanDay ?? days[0] ?? ""}`}
+                                        {`${t('diag.chain')} · ${
+                                            spanDay ?? days[0] ?? ''
+                                        }`}
                                     </ThemeText>
                                 </Pressable>
                                 {days.length > 1 ? (
@@ -416,7 +431,7 @@ export default function SessionLogPage() {
                                         fontSize="description"
                                         style={{ color: palette.textTertiary }}
                                     >
-                                        {t("diag.chainSwitch")}
+                                        {t('diag.chainSwitch')}
                                     </ThemeText>
                                 ) : null}
                             </View>
@@ -565,9 +580,7 @@ export default function SessionLogPage() {
                                         span.errorCode ?? ''
                                     } · ${span.durationMs}ms${
                                         span.detail ? ` · ${span.detail}` : ''
-                                    }${
-                                        span.why ? `\n原因：${span.why}` : ''
-                                    }${
+                                    }${span.why ? `\n原因：${span.why}` : ''}${
                                         span.fix ? `\n修法：${span.fix}` : ''
                                     }`}
                                 </ThemeText>
@@ -590,7 +603,9 @@ export default function SessionLogPage() {
                                 { color: palette.textSecondary },
                             ]}
                         >
-                            {t('crash.count', { n: errorLog.getRecords().length })}
+                            {t('crash.count', {
+                                n: errorLog.getRecords().length,
+                            })}
                         </ThemeText>
                     </View>
                     {(() => {
@@ -628,7 +643,8 @@ export default function SessionLogPage() {
                         {t('crash.reportOff')}
                     </ThemeText>
                     <View style={styles.diagChips}>
-                        <Pressable hitSlop={8}
+                        <Pressable
+                            hitSlop={8}
                             accessibilityRole="button"
                             onPress={onCrashExport}
                             style={[
@@ -653,7 +669,8 @@ export default function SessionLogPage() {
                         <ThemeText fontWeight="bold">
                             {t('diag.probe')}
                         </ThemeText>
-                        <Pressable hitSlop={8}
+                        <Pressable
+                            hitSlop={8}
                             accessibilityRole="button"
                             disabled={probing}
                             onPress={onProbe}
@@ -743,11 +760,6 @@ export default function SessionLogPage() {
                     )}
                 </View>
 
-                <ThemeText
-                    style={[styles.hint, { color: palette.textSecondary }]}
-                >
-                    {t('sessionLog.hint')}
-                </ThemeText>
                 <FlashList
                     data={entries}
                     keyExtractor={entry => `${entry.id}`}
@@ -824,12 +836,6 @@ const styles = responsiveStyles(() =>
         },
         diagRecent: {
             marginTop: rpx(6),
-        },
-        hint: {
-            fontSize: rpx(22),
-            lineHeight: rpx(32),
-            paddingHorizontal: rpx(24),
-            paddingTop: rpx(12),
         },
         listContent: {
             paddingHorizontal: rpx(24),

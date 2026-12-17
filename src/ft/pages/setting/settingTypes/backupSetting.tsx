@@ -8,7 +8,6 @@
  */
 import { copyFile, unlink } from '@dr.pogodin/react-native-fs';
 import ListItem, { ListItemHeader } from '@ft/base/listItem';
-import ThemeText from '@ft/base/themeText';
 import { showDialog } from '@ft/components/dialogs/useDialog';
 import { showPanel } from '@ft/components/panels/usePanel';
 import { useI18N } from '@ft/i18n';
@@ -305,9 +304,6 @@ export default function BackupSetting() {
                     )}
                 </ListItem.ListItemText>
             </ListItem>
-            <ThemeText style={style.hint}>
-                {t('backupAndResume.resumeModeHint')}
-            </ThemeText>
 
             <ListItemHeader>{t('backupAndResume.localBackup')}</ListItemHeader>
             <ListItem withHorizontalPadding onPress={onBackupToLocal}>
@@ -387,12 +383,5 @@ const style = StyleSheet.create({
     wrapper: {
         width: '100%',
         flex: 1,
-    },
-    hint: {
-        paddingHorizontal: 24,
-        paddingTop: 8,
-        paddingBottom: 12,
-        fontSize: 12,
-        opacity: 0.6,
     },
 });

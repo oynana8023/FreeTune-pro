@@ -6,6 +6,7 @@
  */
 
 import pluginManager, { useSortedPlugins } from '@/compat/pluginManager';
+import { linkTargets } from '@/ft/core/accountLink';
 
 import {
     EXTENSION_PLATFORM,
@@ -14,15 +15,14 @@ import {
     readCookie,
 } from './api';
 
-
-import { linkTargets } from "@/ft/core/accountLink";
-
 export { EXTENSION_PLATFORM };
 
 /** 插件对外版本；仅用于展示，不再驱动任何自动下载 */
-export const EXTENSION_VERSION = "3.2.0";
+export const EXTENSION_VERSION = '3.2.0';
 
-export function isExtensionInstalled(plugins: { platform?: string }[]): boolean {
+export function isExtensionInstalled(
+    plugins: { platform?: string }[],
+): boolean {
     return plugins.some(plugin =>
         (EXTENSION_PLATFORM_ALIASES as readonly string[]).includes(
             plugin.platform ?? '',
@@ -45,7 +45,7 @@ export function resolveInstalledPlatform(): string | null {
         const vars = (plugin.instance.userVariables ?? []) as Array<{
             key: string;
         }>;
-        if (vars.some(variable => variable.key === "cookie")) {
+        if (vars.some(variable => variable.key === 'cookie')) {
             return plugin.instance.platform;
         }
     }

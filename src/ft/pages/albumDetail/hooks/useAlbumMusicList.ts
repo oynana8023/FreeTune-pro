@@ -1,19 +1,21 @@
-import Config from "@/compat/appConfig";
-import { fetchAlbumSongsFallback } from "@ft/core/albumFallback";
-import { RequestStateCode } from "@ft/tokens/commonConst";
-import i18n from "@ft/i18n";
-import { trace } from "@ft/utils/log";
-import Toast from "@ft/utils/toast";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { fetchAlbumSongsFallback } from '@ft/core/albumFallback';
+import i18n from '@ft/i18n';
+import { RequestStateCode } from '@ft/tokens/commonConst';
+import { trace } from '@ft/utils/log';
+import Toast from '@ft/utils/toast';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-import PluginManager from "@/compat/pluginManager";
+import Config from '@/compat/appConfig';
+import PluginManager from '@/compat/pluginManager';
 
 export default function useAlbumDetail(
     originalAlbumItem: IAlbum.IAlbumItem | null,
 ) {
     const currentPageRef = useRef(1);
 
-    const [requestState, setRequestState] = useState<RequestStateCode>(RequestStateCode.IDLE);
+    const [requestState, setRequestState] = useState<RequestStateCode>(
+        RequestStateCode.IDLE,
+    );
     const [albumItem, setAlbumItem] = useState<IAlbum.IAlbumItemBase | null>(
         originalAlbumItem,
     );
@@ -24,10 +26,12 @@ export default function useAlbumDetail(
     const getAlbumDetail = useCallback(
         async function () {
             // 加载中：直接退出
-            if (originalAlbumItem === null ||
+            if (
+                originalAlbumItem === null ||
                 requestState === RequestStateCode.FINISHED ||
                 requestState === RequestStateCode.PENDING_FIRST_PAGE ||
-                requestState === RequestStateCode.PENDING_REST_PAGE) {
+                requestState === RequestStateCode.PENDING_REST_PAGE
+            ) {
                 return;
             }
 
@@ -50,16 +54,16 @@ export default function useAlbumDetail(
                  * 至少让专辑页不是「出错啦」。只在第一页且确实空的时候兜一次。
                  */
                 const fallbackAllowed =
-                    Config.getConfig("basic.albumFallbackEnabled") !== false;
+                    Config.getConfig('basic.albumFallbackEnabled') !== false;
                 if (
                     currentPageRef.current === 1 &&
                     fallbackAllowed &&
                     (!result?.musicList || result.musicList.length === 0)
                 ) {
                     const fallback = await fetchAlbumSongsFallback(
-                        String(originalAlbumItem.title ?? ""),
+                        String(originalAlbumItem.title ?? ''),
                         originalAlbumItem.artist as string | undefined,
-                        String(originalAlbumItem.platform ?? ""),
+                        String(originalAlbumItem.platform ?? ''),
                     );
                     trace(
                         `[album] fallback ${originalAlbumItem.title} -> ${fallback.length}首`,
@@ -68,17 +72,19 @@ export default function useAlbumDetail(
                         // 兜底数据来自第三方公开接口，必须说出来：
                         // 曲目可能缺、顺序可能和官方不一致，不能让它看起来像音源真的返回了
                         Toast.warn(
-                            String(i18n.t("album.fallbackNotice" as never)),
+                            String(i18n.t('album.fallbackNotice' as never)),
                         );
-                        setAlbumItem(prev =>
-                            ({
-                                ...(prev ?? {}),
-                                title:
-                                    (result?.albumItem as IAlbum.IAlbumItemBase)
-                                        ?.title ??
-                                    prev?.title ??
-                                    originalAlbumItem.title,
-                            }) as IAlbum.IAlbumItemBase,
+                        setAlbumItem(
+                            prev =>
+                                ({
+                                    ...(prev ?? {}),
+                                    title:
+                                        (
+                                            result?.albumItem as IAlbum.IAlbumItemBase
+                                        )?.title ??
+                                        prev?.title ??
+                                        originalAlbumItem.title,
+                                } as IAlbum.IAlbumItemBase),
                         );
                         setMusicList(fallback);
                         setRequestState(RequestStateCode.FINISHED);
@@ -121,7 +127,7 @@ export default function useAlbumDetail(
 
     useEffect(() => {
         getAlbumDetail();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 上游按需裁剪依赖以控制重取时机；补齐需真机回归
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- 上游按需裁剪依赖以控制重取时机；补齐需真机回归
     }, []);
 
     return [requestState, albumItem, musicList, getAlbumDetail] as const;

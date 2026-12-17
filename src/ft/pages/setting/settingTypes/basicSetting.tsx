@@ -573,11 +573,6 @@ export default function BasicSetting() {
             ? [
                   {
                       title: t('basicSettings.car'),
-                      footer: (
-                          <ThemeText style={styles.footerText}>
-                              {t('basicSettings.car.showLyricHint')}
-                          </ThemeText>
-                      ),
                       data: [
                           createSwitch(
                               t('basicSettings.car.showLyric'),
@@ -592,11 +587,6 @@ export default function BasicSetting() {
             ? [
                   {
                       title: t('basicSettings.appWidget'),
-                      footer: (
-                          <ThemeText style={styles.footerText}>
-                              {t('basicSettings.appWidget.hint')}
-                          </ThemeText>
-                      ),
                       data: [
                           {
                               title: t('basicSettings.appWidget.background'),
@@ -995,12 +985,6 @@ const styles = responsiveStyles(() =>
         centerText: {
             textAlignVertical: 'center',
             maxWidth: rpx(400),
-        },
-        footerText: {
-            fontSize: rpx(22),
-            paddingHorizontal: rpx(32),
-            paddingBottom: rpx(8),
-            opacity: 0.7,
         },
         sectionHeader: {
             paddingHorizontal: rpx(32),

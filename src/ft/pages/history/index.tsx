@@ -1,38 +1,50 @@
-import AppBar from "@ft/base/appBar";
-import ConceptBackground from "@ft/base/conceptBackground";
-import StatusBar from "@ft/base/statusBar";
-import VerticalSafeAreaView from "@ft/base/verticalSafeAreaView";
-import MusicItem from "@ft/components/mediaItem/musicItem";
-import MusicBar from "@ft/components/musicBar";
-import musicHistory, { getHistoryPlayedAt, useMusicHistory } from "@ft/core/musicHistory";
-import useOrientation from "@ft/hooks/useOrientation";
-import { useI18N } from "@ft/i18n";
-import { ROUTE_PATH, useNavigate } from "@ft/router";
-import { musicHistorySheetId } from "@ft/tokens/commonConst";
-import { useConceptPalette } from "@ft/tokens/conceptTokens";
-import globalStyle from "@ft/tokens/globalStyle";
-import { MUSIC_BAR_RESERVE } from "@ft/tokens/uiTokens";
-import rpx from "@ft/utils/rpx";
-import { FlashList } from "@shopify/flash-list";
-import React, { useMemo } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import AppBar from '@ft/base/appBar';
+import ConceptBackground from '@ft/base/conceptBackground';
+import StatusBar from '@ft/base/statusBar';
+import VerticalSafeAreaView from '@ft/base/verticalSafeAreaView';
+import MusicItem from '@ft/components/mediaItem/musicItem';
+import MusicBar from '@ft/components/musicBar';
+import musicHistory, {
+    getHistoryPlayedAt,
+    useMusicHistory,
+} from '@ft/core/musicHistory';
+import useOrientation from '@ft/hooks/useOrientation';
+import { useI18N } from '@ft/i18n';
+import { ROUTE_PATH, useNavigate } from '@ft/router';
+import { musicHistorySheetId } from '@ft/tokens/commonConst';
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
+import globalStyle from '@ft/tokens/globalStyle';
+import { MAX_DUAL_PANE_WIDTH, MUSIC_BAR_RESERVE } from '@ft/tokens/uiTokens';
+import rpx from '@ft/utils/rpx';
+import { FlashList } from '@shopify/flash-list';
+import React, { useMemo } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import TrackPlayer from "@/compat/trackPlayer";
+import TrackPlayer from '@/compat/trackPlayer';
 
 /** 列表节点：日期分组头 + 歌。FlashList 只吃平铺数组，所以先拍平 */
 type IHistoryNode =
-    | { type: "header"; key: string; label: string }
-    | { type: "song"; key: string; item: IMusic.IMusicItem; index: number };
+    | { type: 'header'; key: string; label: string }
+    | { type: 'song'; key: string; item: IMusic.IMusicItem; index: number };
 
 function dayLabel(ts: number, older: string) {
     if (!ts) return older;
     const d = new Date(ts);
     const now = new Date();
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    const diffDays = Math.floor((startOfToday - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86400000);
-    if (diffDays <= 0) return "今天";
-    if (diffDays === 1) return "昨天";
-    if (d.getFullYear() === now.getFullYear()) return `${d.getMonth() + 1} 月 ${d.getDate()} 日`;
+    const startOfToday = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate(),
+    ).getTime();
+    const diffDays = Math.floor(
+        (startOfToday -
+            new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) /
+            86400000,
+    );
+    if (diffDays <= 0) return '今天';
+    if (diffDays === 1) return '昨天';
+    if (d.getFullYear() === now.getFullYear())
+        return `${d.getMonth() + 1} 月 ${d.getDate()} 日`;
     return `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日`;
 }
 
@@ -44,7 +56,7 @@ export default function History() {
     const { t } = useI18N();
 
     const orientation = useOrientation();
-    const landscape = orientation === "horizontal";
+    const landscape = orientation === 'horizontal';
     const [groupIndex, setGroupIndex] = React.useState(0);
 
     const nodes = useMemo<IHistoryNode[]>(() => {
@@ -62,26 +74,34 @@ export default function History() {
         timed.sort((a, b) => b.ts - a.ts);
 
         const out: IHistoryNode[] = [];
-        let lastLabel = "";
+        let lastLabel = '';
         let index = 1;
         const push = (item: IMusic.IMusicItem, label: string) => {
             if (label !== lastLabel) {
-                out.push({ type: "header", key: `h-${label}`, label });
+                out.push({ type: 'header', key: `h-${label}`, label });
                 lastLabel = label;
             }
-            out.push({ type: "song", key: `s-${item.platform}-${item.id}-${index}`, item, index });
+            out.push({
+                type: 'song',
+                key: `s-${item.platform}-${item.id}-${index}`,
+                item,
+                index,
+            });
             index += 1;
         };
-        timed.forEach(({ item, ts }) => push(item, dayLabel(ts, "更早")));
-        untimed.forEach(item => push(item, "更早"));
+        timed.forEach(({ item, ts }) => push(item, dayLabel(ts, '更早')));
+        untimed.forEach(item => push(item, '更早'));
         return out;
     }, [musicHistoryList]);
 
     /** 横屏把「日期」抽成左侧导航、右侧只显示当前日期的歌，避免一条长列表横穿屏幕 */
     const groups = useMemo(() => {
-        const out: { label: string; songs: { item: IMusic.IMusicItem; index: number }[] }[] = [];
+        const out: {
+            label: string;
+            songs: { item: IMusic.IMusicItem; index: number }[];
+        }[] = [];
         nodes.forEach(node => {
-            if (node.type === "header") {
+            if (node.type === 'header') {
                 out.push({ label: node.label, songs: [] });
             } else {
                 const last = out[out.length - 1];
@@ -99,8 +119,8 @@ export default function History() {
             <AppBar
                 menu={[
                     {
-                        icon: "trash-outline",
-                        title: t("history.clearHistory"),
+                        icon: 'trash-outline',
+                        title: t('history.clearHistory'),
                         onPress() {
                             if (musicHistoryList.length) {
                                 musicHistory.clearMusic();
@@ -108,25 +128,31 @@ export default function History() {
                         },
                     },
                     {
-                        icon: "pencil-square",
-                        title: t("common.edit"),
+                        icon: 'pencil-square',
+                        title: t('common.edit'),
                         onPress() {
                             navigate(ROUTE_PATH.MUSIC_LIST_EDITOR, {
                                 musicList: musicHistoryList,
                                 musicSheet: {
                                     id: musicHistorySheetId,
-                                    title: t("history.title"),
+                                    title: t('history.title'),
                                 },
                             });
                         },
                     },
-                ]}>
-                {t("history.title")}
+                ]}
+            >
+                {t('history.title')}
             </AppBar>
             {musicHistoryList.length === 0 ? (
                 <View style={styles.empty}>
-                    <Text style={[styles.emptyText, { color: palette.textTertiary }]}>
-                        {t("history.empty")}
+                    <Text
+                        style={[
+                            styles.emptyText,
+                            { color: palette.textTertiary },
+                        ]}
+                    >
+                        {t('history.empty')}
                     </Text>
                 </View>
             ) : landscape ? (
@@ -134,11 +160,15 @@ export default function History() {
                     <ScrollView
                         style={styles.groupRail}
                         contentContainerStyle={styles.groupRailContent}
-                        showsVerticalScrollIndicator={false}>
+                        showsVerticalScrollIndicator={false}
+                    >
                         {groups.map((group, index) => {
-                            const active = index === (activeGroup ? groups.indexOf(activeGroup) : 0);
+                            const active =
+                                index ===
+                                (activeGroup ? groups.indexOf(activeGroup) : 0);
                             return (
-                                <Pressable hitSlop={8}
+                                <Pressable
+                                    hitSlop={8}
                                     key={group.label}
                                     accessibilityRole="button"
                                     accessibilityLabel={group.label}
@@ -146,14 +176,33 @@ export default function History() {
                                     style={[
                                         styles.groupChip,
                                         {
-                                            borderColor: active ? palette.accent : palette.divider,
-                                            backgroundColor: active ? palette.accentSoft : palette.surfaceFuse,
+                                            borderColor: active
+                                                ? palette.accent
+                                                : palette.divider,
+                                            backgroundColor: active
+                                                ? palette.accentSoft
+                                                : palette.surfaceFuse,
                                         },
-                                    ]}>
-                                    <Text style={[styles.groupLabel, { color: active ? palette.accent : palette.text }]}>
+                                    ]}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.groupLabel,
+                                            {
+                                                color: active
+                                                    ? palette.accent
+                                                    : palette.text,
+                                            },
+                                        ]}
+                                    >
                                         {group.label}
                                     </Text>
-                                    <Text style={[styles.groupCount, { color: palette.textTertiary }]}>
+                                    <Text
+                                        style={[
+                                            styles.groupCount,
+                                            { color: palette.textTertiary },
+                                        ]}
+                                    >
                                         {group.songs.length}
                                     </Text>
                                 </Pressable>
@@ -163,18 +212,22 @@ export default function History() {
                     <FlashList
                         style={styles.historyList}
                         data={activeGroup?.songs ?? []}
-                        keyExtractor={row => `s-${row.item.platform}-${row.item.id}-${row.index}`}
+                        keyExtractor={row =>
+                            `s-${row.item.platform}-${row.item.id}-${row.index}`
+                        }
                         contentContainerStyle={styles.listContent}
                         renderItem={({ item: row }) => (
                             <MusicItem
                                 musicItem={row.item}
                                 index={row.index}
                                 onItemPress={music => TrackPlayer.play(music)}
-                                musicSheet={{
-                                    id: musicHistorySheetId,
-                                    title: t("history.title"),
-                                    musicList: musicHistoryList,
-                                } as IMusic.IMusicSheetItem}
+                                musicSheet={
+                                    {
+                                        id: musicHistorySheetId,
+                                        title: t('history.title'),
+                                        musicList: musicHistoryList,
+                                    } as IMusic.IMusicSheetItem
+                                }
                             />
                         )}
                     />
@@ -185,9 +238,14 @@ export default function History() {
                     keyExtractor={node => node.key}
                     contentContainerStyle={styles.listContent}
                     renderItem={({ item: node }) =>
-                        node.type === "header" ? (
+                        node.type === 'header' ? (
                             <View style={styles.header}>
-                                <Text style={[styles.headerText, { color: palette.textTertiary }]}>
+                                <Text
+                                    style={[
+                                        styles.headerText,
+                                        { color: palette.textTertiary },
+                                    ]}
+                                >
                                     {node.label}
                                 </Text>
                             </View>
@@ -196,11 +254,13 @@ export default function History() {
                                 musicItem={node.item}
                                 index={node.index}
                                 onItemPress={music => TrackPlayer.play(music)}
-                                musicSheet={{
-                                    id: musicHistorySheetId,
-                                    title: t("history.title"),
-                                    musicList: musicHistoryList,
-                                } as IMusic.IMusicSheetItem}
+                                musicSheet={
+                                    {
+                                        id: musicHistorySheetId,
+                                        title: t('history.title'),
+                                        musicList: musicHistoryList,
+                                    } as IMusic.IMusicSheetItem
+                                }
                             />
                         )
                     }
@@ -222,12 +282,12 @@ const styles = StyleSheet.create({
     },
     headerText: {
         fontSize: rpx(28),
-        fontWeight: "600",
+        fontWeight: '600',
     },
     empty: {
         flex: 1,
-        alignItems: "center",
-        justifyContent: "center",
+        alignItems: 'center',
+        justifyContent: 'center',
         paddingBottom: MUSIC_BAR_RESERVE,
     },
     emptyText: {
@@ -237,10 +297,10 @@ const styles = StyleSheet.create({
     // 横屏：左日期栏 + 右当日歌曲
     landscapeRow: {
         flex: 1,
-        flexDirection: "row",
-        width: "100%",
-        maxWidth: 1100,
-        alignSelf: "center",
+        flexDirection: 'row',
+        width: '100%',
+        maxWidth: MAX_DUAL_PANE_WIDTH,
+        alignSelf: 'center',
         paddingHorizontal: rpx(24),
         paddingTop: rpx(8),
     },
@@ -257,9 +317,9 @@ const styles = StyleSheet.create({
         rowGap: rpx(12),
     },
     groupChip: {
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
         paddingHorizontal: rpx(20),
         height: rpx(76),
         borderRadius: rpx(18),
@@ -267,7 +327,7 @@ const styles = StyleSheet.create({
     },
     groupLabel: {
         fontSize: rpx(26),
-        fontWeight: "600",
+        fontWeight: '600',
     },
     groupCount: {
         fontSize: rpx(22),

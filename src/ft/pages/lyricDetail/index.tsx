@@ -1,22 +1,24 @@
+import Text from '@ft/base/appText';
+import Icon from '@ft/base/icon';
+import StatusBar from '@ft/base/statusBar';
+import { useCurrentLyricItem } from '@ft/core/lyricManager';
+import { useFoldableLayout } from '@ft/hooks/useOrientation';
+import Background from '@ft/pages/musicDetail/components/background';
+import Lyric from '@ft/pages/musicDetail/components/content/lyric';
+import PlayerHeader from '@ft/pages/musicDetail/components/shell/PlayerHeader';
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
+import globalStyle from '@ft/tokens/globalStyle';
+import { MAX_CONTENT_WIDTH } from '@ft/tokens/uiTokens';
+import rpx from '@ft/utils/rpx';
+import { useNavigation } from '@react-navigation/native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import {
+    SafeAreaView,
+    useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 
-import Icon from "@ft/base/icon";
-import Text from "@ft/base/appText";
-import StatusBar from "@ft/base/statusBar";
-import { useFoldableLayout } from "@ft/hooks/useOrientation";
-import Background from "@ft/pages/musicDetail/components/background";
-import Lyric from "@ft/pages/musicDetail/components/content/lyric";
-import PlayerHeader from "@ft/pages/musicDetail/components/shell/PlayerHeader";
-import lyricManager, { useCurrentLyricItem } from "@ft/core/lyricManager";
-import { useConceptPalette } from "@ft/tokens/conceptTokens";
-import globalStyle from "@ft/tokens/globalStyle";
-import { MAX_CONTENT_WIDTH } from "@ft/tokens/uiTokens";
-import rpx from "@ft/utils/rpx";
-import { useNavigation } from "@react-navigation/native";
-import React, { useEffect, useRef, useState } from "react";
-import { Animated, Pressable, StyleSheet, View } from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { useCurrentMusic } from "@/compat/trackPlayer";
-
+import { useCurrentMusic } from '@/compat/trackPlayer';
 
 /**
  * 独立歌词页 —— 竖屏 / 横屏两套完全独立的 UI，互不复用布局。
@@ -32,7 +34,7 @@ import { useCurrentMusic } from "@/compat/trackPlayer";
  */
 export default function LyricDetail() {
     const fold = useFoldableLayout();
-    return fold === "compact" ? <PortraitLyricPage /> : <WideLyricPage />;
+    return fold === 'compact' ? <PortraitLyricPage /> : <WideLyricPage />;
 }
 
 /** 竖屏歌词页：顶栏 + 歌词（无进度条 / 播放控制 / 底部功能行） */
@@ -85,9 +87,9 @@ function WideLyricPage() {
         return () => clearTimeout(timer);
     }, [fade]);
 
-    const title = typeof musicItem?.title === "string" ? musicItem.title : "";
+    const title = typeof musicItem?.title === 'string' ? musicItem.title : '';
     const artist =
-        typeof musicItem?.artist === "string" ? musicItem.artist : "";
+        typeof musicItem?.artist === 'string' ? musicItem.artist : '';
 
     // 还没唱到第一句：中间放歌名/歌手大字，别让舞台空着
     const introVisible = !currentItem || currentItem.index < 0;
@@ -100,10 +102,14 @@ function WideLyricPage() {
                 <Animated.View
                     style={[
                         styles.wideBackWrap,
-                        { top: insets.top + rpx(8), left: insets.left + rpx(8) },
+                        {
+                            top: insets.top + rpx(8),
+                            left: insets.left + rpx(8),
+                        },
                         { opacity: fade },
                     ]}
-                    pointerEvents={chromeVisible ? "auto" : "box-none"}>
+                    pointerEvents={chromeVisible ? 'auto' : 'box-none'}
+                >
                     <Pressable
                         accessibilityRole="button"
                         accessibilityLabel="返回"
@@ -116,7 +122,8 @@ function WideLyricPage() {
                                 backgroundColor: palette.surface,
                                 opacity: pressed ? 0.5 : 0.55,
                             },
-                        ]}>
+                        ]}
+                    >
                         <Icon
                             name="arrow-left"
                             size={rpx(36)}
@@ -141,7 +148,8 @@ function WideLyricPage() {
                     <View style={styles.introCard} pointerEvents="none">
                         <Text
                             numberOfLines={2}
-                            style={[styles.introTitle, { color: palette.text }]}>
+                            style={[styles.introTitle, { color: palette.text }]}
+                        >
                             {title}
                         </Text>
                         {artist ? (
@@ -150,7 +158,8 @@ function WideLyricPage() {
                                 style={[
                                     styles.introArtist,
                                     { color: palette.textSecondary },
-                                ]}>
+                                ]}
+                            >
                                 {artist}
                             </Text>
                         ) : null}
@@ -163,7 +172,7 @@ function WideLyricPage() {
 
 const styles = StyleSheet.create({
     wideBackWrap: {
-        position: "absolute",
+        position: 'absolute',
         zIndex: 10,
     },
     wideBack: {
@@ -172,34 +181,34 @@ const styles = StyleSheet.create({
         height: rpx(64),
         borderRadius: rpx(32),
         borderWidth: StyleSheet.hairlineWidth,
-        alignItems: "center",
-        justifyContent: "center",
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     stage: {
         flex: 1,
-        width: "100%",
+        width: '100%',
     },
     // 未开口前的「静止帧」：歌名大字 + 歌手小字，居中压在歌词区上
     introCard: {
-        position: "absolute",
+        position: 'absolute',
         left: 0,
         right: 0,
         top: 0,
         bottom: 0,
-        alignItems: "center",
-        justifyContent: "center",
+        alignItems: 'center',
+        justifyContent: 'center',
         paddingHorizontal: rpx(80),
     },
     introTitle: {
         fontSize: rpx(64),
-        fontWeight: "600",
-        textAlign: "center",
+        fontWeight: '600',
+        textAlign: 'center',
         letterSpacing: 0.5,
     },
     introArtist: {
         fontSize: rpx(30),
         marginTop: rpx(16),
-        textAlign: "center",
+        textAlign: 'center',
         opacity: 0.75,
     },
 });

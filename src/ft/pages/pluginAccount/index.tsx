@@ -426,9 +426,6 @@ export default function PluginAccount() {
                                 : '未登录'}
                         </ThemeText>
                         {checking ? <ActivityIndicator size="small" /> : null}
-                        <ThemeText style={style.cardHint}>
-                            账号按插件分开保存：每个音源各登各的，互不覆盖。登录态只存本机。
-                        </ThemeText>
                     </View>
 
                     {!canQrLogin ? (
@@ -505,9 +502,6 @@ export default function PluginAccount() {
                         >
                             <ThemeText style={style.cardTitle}>
                                 {t('pluginAccount.cookieTitle')}
-                            </ThemeText>
-                            <ThemeText style={style.cardHint}>
-                                {t('pluginAccount.cookieHint')}
                             </ThemeText>
                             {cookieLoaded
                                 ? cookieVars.map(item => (
@@ -640,12 +634,6 @@ export default function PluginAccount() {
                             }
                         }}
                     />
-
-                    <ThemeText style={style.footer}>
-                        {
-                            '想换一个音源登录：回设置页选对应插件的账号入口，各插件账号互相独立。'
-                        }
-                    </ThemeText>
                 </ScrollView>
             </KeyboardAvoidingView>
         </VerticalSafeAreaView>
@@ -713,11 +701,6 @@ const style = responsiveStyles(() =>
         },
         ghostButtonText: {
             fontSize: rpx(28),
-        },
-        footer: {
-            fontSize: rpx(22),
-            opacity: 0.6,
-            paddingHorizontal: rpx(8),
         },
     }),
 );

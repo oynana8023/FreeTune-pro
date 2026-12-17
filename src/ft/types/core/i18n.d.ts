@@ -214,11 +214,8 @@ export interface ILanguageData {
 
     // 权限设置相关
     'permissionSetting.title': string; // 权限设置
-    'permissionSetting.description': string; // 权限设置说明
     'permissionSetting.floatWindowPermission': string; // 悬浮窗权限
-    'permissionSetting.floatWindowPermissionDescription': string; // 悬浮窗权限说明
     'permissionSetting.fileReadWritePermission': string; // 文件读写权限
-    'permissionSetting.fileReadWritePermissionDescription': string; // 文件读写权限说明
 
     // 推荐歌单相关
     'recommendSheet.title': string; // 推荐歌单
@@ -262,7 +259,6 @@ export interface ILanguageData {
     'pluginAccount.qrRefresh': string;
     'pluginAccount.qrCreate': string;
     'pluginAccount.cookieTitle': string;
-    'pluginAccount.cookieHint': string;
     'pluginAccount.cookieSave': string;
     'pluginAccount.wxLogin': string;
     'pluginAccount.wxPhase.idle': string;
@@ -675,22 +671,17 @@ export interface ILanguageData {
     'panel.desktopLyricStyle.color': string; // 歌词颜色
     'panel.desktopLyricStyle.fontSize': string; // 歌词字号
     'panel.desktopLyricStyle.opacity': string; // 卡片透明度
-    'panel.desktopLyricStyle.hint': string; // 桌面歌词样式提示
     'panel.desktopLyricStyle.dual': string; // 双行
-    'panel.desktopLyricStyle.dualHint': string; // 单排/双排说明
     'panel.desktopLyricStyle.groupDisplay': string;
     'panel.desktopLyricStyle.enabled': string;
     'panel.desktopLyricStyle.modeDesktop': string;
-    'panel.desktopLyricStyle.modeDesktopHint': string;
     'panel.desktopLyricStyle.modeStatusBar': string;
-    'panel.desktopLyricStyle.modeStatusBarHint': string;
     'panel.desktopLyricStyle.groupPosition': string;
     'panel.desktopLyricStyle.position.top': string;
     'panel.desktopLyricStyle.position.middle': string;
     'panel.desktopLyricStyle.position.bottom': string;
     'panel.desktopLyricStyle.positionFine': string;
     'panel.desktopLyricStyle.locked': string;
-    'panel.desktopLyricStyle.lockedHint': string;
     'panel.desktopLyricStyle.lockedAlwaysOn': string;
     'panel.desktopLyricStyle.groupAppearance': string;
     'panel.setFontSize.title': string; // 设置字体大小
@@ -723,9 +714,7 @@ export interface ILanguageData {
     'basicSettings.appWidget': string;
     'basicSettings.car': string;
     'basicSettings.car.showLyric': string;
-    'basicSettings.car.showLyricHint': string;
     'musicComment.count': string;
-    'backupAndResume.resumeModeHint': string;
     'backupAndResume.parseFailure.corrupt': string;
     'backupAndResume.parseFailure.notBackup': string;
     'backupAndResume.parseFailure.tooLarge': string;
@@ -823,7 +812,6 @@ export interface ILanguageData {
     'playlistEditor.selectedCount': string;
     'playlistEditor.songCount': string;
     'playlistEditor.export': string;
-    'playlistEditor.exportHint': string;
     'localMusic.autoScan': string;
     'localMusic.scanStarted': string;
     'basicSettings.legacyPurge': string;
@@ -861,7 +849,6 @@ export interface ILanguageData {
     'basicSettings.appWidget.background': string;
     'basicSettings.appWidget.system': string;
     'basicSettings.appWidget.cover': string;
-    'basicSettings.appWidget.hint': string;
     'panel.timingClose.extend': string; // 延长 10 分钟
     'panel.timingClose.extendLimit': string; // 已达最长定时
     'dialog.setScheduleCloseTime.hint': string; // 最长 12 小时
@@ -1134,7 +1121,6 @@ export interface ILanguageData {
     'error.deviceModel': string;
     'error.title': string;
     'errorLog.title': string;
-    'sessionLog.hint': string;
     'sessionLog.export': string;
     'sessionLog.exported': string;
     'sessionLog.exportFailed': string;

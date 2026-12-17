@@ -5,13 +5,13 @@
  * 账号只能从**其中一个**登录。想让另一份也能取到音源，就必须让用户明确勾一下——
  * 而不是 App 自作主张按厂商名把 token 撒给所有插件（那会把 A 平台的登录态写进 B 平台）。
  */
-import React, { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 
-import ThemeText from '@ft/base/themeText';
 import ThemeSwitch from '@ft/base/switch';
+import ThemeText from '@ft/base/themeText';
 import { useConceptPalette } from '@ft/tokens/conceptTokens';
 import rpx from '@ft/utils/rpx';
+import React, { useCallback, useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import {
     linkCandidates,
@@ -82,9 +82,13 @@ export default function AccountLinkPanel({
                             fontSize="description"
                             style={{ color: palette.textSecondary }}
                         >
-                            {`${item.platform}${item.enabled ? '' : '（已停用）'}${
-                                item.supportsLogin ? ' · 可自己扫码登录' : ' · 只接收登录态'
-                                }`}
+                            {`${item.platform}${
+                                item.enabled ? '' : '（已停用）'
+                            }${
+                                item.supportsLogin
+                                    ? ' · 可自己扫码登录'
+                                    : ' · 只接收登录态'
+                            }`}
                         </ThemeText>
                     </View>
                     <ThemeSwitch

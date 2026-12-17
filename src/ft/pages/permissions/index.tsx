@@ -3,13 +3,12 @@ import ConceptBackground from '@ft/base/conceptBackground';
 import ListItem from '@ft/base/listItem';
 import StatusBar from '@ft/base/statusBar';
 import ThemeSwitch from '@ft/base/switch';
-import ThemeText from '@ft/base/themeText';
 import VerticalSafeAreaView from '@ft/base/verticalSafeAreaView';
 import { useI18N } from '@ft/i18n';
 import NativeUtils from '@ft/native/utils';
 import globalStyle from '@ft/tokens/globalStyle';
 import { MAX_CONTENT_WIDTH } from '@ft/tokens/uiTokens';
-import rpx, { responsiveStyles } from '@ft/utils/rpx';
+import { responsiveStyles } from '@ft/utils/rpx';
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 
@@ -89,9 +88,6 @@ export default function Permissions() {
             <StatusBar />
             <AppBar>{t('permissionSetting.title')}</AppBar>
             <View style={styles.column}>
-                <ThemeText style={styles.description}>
-                    {t('permissionSetting.description')}
-                </ThemeText>
                 <ListItem
                     withHorizontalPadding
                     heightType="big"
@@ -113,10 +109,7 @@ export default function Permissions() {
                         });
                     }}
                 >
-                    <ListItem.Content
-                        title={t('gate.battery.title')}
-                        description={t('gate.battery.desc')}
-                    />
+                    <ListItem.Content title={t('gate.battery.title')} />
                     <ThemeSwitch value={permissions.battery} />
                 </ListItem>
                 <ListItem
@@ -128,10 +121,7 @@ export default function Permissions() {
                         });
                     }}
                 >
-                    <ListItem.Content
-                        title={t('gate.notification.title')}
-                        description={t('gate.notification.desc')}
-                    />
+                    <ListItem.Content title={t('gate.notification.title')} />
                     <ThemeSwitch value={permissions.notification} />
                 </ListItem>
                 <ListItem
@@ -143,9 +133,6 @@ export default function Permissions() {
                 >
                     <ListItem.Content
                         title={t('permissionSetting.floatWindowPermission')}
-                        description={t(
-                            'permissionSetting.floatWindowPermissionDescription',
-                        )}
                     />
                     <ThemeSwitch value={permissions.floatingWindow} />
                 </ListItem>
@@ -158,9 +145,6 @@ export default function Permissions() {
                 >
                     <ListItem.Content
                         title={t('permissionSetting.fileReadWritePermission')}
-                        description={t(
-                            'permissionSetting.fileReadWritePermissionDescription',
-                        )}
                     />
                     <ThemeSwitch value={permissions.fileStorage} />
                 </ListItem>
@@ -176,11 +160,6 @@ const styles = responsiveStyles(() =>
             width: '100%',
             maxWidth: MAX_CONTENT_WIDTH,
             alignSelf: 'center',
-        },
-        description: {
-            width: '100%',
-            paddingHorizontal: rpx(24),
-            marginVertical: rpx(36),
         },
     }),
 );

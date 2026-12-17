@@ -12,6 +12,7 @@ import ThemeText from '@ft/base/themeText';
 import VerticalSafeAreaView from '@ft/base/verticalSafeAreaView';
 import { getArtistImages } from '@ft/core/artistImages';
 import { writePosterDraft, songKeyOf } from '@ft/core/posterDraft';
+import { useBreakpoint } from '@ft/hooks/useOrientation';
 import { useI18N } from '@ft/i18n';
 import { useParams } from '@ft/router';
 import { useConceptPalette } from '@ft/tokens/conceptTokens';
@@ -33,6 +34,10 @@ export default function PosterImagePicker() {
     const navigation = useNavigation<any>();
     const { t } = useI18N();
     const palette = useConceptPalette();
+    // 响应式列数：小屏 3 列；折叠内屏/阔直板/横屏 4 列；平板/大屏展开 5 列
+    const breakpoint = useBreakpoint();
+    const numColumns =
+        breakpoint === 'expanded' ? 5 : breakpoint === 'medium' ? 4 : 3;
     const [images, setImages] = useState<
         import('@ft/core/artistImages').IArtistImage[]
     >([]);
@@ -77,7 +82,10 @@ export default function PosterImagePicker() {
                             hitSlop={8}
                             key={image.id}
                             onPress={() => pick(image.url)}
-                            style={styles.cell}
+                            style={[
+                                styles.cell,
+                                { width: `${100 / numColumns}%` },
+                            ]}
                         >
                             <FastImage
                                 style={styles.thumb}
@@ -115,7 +123,7 @@ const styles = responsiveStyles(() =>
             maxWidth: MAX_CONTENT_WIDTH,
             alignSelf: 'center',
         },
-        cell: { width: '33.33%', padding: rpx(8) },
+        cell: { padding: rpx(8) },
         thumb: { width: '100%', aspectRatio: 1, borderRadius: rpx(12) },
         cellText: { marginTop: rpx(6), fontSize: rpx(18), opacity: 0.7 },
         empty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
