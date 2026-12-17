@@ -65,6 +65,8 @@ interface Slot {
      * 失败策略据此区分：用户点的曲停在这一首并提示，不自动跳到别的歌
      */
     userInitiated?: boolean;
+    /** 本次交付给原生的音源链 url；失败时上报坏源冷却，重解析跳过（AudioItem 不带 url，故记在槽上） */
+    deliveredUrl?: string;
 }
 
 /** SlotController 回读 Player 态 + 上报状态的回调 */
@@ -738,6 +740,7 @@ export class SlotController {
         const delivered = resolved.approximate
             ? { ...resolved.source, cacheByKey: false }
             : resolved.source;
+        match.slot.deliveredUrl = delivered.url;
         this.#rememberDelivery(deliveryKey, delivered, audioItem.slotId);
         return delivered;
     };
@@ -1101,8 +1104,12 @@ export class SlotController {
         this.#hooks.onCurrentChange(promoted.item);
     }
 
-    /** 当前曲失败恢复：按错误码最多重解析一次，否则读策略停 / 跳 */
-    async #recoverCurrent(slot: Slot, code: AudioErrorCode): Promise<void> {
+    /** 当前曲失败恢复：按错误码最多重解析一次，否则读策略停 / 跳；failedUrl 为本轮判失败的链，上报后冷却跳过 */
+    async #recoverCurrent(
+        slot: Slot,
+        code: AudioErrorCode,
+        failedUrl?: string,
+    ): Promise<void> {
         await this.#syncIntentFromNative();
         if (
             this.#current !== slot ||
@@ -1130,6 +1137,8 @@ export class SlotController {
                     slot.userInitiated === true));
         if (retryable && !this.#retried.has(cacheKey)) {
             this.#retried.add(cacheKey);
+            // 把刚判失败的链记进坏源冷却：重解析跳过它，不再把同一条 403/416/半截文件交回退链
+            this.#resolver.rejectSource?.(failedUrl);
             this.#cache.invalidate(cacheKey); // 失效源 → 重解析拿新鲜结果
             await this.#reloadCurrent(slot);
             return;
@@ -1533,7 +1542,11 @@ export class SlotController {
             await this.#stopForCellular(match.slot.slotId);
             return;
         }
-        await this.#recoverCurrent(match.slot, error.code);
+        await this.#recoverCurrent(
+            match.slot,
+            error.code,
+            match.slot.deliveredUrl,
+        );
     }
 
     /** onStarted reconciled op：按 slotId 判「真正开播」 */

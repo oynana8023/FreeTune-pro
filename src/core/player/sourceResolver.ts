@@ -121,6 +121,9 @@ const NETWORK_PROBE_TIMEOUT_MS = 1500;
 /** getMediaSource 出错后重试前的延时（毫秒，对齐 legacy） */
 const RETRY_DELAY_MS = 150;
 
+/** 坏源链冷却时长：原生判失败的 url，TTL 内重解析不再交回退链（对齐跨源冷却 90s） */
+const BAD_SOURCE_TTL_MS = 90 * 1000;
+
 /** 一个候选解析结果：可播音源 + 用于定缓存 TTL 的 maxAge + 是否来自相似歌兜底 */
 type Candidate = {
     resolved: ResolvedSource;
@@ -355,6 +358,8 @@ export class SourceResolver {
      * 播放器发现「实际时长只有试听长度」时打标，下一次解析先走跨源严格匹配。
      */
     #forceFullSource = new Set<string>();
+    /** 已被原生判失败的音源链 → 冷却截止时间戳（毫秒）；重解析跳过，TTL 内有效 */
+    #badSources = new Map<string, number>();
 
     /**
      * 标记「这首下次解析必须先找完整源」。
@@ -362,6 +367,30 @@ export class SourceResolver {
      */
     preferFullSource(item: MusicItem): void {
         this.#forceFullSource.add(mediaKey(item));
+    }
+
+    /**
+     * 标记一条音源链本轮冷却（原生播放失败时由 slots 上报）。
+     * TTL 内重解析跳过这条坏链，避免反复把同一首 403/416/半截文件交回退链；过期自动重新允许。
+     */
+    rejectSource(url: string | undefined): void {
+        if (!url) {
+            return;
+        }
+        this.#badSources.set(url, Date.now() + BAD_SOURCE_TTL_MS);
+    }
+
+    /** 该 URL 是否在坏源冷却中（顺手清掉已过期项） */
+    #isBadSource(url: string): boolean {
+        const until = this.#badSources.get(url);
+        if (until === undefined) {
+            return false;
+        }
+        if (Date.now() >= until) {
+            this.#badSources.delete(url);
+            return false;
+        }
+        return true;
     }
 
     async resolve(
@@ -787,7 +816,7 @@ export class SourceResolver {
             deadline,
             Date.now() + DIRECT_LEVEL_CAP_MS,
         );
-        // TODO 错误恢复的“已试候选”上下文（跳过失败过的 url/音质/插件继续回退）在 slots 错误处理处接入
+        // 失败过的链由 slots 上报进坏源冷却（rejectSource），下面逐档回退时 #isBadSource 跳过
         const direction = this.#config.get('basic.playQualityOrder') ?? 'asc';
         const order = getQualityFallbackOrder(quality, direction);
         for (const [index, q] of order.entries()) {
@@ -816,8 +845,12 @@ export class SourceResolver {
             }
             const ms = result.source;
             const source = buildAudioSource(ms);
-            if (source && isUnsupportedStream(source.url)) {
-                // 平台引擎不支持该流（iOS 不播 DASH）：这一档跳过，换下一档/下一级回退
+            if (
+                source &&
+                (isUnsupportedStream(source.url) ||
+                    this.#isBadSource(source.url))
+            ) {
+                // 平台引擎不支持该流（iOS 不播 DASH），或这条链刚被原生判失败：这一档跳过，换下一档/下一级回退
                 continue;
             }
             if (source) {
@@ -953,7 +986,12 @@ export class SourceResolver {
             // 内嵌音源（source[q]，可能带 headers）优先
             const embed = item.source?.[q];
             const embedSource = embed ? buildAudioSource(embed) : null;
-            if (embed && embedSource && !isUnsupportedStream(embedSource.url)) {
+            if (
+                embed &&
+                embedSource &&
+                !isUnsupportedStream(embedSource.url) &&
+                !this.#isBadSource(embedSource.url)
+            ) {
                 return {
                     resolved: {
                         source: embedSource,
@@ -969,7 +1007,11 @@ export class SourceResolver {
                 typeof qualityUrl === 'string'
                     ? buildAudioSource({ url: qualityUrl })
                     : null;
-            if (qualitySource && !isUnsupportedStream(qualitySource.url)) {
+            if (
+                qualitySource &&
+                !isUnsupportedStream(qualitySource.url) &&
+                !this.#isBadSource(qualitySource.url)
+            ) {
                 return {
                     resolved: {
                         source: qualitySource,
@@ -983,7 +1025,11 @@ export class SourceResolver {
             typeof item.url === 'string'
                 ? buildAudioSource({ url: item.url })
                 : null;
-        if (direct && !isUnsupportedStream(direct.url)) {
+        if (
+            direct &&
+            !isUnsupportedStream(direct.url) &&
+            !this.#isBadSource(direct.url)
+        ) {
             return {
                 resolved: {
                     source: direct,

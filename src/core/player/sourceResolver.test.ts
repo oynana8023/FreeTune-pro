@@ -1106,3 +1106,55 @@ describe('平台流能力（DASH 跳过）', () => {
         expect(outcome.ok).toBe(false);
     });
 });
+
+describe('坏源链冷却', () => {
+    function pluginWith(getMediaSource: jest.Mock): Plugin {
+        return {
+            platform: 'demo',
+            supportedMethods: new Set(['getMediaSource']),
+            methods: { getMediaSource },
+            definition: {},
+        } as unknown as Plugin;
+    }
+
+    it('被判失败的链重解析时跳过，落到下一档可用链', async () => {
+        const badUrl = 'https://cdn/bad.mp3';
+        const goodUrl = 'https://cdn/good.mp3';
+        const getMediaSource = jest
+            .fn()
+            .mockResolvedValueOnce({ url: badUrl })
+            .mockResolvedValue({ url: goodUrl });
+        const { resolver } = createResolver({
+            plugin: pluginWith(getMediaSource),
+        });
+
+        // 模拟原生播放失败后，slots 把这条链上报进坏源冷却
+        resolver.rejectSource(badUrl);
+        const outcome = await resolver.resolve(item, 'standard');
+
+        expect(outcome.ok).toBe(true);
+        if (outcome.ok) {
+            expect(outcome.source.source.url).toBe(goodUrl);
+        }
+        // 坏链在标准档被跳过，下一档拿到好链
+        expect(getMediaSource.mock.calls.map(c => c[1])).toEqual([
+            'standard',
+            'high',
+        ]);
+    });
+
+    it('未上报的链不受冷却影响，照常出声', async () => {
+        const goodUrl = 'https://cdn/good.mp3';
+        const getMediaSource = jest.fn().mockResolvedValue({ url: goodUrl });
+        const { resolver } = createResolver({
+            plugin: pluginWith(getMediaSource),
+        });
+
+        const outcome = await resolver.resolve(item, 'standard');
+
+        expect(outcome.ok).toBe(true);
+        if (outcome.ok) {
+            expect(outcome.source.source.url).toBe(goodUrl);
+        }
+    });
+});
