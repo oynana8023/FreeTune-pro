@@ -1,25 +1,25 @@
-import Text from "@ft/base/appText";
-import IconButton from "@ft/base/iconButton";
-import CoverFlowPlaylist from "@ft/components/coverFlow";
-import PanelFullscreen from "@ft/components/panels/base/panelFullscreen";
-import { hidePanel } from "@ft/components/panels/usePanel";
-import { useI18N } from "@ft/i18n";
-import repeatModeConst from "@ft/tokens/repeatModeConst";
-import delay from "@ft/utils/delay";
-import React from "react";
-import { StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Text from '@ft/base/appText';
+import IconButton from '@ft/base/iconButton';
+import CoverFlowPlaylist from '@ft/components/coverFlow';
+import PanelFullscreen from '@ft/components/panels/base/panelFullscreen';
+import { hidePanel } from '@ft/components/panels/usePanel';
+import { useI18N } from '@ft/i18n';
+import repeatModeConst from '@ft/tokens/repeatModeConst';
+import delay from '@ft/utils/delay';
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import TrackPlayer, {
     useCurrentMusic,
     usePlayList,
     useRepeatMode,
-} from "@/compat/trackPlayer";
+} from '@/compat/trackPlayer';
 
 /** 唱片墙统一底色：必须和 CoverCard 的倒影渐隐终点色一致，否则下沿会露色带 */
-const WALL_BACKDROP = "#0B0B0C";
-const WALL_TEXT = "#F4EDE4";
-const WALL_SUBTEXT = "rgba(244,237,228,0.62)";
+const WALL_BACKDROP = '#0B0B0C';
+const WALL_TEXT = '#F4EDE4';
+const WALL_SUBTEXT = 'rgba(244,237,228,0.62)';
 
 /**
  * 播放列表面板外壳：纯黑底 + 安全区 + 头部三个动作（循环 / 清空 / 收起）。
@@ -41,15 +41,17 @@ export default function Wall() {
                         paddingTop: insets.top + 10,
                         paddingBottom: Math.max(insets.bottom, 10),
                     },
-                ]}>
+                ]}
+            >
                 <View style={styles.header}>
                     <View style={styles.titleGroup}>
                         <Text style={[styles.title, { color: WALL_TEXT }]}>
-                            {t("panel.playList.title")}
+                            {t('panel.playList.title')}
                         </Text>
                         <Text
-                            style={[styles.subtitle, { color: WALL_SUBTEXT }]}>
-                            {t("playList.headerTitle", {
+                            style={[styles.subtitle, { color: WALL_SUBTEXT }]}
+                        >
+                            {t('playList.headerTitle', {
                                 count: playList.length,
                             })}
                         </Text>
@@ -107,9 +109,9 @@ const styles = StyleSheet.create({
         paddingHorizontal: 16,
     },
     header: {
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
         paddingBottom: 6,
     },
     titleGroup: {
@@ -117,7 +119,7 @@ const styles = StyleSheet.create({
     },
     title: {
         fontSize: 22,
-        fontWeight: "600",
+        fontWeight: '600',
         includeFontPadding: false,
     },
     subtitle: {
@@ -126,7 +128,8 @@ const styles = StyleSheet.create({
         includeFontPadding: false,
     },
     actions: {
-        flexDirection: "row",
-        alignItems: "center",
+        flexDirection: 'row',
+        alignItems: 'center',
+        columnGap: 12,
     },
 });

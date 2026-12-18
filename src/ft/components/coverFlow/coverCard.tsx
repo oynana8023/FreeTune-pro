@@ -1,13 +1,12 @@
-import Image from "@ft/base/image";
-import LinearGradient from "@ft/base/linearGradient";
-import { ImgAsset } from "@ft/tokens/assetsConst";
-import React, { memo } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import Image from '@ft/base/image';
+import LinearGradient from '@ft/base/linearGradient';
+import { ImgAsset } from '@ft/tokens/assetsConst';
+import React, { memo } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
     SharedValue,
     useAnimatedStyle,
-} from "react-native-reanimated";
-
+} from 'react-native-reanimated';
 
 interface ICoverCardProps {
     /** 封面地址，空时用占位图 */
@@ -20,7 +19,7 @@ interface ICoverCardProps {
     stride: number;
     size: number;
     angle: number;
-    axis: "vertical" | "horizontal";
+    axis: 'vertical' | 'horizontal';
     backdrop: string;
     scaleFalloff: number;
     opacityFalloff: number;
@@ -34,6 +33,7 @@ interface ICoverCardProps {
  *
  * 全部计算都在 UI 线程（useAnimatedStyle 直接读 scrollX），
  * 队列几百首时 JS 侧任何一次 setState 都不会传导到旋转动画上。
+ * 卡片与倒影共用同一个动画容器，上下翻时两者一体转动，倒影不会脱节。
  */
 function CoverCardInner(props: ICoverCardProps) {
     const {
@@ -45,7 +45,6 @@ function CoverCardInner(props: ICoverCardProps) {
         size,
         angle,
         axis,
-        backdrop,
         scaleFalloff,
         opacityFalloff,
         reflectionHeight,
@@ -58,7 +57,7 @@ function CoverCardInner(props: ICoverCardProps) {
         const offset = (index * stride - scrollX.value) / stride;
         const clamped = Math.min(Math.abs(offset), 1);
         const rotation =
-            axis === "horizontal"
+            axis === 'horizontal'
                 ? // 右侧卡片外沿往后倒
                   { rotateY: `${offset * angle}deg` }
                 : // 下方卡片下沿往后倒
@@ -75,40 +74,50 @@ function CoverCardInner(props: ICoverCardProps) {
     });
 
     return (
-        <Pressable hitSlop={8} onPress={onPress} style={{ width: size, height: size }}>
-            <Animated.View style={[styles.card, animatedStyle]}>
-                <Image
-                    style={styles.cover}
-                    uri={artwork || uri}
-                    emptySrc={ImgAsset.albumDefault}
-                    resizeMode="cover"
-                />
-                <View style={styles.ring} pointerEvents="none" />
-            </Animated.View>
-            {reflectionHeight > 0 ? (
-                <View
-                    pointerEvents="none"
-                    style={[
-                        styles.reflection,
-                        { height: reflectionHeight, opacity: reflectionOpacity },
-                    ]}>
+        <Pressable hitSlop={8} onPress={onPress} style={{ width: size }}>
+            <Animated.View style={[styles.group, animatedStyle]}>
+                <View style={[styles.card, { height: size }]}>
                     <Image
-                        style={[
-                            styles.reflectionImg,
-                            { width: size, height: size, top: -size + reflectionHeight },
-                        ]}
+                        style={styles.cover}
                         uri={artwork || uri}
                         emptySrc={ImgAsset.albumDefault}
                         resizeMode="cover"
                     />
-                    {/* 渐变压暗：终点色必须与列表底色一致，否则下沿会露色带 */}
-                    <LinearGradient
-                        colors={["transparent", backdrop]}
-                        locations={[0, 1]}
-                        style={StyleSheet.absoluteFill}
-                    />
+                    <View style={styles.ring} pointerEvents="none" />
                 </View>
-            ) : null}
+                {reflectionHeight > 0 ? (
+                    <View
+                        pointerEvents="none"
+                        style={[
+                            styles.reflection,
+                            {
+                                height: reflectionHeight,
+                                opacity: reflectionOpacity,
+                            },
+                        ]}
+                    >
+                        <Image
+                            style={[
+                                styles.reflectionImg,
+                                {
+                                    width: size,
+                                    height: size,
+                                    top: -size + reflectionHeight,
+                                },
+                            ]}
+                            uri={artwork || uri}
+                            emptySrc={ImgAsset.albumDefault}
+                            resizeMode="cover"
+                        />
+                        {/* 渐变压暗：终点色必须与列表底色一致，否则下沿会露色带 */}
+                        <LinearGradient
+                            colors={['transparent', props.backdrop]}
+                            locations={[0, 1]}
+                            style={StyleSheet.absoluteFill}
+                        />
+                    </View>
+                ) : null}
+            </Animated.View>
         </Pressable>
     );
 }
@@ -137,35 +146,39 @@ const CoverCard = memo(
 export default CoverCard;
 
 const styles = StyleSheet.create({
-    card: {
-        width: "100%",
-        height: "100%",
-        borderRadius: 8,
-        overflow: "hidden",
-        // 阴影压在卡片下方，旋转时不会糊到邻卡
-        shadowColor: "#000",
+    // 卡片与倒影作为整体做 3D 变换，阴影压在整组下方，旋转时不会糊到邻卡
+    group: {
+        width: '100%',
+        shadowColor: '#000',
         shadowOpacity: 0.35,
         shadowRadius: 12,
         shadowOffset: { width: 0, height: 6 },
         elevation: 8,
     },
+    card: {
+        width: '100%',
+        borderRadius: 8,
+        overflow: 'hidden',
+    },
     cover: {
-        width: "100%",
-        height: "100%",
+        width: '100%',
+        height: '100%',
     },
     // 一条极淡的内描边，纯黑底上让封面边界有实体感
     ring: {
         ...StyleSheet.absoluteFill,
         borderRadius: 8,
         borderWidth: StyleSheet.hairlineWidth,
-        borderColor: "rgba(255,255,255,0.12)",
+        borderColor: 'rgba(255,255,255,0.12)',
     },
     reflection: {
-        width: "100%",
-        overflow: "hidden",
+        width: '100%',
+        marginTop: 0,
+        borderRadius: 8,
+        overflow: 'hidden',
     },
     reflectionImg: {
-        position: "absolute",
+        position: 'absolute',
         transform: [{ scaleY: -1 }],
     },
 });
