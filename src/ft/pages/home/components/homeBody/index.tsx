@@ -74,14 +74,13 @@ export default function HomeBody() {
     const installed = useSortedPlugins();
     const activePlugins = installed.filter(plugin =>
         PluginManager.isEnabled(plugin),
-    ) as unknown as { methods?: Record<string, unknown> }[];
-    const hasSource = activePlugins.some(
-        plugin => typeof plugin.methods?.getMediaSource === 'function',
+    );
+    // 能力事实只看 supportedMethods：methods 是全量包装器，对每个插件恒存在，typeof 永远为 true
+    const hasSource = activePlugins.some(plugin =>
+        plugin.supportedMethods.has('getMediaSource'),
     );
     const can = (method: string) =>
-        activePlugins.some(
-            plugin => typeof plugin.methods?.[method] === 'function',
-        );
+        activePlugins.some(plugin => plugin.supportedMethods.has(method));
     const showTop = can('getTopLists') && can('getTopListDetail');
     const showSheets =
         can('getRecommendSheetTags') || can('getRecommendPlaylistTags');
