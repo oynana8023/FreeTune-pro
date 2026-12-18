@@ -6,7 +6,6 @@ import ThemeText from '@ft/base/themeText';
 import PanelBase from '@ft/components/panels/base/panelBase';
 import PanelHeader from '@ft/components/panels/base/panelHeader';
 import { hidePanel, showPanel } from '@ft/components/panels/usePanel';
-import useColors from '@ft/hooks/useColors';
 import { useI18N } from '@ft/i18n';
 import { useConceptPalette } from '@ft/tokens/conceptTokens';
 import rpx, { responsiveStyles } from '@ft/utils/rpx';
@@ -55,7 +54,6 @@ const POSITION_LABEL_KEYS = {
 export default function DesktopLyricStyle() {
     const { t } = useI18N();
     const palette = useConceptPalette();
-    const colors = useColors();
 
     const [enabled, setEnabled] = useState<boolean>(
         !!Config.getConfig('floatingLyric.enabled'),
@@ -291,11 +289,11 @@ export default function DesktopLyricStyle() {
                                     </ThemeText>
                                     <Slider
                                         style={styles.slider}
-                                        minimumTrackTintColor={colors.primary}
+                                        minimumTrackTintColor={palette.accent}
                                         maximumTrackTintColor={
-                                            colors.placeholder
+                                            palette.surfaceMuted
                                         }
-                                        thumbTintColor={colors.primary}
+                                        thumbTintColor={palette.accent}
                                         minimumValue={0}
                                         maximumValue={1}
                                         step={0.01}
@@ -398,9 +396,9 @@ export default function DesktopLyricStyle() {
                             </ThemeText>
                             <Slider
                                 style={styles.slider}
-                                minimumTrackTintColor={colors.primary}
-                                maximumTrackTintColor={colors.placeholder}
-                                thumbTintColor={colors.primary}
+                                minimumTrackTintColor={palette.accent}
+                                maximumTrackTintColor={palette.surfaceMuted}
+                                thumbTintColor={palette.accent}
                                 minimumValue={Math.min(...steps)}
                                 maximumValue={Math.max(...steps)}
                                 step={1}
@@ -421,9 +419,9 @@ export default function DesktopLyricStyle() {
                             </ThemeText>
                             <Slider
                                 style={styles.slider}
-                                minimumTrackTintColor={colors.primary}
-                                maximumTrackTintColor={colors.placeholder}
-                                thumbTintColor={colors.primary}
+                                minimumTrackTintColor={palette.accent}
+                                maximumTrackTintColor={palette.surfaceMuted}
+                                thumbTintColor={palette.accent}
                                 minimumValue={0}
                                 maximumValue={0.9}
                                 step={0.01}

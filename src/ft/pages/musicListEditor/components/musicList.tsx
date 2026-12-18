@@ -2,7 +2,7 @@ import CheckBox from '@ft/base/checkbox';
 import Empty from '@ft/base/empty';
 import SortableFlatList from '@ft/base/SortableFlatList';
 import MusicItem from '@ft/components/mediaItem/musicItem';
-import useColors from '@ft/hooks/useColors';
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
 import { produce } from '@ft/utils/immutable';
 import rpx, { responsiveStyles } from '@ft/utils/rpx';
 import { useAtom, useSetAtom } from 'jotai';
@@ -73,12 +73,12 @@ export default function MusicList() {
         // eslint-disable-next-line react-hooks/exhaustive-deps -- 上游刻意用该值触发重算，删除会改变刷新时机
         [editingMusicList],
     );
-    const colors = useColors();
+    const palette = useConceptPalette();
 
     return editingMusicList?.length ? (
         <View style={styles.container}>
             <SortableFlatList
-                activeBackgroundColor={colors.placeholder}
+                activeBackgroundColor={palette.surfaceMuted}
                 marginTop={marginTop}
                 data={editingMusicList}
                 renderItem={renderItem}

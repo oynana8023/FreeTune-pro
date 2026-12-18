@@ -1,7 +1,7 @@
-import ThemeText from "@ft/base/themeText";
-import useColors from "@ft/hooks/useColors";
-import rpx, { responsiveStyles } from "@ft/utils/rpx";
-import React from "react";
+import ThemeText from '@ft/base/themeText';
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
+import rpx, { responsiveStyles } from '@ft/utils/rpx';
+import React from 'react';
 import {
     ColorValue,
     StyleProp,
@@ -9,7 +9,7 @@ import {
     TouchableOpacity,
     View,
     ViewStyle,
-} from "react-native";
+} from 'react-native';
 
 interface ITypeTagProps {
     title: string;
@@ -27,21 +27,23 @@ export default function TypeTag(props: ITypeTagProps) {
         // backgroundColor,
         style: _style,
     } = props;
-    const colors = useColors();
+    const palette = useConceptPalette();
     return (
         <TouchableOpacity onPress={onPress}>
             <View
                 style={[
                     style.wrapper,
                     {
-                        backgroundColor: colors.card,
-                        borderColor: colors.divider,
+                        backgroundColor: palette.surface,
+                        borderColor: palette.divider,
                     },
                     _style,
-                ]}>
+                ]}
+            >
                 <ThemeText
                     fontSize="subTitle"
-                    fontColor={selected ? "primary" : "text"}>
+                    fontColor={selected ? 'primary' : 'text'}
+                >
                     {title}
                 </ThemeText>
             </View>
@@ -51,14 +53,14 @@ export default function TypeTag(props: ITypeTagProps) {
 
 const style = responsiveStyles(() =>
     StyleSheet.create({
-    wrapper: {
-        flexGrow: 0,
-        paddingHorizontal: rpx(18),
-        paddingVertical: rpx(12),
-        borderRadius: rpx(36),
-        marginHorizontal: rpx(16),
-        borderWidth: 1,
-        borderStyle: "solid",
-    },
+        wrapper: {
+            flexGrow: 0,
+            paddingHorizontal: rpx(18),
+            paddingVertical: rpx(12),
+            borderRadius: rpx(36),
+            marginHorizontal: rpx(16),
+            borderWidth: 1,
+            borderStyle: 'solid',
+        },
     }),
 );

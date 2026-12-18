@@ -1,14 +1,14 @@
-import Icon, { IIconName } from "@ft/base/icon";
-import ThemeText from "@ft/base/themeText";
-import useColors, { CustomizedColors } from "@ft/hooks/useColors";
-import { useConceptPalette } from "@ft/tokens/conceptTokens";
+import Icon, { IIconName } from '@ft/base/icon';
+import ThemeText from '@ft/base/themeText';
+import { CustomizedColors } from '@ft/hooks/useColors';
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
 import {
     fontSizeConst,
     fontWeightConst,
     iconSizeConst,
-} from "@ft/tokens/uiConst";
-import rpx, { responsiveStyles } from "@ft/utils/rpx";
-import React, { ReactNode } from "react";
+} from '@ft/tokens/uiConst';
+import rpx, { responsiveStyles } from '@ft/utils/rpx';
+import React, { ReactNode } from 'react';
 import {
     StyleProp,
     StyleSheet,
@@ -18,12 +18,11 @@ import {
     TouchableOpacity,
     View,
     ViewStyle,
-} from "react-native";
+} from 'react-native';
 
-import FastImage from "./fastImage";
+import FastImage from './fastImage';
 
-import type { ImageStyle } from "react-native";
-
+import type { ImageStyle } from 'react-native';
 
 interface IListItemProps {
     // 是否有左右边距
@@ -35,7 +34,7 @@ interface IListItemProps {
     // height:
     style?: StyleProp<ViewStyle>;
     // 高度类型
-    heightType?: "big" | "small" | "smallest" | "normal" | "none";
+    heightType?: 'big' | 'small' | 'smallest' | 'normal' | 'none';
     children?: ReactNode;
     onPress?: () => void;
     onLongPress?: () => void;
@@ -61,7 +60,7 @@ function ListItem(props: IListItemProps) {
         leftPadding = defaultPadding,
         rightPadding = defaultPadding,
         style,
-        heightType = "normal",
+        heightType = 'normal',
         children,
         onPress,
         onLongPress,
@@ -74,17 +73,18 @@ function ListItem(props: IListItemProps) {
         height: Size[heightType],
     };
 
-    const colors = useColors();
+    const palette = useConceptPalette();
 
     return (
         <TouchableHighlight
             style={styles.container}
             // 整行是按钮的语义：读屏会读出「按钮 + 行内文字」，长按另报
-            accessibilityRole={onPress ? "button" : undefined}
+            accessibilityRole={onPress ? 'button' : undefined}
             accessibilityLabel={accessibilityLabel}
-            underlayColor={colors.listActive}
+            underlayColor={palette.accentSoft}
             onPress={onPress}
-            onLongPress={onLongPress}>
+            onLongPress={onLongPress}
+        >
             <View style={[styles.container, defaultStyle, style]}>
                 {children}
             </View>
@@ -98,7 +98,7 @@ interface IListItemTextProps {
     fontColor?: keyof CustomizedColors;
     fontWeight?: keyof typeof fontWeightConst;
     width?: number;
-    position?: "left" | "right" | "none";
+    position?: 'left' | 'right' | 'none';
     fixedWidth?: boolean;
     containerStyle?: StyleProp<ViewStyle>;
     contentStyle?: StyleProp<TextStyle>;
@@ -111,7 +111,7 @@ function ListItemText(props: IListItemTextProps) {
         fontSize,
         fontWeight,
         fontColor,
-        position = "left",
+        position = 'left',
         fixedWidth,
         width,
         containerStyle,
@@ -120,8 +120,8 @@ function ListItemText(props: IListItemTextProps) {
     } = props;
 
     const defaultStyle: StyleProp<ViewStyle> = {
-        marginRight: position === "left" ? defaultPadding : 0,
-        marginLeft: position === "right" ? defaultPadding : 0,
+        marginRight: position === 'left' ? defaultPadding : 0,
+        marginLeft: position === 'right' ? defaultPadding : 0,
         width: fixedWidth ? width ?? defaultActionWidth : undefined,
         flexBasis: fixedWidth ? width ?? defaultActionWidth : undefined,
     };
@@ -133,7 +133,8 @@ function ListItemText(props: IListItemTextProps) {
                 style={contentStyle}
                 fontWeight={fontWeight}
                 fontColor={fontColor}
-                {...contentProps}>
+                {...contentProps}
+            >
                 {children}
             </ThemeText>
         </View>
@@ -144,7 +145,7 @@ interface IListItemIconProps {
     icon: IIconName;
     iconSize?: number;
     width?: number;
-    position?: "left" | "right" | "none";
+    position?: 'left' | 'right' | 'none';
     fixedWidth?: boolean;
     containerStyle?: StyleProp<ViewStyle>;
     contentStyle?: StyleProp<TextStyle>;
@@ -156,7 +157,7 @@ function ListItemIcon(props: IListItemIconProps) {
     const {
         icon,
         iconSize = iconSizeConst.normal,
-        position = "left",
+        position = 'left',
         fixedWidth,
         width,
         containerStyle,
@@ -165,11 +166,11 @@ function ListItemIcon(props: IListItemIconProps) {
         color,
     } = props;
 
-    const colors = useColors();
+    const palette = useConceptPalette();
 
     const defaultStyle: StyleProp<ViewStyle> = {
-        marginRight: position === "left" ? defaultPadding : 0,
-        marginLeft: position === "right" ? defaultPadding : 0,
+        marginRight: position === 'left' ? defaultPadding : 0,
+        marginLeft: position === 'right' ? defaultPadding : 0,
         width: fixedWidth ? width ?? defaultActionWidth : undefined,
         flexBasis: fixedWidth ? width ?? defaultActionWidth : undefined,
     };
@@ -180,7 +181,7 @@ function ListItemIcon(props: IListItemIconProps) {
                 name={icon}
                 size={iconSize}
                 style={contentStyle}
-                color={color || colors.text}
+                color={color || palette.text}
             />
         </View>
     );
@@ -197,7 +198,7 @@ interface IListItemImageProps {
     fallbackImg?: number;
     imageSize?: number;
     width?: number;
-    position?: "left" | "right";
+    position?: 'left' | 'right';
     fixedWidth?: boolean;
     containerStyle?: StyleProp<ViewStyle>;
     contentStyle?: StyleProp<ImageStyle>;
@@ -208,7 +209,7 @@ function ListItemImage(props: IListItemImageProps) {
     const {
         uri,
         fallbackImg,
-        position = "left",
+        position = 'left',
         fixedWidth,
         width,
         containerStyle,
@@ -219,8 +220,8 @@ function ListItemImage(props: IListItemImageProps) {
     const palette = useConceptPalette();
 
     const defaultStyle: StyleProp<ViewStyle> = {
-        marginRight: position === "left" ? defaultPadding : 0,
-        marginLeft: position === "right" ? defaultPadding : 0,
+        marginRight: position === 'left' ? defaultPadding : 0,
+        marginLeft: position === 'right' ? defaultPadding : 0,
         width: fixedWidth ? width ?? defaultActionWidth : undefined,
         flexBasis: fixedWidth ? width ?? defaultActionWidth : undefined,
     };
@@ -263,19 +264,20 @@ function Content(props: IContentProps) {
     let realTitle;
     let realDescription;
 
-    if (typeof title === "string" || typeof title === "number") {
+    if (typeof title === 'string' || typeof title === 'number') {
         realTitle = <ThemeText numberOfLines={1}>{title}</ThemeText>;
     } else {
         realTitle = title;
     }
 
-    if (typeof description === "string" || typeof description === "number") {
+    if (typeof description === 'string' || typeof description === 'number') {
         realDescription = (
             <ThemeText
                 numberOfLines={1}
                 fontSize="description"
                 fontColor="textSecondary"
-                style={styles.contentDesc}>
+                style={styles.contentDesc}
+            >
                 {description}
             </ThemeText>
         );
@@ -297,12 +299,14 @@ export function ListItemHeader(props: { children?: ReactNode }) {
         <ListItem
             withHorizontalPadding
             heightType="smallest"
-            style={styles.listItemHeader}>
-            {typeof children === "string" ? (
+            style={styles.listItemHeader}
+        >
+            {typeof children === 'string' ? (
                 <ThemeText
                     fontSize="subTitle"
                     fontColor="textSecondary"
-                    fontWeight="bold">
+                    fontWeight="bold"
+                >
                     {children}
                 </ThemeText>
             ) : (
@@ -314,46 +318,46 @@ export function ListItemHeader(props: { children?: ReactNode }) {
 
 const styles = responsiveStyles(() =>
     StyleSheet.create({
-    /** listitem */
-    container: {
-        width: "100%",
-        flexDirection: "row",
-        alignItems: "center",
-    },
-    /** left */
-    actionBase: {
-        height: "100%",
-        flexShrink: 0,
-        flexGrow: 0,
-        flexBasis: 0,
-        flexDirection: "row",
-        justifyContent: "center",
-        alignItems: "center",
-    },
+        /** listitem */
+        container: {
+            width: '100%',
+            flexDirection: 'row',
+            alignItems: 'center',
+        },
+        /** left */
+        actionBase: {
+            height: '100%',
+            flexShrink: 0,
+            flexGrow: 0,
+            flexBasis: 0,
+            flexDirection: 'row',
+            justifyContent: 'center',
+            alignItems: 'center',
+        },
 
-    leftImage: {
-        width: rpx(80),
-        height: rpx(80),
-        borderRadius: rpx(16),
-    },
-    imageMask: {
-        position: "absolute",
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: "#00000022",
-    },
-    itemContentContainer: {
-        flex: 1,
-        height: "100%",
-        justifyContent: "center",
-    },
-    contentDesc: {
-        marginTop: rpx(16),
-    },
+        leftImage: {
+            width: rpx(80),
+            height: rpx(80),
+            borderRadius: rpx(16),
+        },
+        imageMask: {
+            position: 'absolute',
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: '#00000022',
+        },
+        itemContentContainer: {
+            flex: 1,
+            height: '100%',
+            justifyContent: 'center',
+        },
+        contentDesc: {
+            marginTop: rpx(16),
+        },
 
-    listItemHeader: {
-        marginTop: rpx(20),
-    },
+        listItemHeader: {
+            marginTop: rpx(20),
+        },
     }),
 );
 

@@ -6,6 +6,184 @@
 
 ## [Unreleased]
 
+## [0.1.57] - 2026-12-19
+
+### 优化
+- 设置页字号档位 chip 取色收口：激活态原本硬编码暖阳橙（边框 / 底 / 文字），暗色下不翻转；现统一走概念 palette——边框 `divider`、激活底 `accentSoft`、边框 `accent`、文字 `accentDeep`，亮 / 暗主题跟随概念板，清除静态裸橙。
+
+## [0.1.56] - 2026-12-19
+
+### 优化
+- 迁移层裸色收口：Tip 气泡被内联背景覆盖的死黑底移除；错误边界堆栈容器底由裸灰蒙层改走概念板 `surfaceMuted`；歌词拖拽时间浮层底由白透蒙层改走前景 `usePlayerForeground().glassBg`，亮色/暗色跟随前景体系。
+
+## [0.1.55] - 2026-12-18
+
+### 优化
+- 方案 A 第四批：播放器周边 / 设置 / 错误边界取色迁移。底部播放器条、歌曲信息、歌单列表、歌词条目与操作栏、歌单编辑、插件项 / 插件排序 / 主题卡、错误边界页由旧 `useColors` 迁到概念 palette；歌词高亮 / 激活态改走播放器前景 `usePlayerForeground` 的强调色，与播放页前景体系一致。
+- 注：`components/ui/*` 走独立 `@/design` token 体系（colorScheme atom），与本次 `@ft/hooks/useColors`（theme atom）双轨不同源，留作后续独立议题；取色钩子定义层 `hooks/useColors` / `useTextColor` / `theme` 与主题底色源 `pageBackground` 保留。
+
+## [0.1.54] - 2026-12-18
+
+### 优化
+- 方案 A 第三批：弹窗面板取色迁移。`ft/components/dialogs/*`（底部弹窗基座、单选、定时关闭、订阅源）与 `ft/components/panels/types/*`（关联歌词、桌面歌词样式、歌单信息编辑、音质、歌单列表、歌词搜索、字号、歌词偏移）由旧 `useColors` 迁到概念 palette，旧色键按固化映射表落到概念语义位；运行时旧取色清零。
+
+## [0.1.53] - 2026-12-18
+
+### 优化
+- 方案 A 第二批：基础组件库 `ft/base/*` 取色迁移。`button` / `chip` / `divider` / `fab` / `iconButton` / `iconTextButton` / `input` / `listFooter` / `loading` / `switch` / `tag` / `tip` / `toast` / `typeTag` 等消费组件由旧 `useColors` 迁到概念 palette，旧色键按固化映射表落到概念语义位；`textButton` / `listItem` / `themeText` 仅保留 `CustomizedColors` 类型重导出，运行时旧取色清零。`pageBackground` 属主题底色来源层，暂保留旧取色归后续批次。
+
+## [0.1.52] - 2026-12-18
+
+### 优化
+- 共享壳取色双轨收口（方案 A，字体封装保留）：概念板固化旧主题色键 → 概念语义位映射表（`mapLegacyColor`）；`ThemeText` 内部取色改走概念板，`ListItem` 按压底 / 图标色由旧 `useColors` 迁到概念 palette；`mediaItem` / `MusicSheetPage` 链路运行时旧取色清零。未映射旧键回退主文字色，避免裸色悬空。
+
+## [0.1.51] - 2026-12-18
+
+### 变更
+- 取消歌手性别 / 团体分类：详情头部移除男 / 女 / 个人 / 组合标签，协议 `gender` / `type` 字段与三语文案（tagMale/tagFemale/tagSolo/tagGroup）一并移除；仅保留上游下发的地区标签，缺省不渲染。
+
+## [0.1.50] - 2026-12-18
+
+### 优化
+- 评论项组件取色收口到概念 palette：点赞图标由旧 `useColors().textSecondary` 改 `palette.textSecondary`，与评论页主体取色体系一致。
+
+## [0.1.49] - 2026-12-18
+
+### 新增
+- 歌手详情新增「写真」Tab：复用跨插件写真聚合层两列竖图展示，空态 / 失败重试复用 ListEmpty；头部补地区 / 性别 / 团体元信息标签，上游缺省不渲染。
+- 写真封面点击唤起现成 ImageViewer 面板，支持大图查看与保存到相册。
+
+### 优化
+- 详情壳取色双轨收口：歌手详情头部、搜索页导航栏 / 历史面板 / 结果面板 TabBar 由旧 `useColors` 迁到概念 `useConceptPalette`，消除同屏两套主色。
+- MV 沉浸页裸值归集到概念沉浸令牌：新增恒定深色沉浸固定色组（背景 / 文字 / 蒙层 / 轨道 / 投影 / 暖灰副标），移除散落的 `#FFFFFF` / `rgba(0,0,0,*)` / `rgba(255,255,255,*)`，观感不变。
+- 评论项组件取色收口到概念 palette：点赞图标由旧 `useColors().textSecondary` 改 `palette.textSecondary`，与评论页主体取色体系一致。
+
+## [0.1.48] - 2026-12-18
+
+### 修复
+- 发现页一级板块左右边距统一为 32rpx（横轨 / 榜单 / 两墙 / 长条列表对齐同一基线），长条歌曲行行内留白与榜单行对齐。
+- 封面角标与骨架色收口到概念 Token：新增 `badgeBg` / `badgeText` 角色，移除角标裸 `#FFFFFF` / 黑半透；骨架块改 `palette.skeleton`，暗色自动跟随。
+- MV 墙跨源去重键改用 `source@id`（`mvKey`），修复同 id 跨源 React key 冲突导致的列表复用错乱。
+- 为你推荐接入发现页内存快照 + 磁盘 envelope 缓存口径，冷启动先出上次结果，不再每次进页重拉；并纳入预热清单。
+- 空列表时播放全部 / 加入歌单 / 批量编辑按钮禁用置灰，避免传空数组。
+- 评论页选中标签文字改 `onAccent`，修正橙底白字对比不足。
+
+### 优化
+- 换一批按钮支持 loading / 禁用态：加载中置灰不可点，防止连点重复打源（歌手墙 / MV 墙 / 为你推荐）。
+- 骨架屏按板块真实版式分四种：横轨卡、长条歌曲行、歌手圆形头像网格、MV 16:9 封面网格，不再用同一横轨骨架硬顶。
+- 新碟列表封面占位底改 `surfaceMuted`；专辑横轨卡补歌手副标。
+- 播放全部按钮旧主题色残留收口到概念 palette，消除同屏双轨取色。
+- 歌曲菜单按功能分组（关联内容 / 队列与歌单 / 下载 / 分享 / 歌词 / 播放设置 / 缓存），空分组自动隐藏；分组标题三语补齐。
+
+## [0.1.47] - 2026-12-18
+
+### 优化
+- 歌手墙 / MV 墙并发聚合：插件遍历由串行改为并发（并发度 2），单源短超时 4s 先到先用、失败隔离；歌手回退关键词由整池串行改为限量 6 个并发搜索，消除慢源拖慢整墙的链路。
+- 两墙候选池短期内存缓存：换一批先复用池内洗牌/翻页，不重复打源；池内未展示条目低于阈值（歌手 8 / MV 6）或缓存过期（5 分钟）再后台补拉，在途去重、失败保留旧池兜底。
+
+## [0.1.46] - 2026-12-18
+
+### 新增
+- 发现页按手绘线框重建分层装配：问候/天气/语录横幅、今日精选 + 最新专辑双大卡、免费听、排行榜、歌手墙、歌单横轨、MV 墙、为你推荐；板块按插件能力动态判定显隐。
+- 天气链路：懒加载定位权限 + 免 key 免登录逆地理回填城市名，Open-Meteo 取天气；授权失败/异常/超时回退默认重庆；按本地时段五档 × 天气八档匹配问候语与语录，日期种子稳定抽条。
+- 今日精选：多榜单聚合去重、洗牌后截 30，冷门小众曲目穿插；为你推荐：歌手画像加权排序，未听过曲目按约 1/3 穿插；免费听：剔除付费、30 秒试听、需登录条目。
+- 歌手墙 / MV 墙：跨音源聚合混合出一批（不再单源胜出）；跨批次强去重——未见过的优先展示，已展示的不混入本批，候选全见过才回退全量防空墙；整墙刷新重置、换一批累积。歌手条目挂来源 `sourceHash`，详情优先按条目 platform/sourceHash 反查插件、回退路由 pluginHash。
+- 协议扩展并在门面（types/methods/normalizer/sandbox）同步：`getArtistList`、`getMvList`、`getNewAlbums`、`getMusicMVs`、`getVideoUrl`、`getArtistWorks`、`getArtistImages`；歌手条目回写 region（华语/欧美/韩国/日本）。
+
+### 修复
+- 专辑板块显隐判定改为认 `getAlbumInfo` 或 `getNewAlbums`，避免只提供新碟方法的音源被整块隐藏。
+- 歌手墙插件筛选由「仅 search 能力」改为全量启用插件、门面内判断 `getArtistList`/`search`，只实现歌手榜的音源不再被 search 筛选排除。
+- MV 去重键改为「来源 @ id」前缀，跨源同 id 不再误判为重复；组件已展示集合与 pure 层键口径统一。
+- 收口发现页过时结构注释与下拉板块计数闸门；各板块空态/超时/骨架屏兜底复核齐全。
+
+### 音源配合
+- 网易分包：接入歌手榜（/api/toplist/artist）、全站 MV 流（/api/mv/all）、MV 详情取链（brs 码率选链）、新碟速递、歌手作品/写真，歌手条目回写 region；版本 1.1.8，manifest 哈希对账更新。
+- QQ 分包：接入歌手列表（v8.fcg channel=singer）、歌手作品（歌曲/专辑流）、新碟速递、歌手写真；GET musicu 链路兜底。
+
+### 测试
+- 补齐天气归类、今日精选去重洗牌、为你推荐画像/分流、免费听过滤、歌手/MV 墙挑批去重、逆地理回填等 pure/单测；全量 tsc 0 错、依赖分层无违规、115 套件 2124 测试通过。
+
+## [0.1.45] - 2026-12-18
+
+### 修复
+- 代码质量收口：修正测试文件 import/order 分组；移除 geolocation 未触发的 eslint-disable 注释；MV 墙网格宽度由内联样式改为预定义样式条件切换，消除 inline-style warning。
+
+## [0.1.44] - 2026-12-18
+
+### 新增
+- 歌手墙 / MV 墙跨批次去重：pure 层挑批函数新增 `excludeKeys`（已展示键优先排除，候选全见过回退全量避免空墙）；门面 `loadArtistBatch` / `loadMvBatch` 透传已展示集合；组件维护 `seen` 集合，整墙刷新重置、换一批累积，换一批不再重复上一批已展示的卡片。补 pure 单测各 2 例。
+
+## [0.1.43] - 2026-12-18
+
+### 新增
+- 逆地理编码回填城市名：新建 `infra/reverseGeocode.ts`（BigDataCloud 免 key 免登录端点，city→locality→principalSubdivision 逐级取值；超时 / 异常 / 空响应 / 非 200 一律返空串，不抛错）；`weather` 授权定位后经逆地理回填城市名，拒权 / 无能力 / 逆地理失败回退默认城市。补端口单测 6 例。
+
+### 已知局限
+- 逆地理端点偶发空响应 / 限流，已容错回退默认城市；云主机无法验证真机定位与逆地理可达性，待回归。
+
+## [0.1.42] - 2026-12-18
+
+### 新增
+- 天气城市定位接入定位端口：`permission.ts` 补定位 check/request（`ACCESS_COARSE_LOCATION`）；新建 `infra/geolocation.ts` 懒加载 `expo-location`，授权后取坐标，拒权 / 无能力 / 缺模块时降级并兜底重庆；`weather.resolveLocation` 改调该端口。
+- AndroidManifest 补 `ACCESS_COARSE_LOCATION` / `ACCESS_FINE_LOCATION`；package.json 声明 `expo-location ~58.0.23`（真机 `expo install` 落地，云主机无法 install，lock 待真机补）。
+
+### 已知局限
+- `expo-location` 为原生模块，代码层无法验证真机定位效果，待回归。
+
+### 音源配合（sources 分支，未推送）
+- QQ 分包（xf-qq 1.1.3）：补歌手作品（歌曲 `musichall.song_list_server` / 专辑 `fcg_v8_singer_album`）、新碟流（`music.web_album_library`）；写真接口受 500003 风控，暂返头像兜底；歌手条目补 `rawMid`。
+- 网易云分包（xf-netease 1.1.7）：MV 直链改走 `/api/mv/detail` 的 `brs`（`/api/mv/url` 404），补 `getMusicMVs` 歌曲反查与 `getVideoUrl` 配对。
+- 校验器白名单补 `getArtistImages`；manifest 三包哈希 / size 重算一致。
+
+## [0.1.41] - 2026-12-18
+
+### 新增
+- 新碟板块接入独立新碟方法 `getNewAlbums`：聚合层优先调用，无该能力时回退榜单分组找「新碟/新专辑」，修只装分包时最新专辑板块空。
+
+### 音源配合（sources 分支）
+- 网易云分包新增 `getNewAlbums`（`/api/discovery/newAlbum`，分页新碟流）；原歌单标签 `__new` 路线复用该方法。校验器白名单补 `getNewAlbums`；manifest 升版 1.1.5，哈希重算一致。
+
+### 备注
+- QQ 新碟流端点沙箱未探通，待真机抓包；本期回退榜单分组路线。
+
+## [0.1.40] - 2026-12-18
+
+### 音源配合（sources 分支）
+- QQ 音乐分包新增歌手榜 `getArtistList`（`v8.fcg?channel=singer`）；歌手封面走 T001 前缀（T002 为专辑封面，对歌手 mid 返 404）；地区/性别/团体编码一期未下发，留空。
+- 沙箱探测白名单补 `getMvList` / `getArtistList`，确保两个扩展方法进入 `supportedMethods`。
+
+### 备注
+- QQ 包暂未挂歌手详情（`getArtistWorks` / `getArtistImages`），歌手墙先出列表卡片，详情待后续补。
+
+## [0.1.39] - 2026-12-18
+
+### 新增
+- 歌手墙 / MV 墙聚合层优先调用插件热门榜/全站流方法：`getArtistList`（歌手榜）、`getMvList`（MV 流）；无该能力时回退一期关键词池搜索 / 种子反查路线。
+- 能力判定放宽：歌手墙支持 `getArtistList` 或 `search`；MV 墙支持 `getMvList` 或 `getMusicMVs` + `getVideoUrl`。
+
+### 音源配合（sources 分支）
+- 网易云分包新增歌手榜 `getArtistList`（`/api/toplist/artist`，地区映射华语/欧美/韩国/日本）与全站 MV 流 `getMvList`（`/api/mv/all`，关键词搜索受风控限制时回退热门流）；歌手归一补齐 `name/avatar/worksNum/fans/description` 协议字段。
+- 校验器方法白名单补 `getMvList` / `getArtistList`；manifest 重算哈希并升版至 1.1.4。
+
+### 备注
+- 网易云 MV 播放直链接口（`/api/mv/url`）当前 404，`getVideoUrl` 暂未挂；本包 MV 列表只出卡片，点播放的直链待接口恢复后补。
+
+## [0.1.38] - 2026-12-18
+
+### 新增
+- 发现页按分层混排重建：问候+天气+语录横幅、今日精选、最新专辑、免费听、排行榜、歌手墙、MV 墙、歌单横轨、为你推荐（长条列表 + 换一批）。
+- 天气层走 Open-Meteo 免登录接口，按时段与天气生成问候语与语录；定位拒权或请求失败时默认重庆，回退缓存后再兜底。
+- 聚合层：今日精选（榜单/歌单抽歌、去重洗牌凑 30 首，穿插小众冷门）；为你推荐（按听歌习惯打分，三成小众曲目穿插）；免费听（付费/试听/登录曲剔除）；歌手墙 / MV 墙（关键词池轮换 + 换一批随机出新）。
+
+### 音源配合（sources 分支）
+- 酷狗条目归一付费标记 `payType`（`privilegeType`：1 免费 / 2 会员 / 0 无法播放，缺省按免费交播放探测）。
+- 网易云条目层下发试听片段标记 `trial` / `trialSeconds`（`freeTrialInfo`，与播放层口径一致）。
+- 酷狗 `searchMv` 挂为协议 `getMvList(page, keyword?)`，缺省关键词走内置热门词池轮换；manifest 重算哈希并升版。
+- 歌手条目身份对齐：酷狗 `toArtist` 补 `platform`（与网易/QQ 及 main `MediaBase` 契约一致）；歌手墙聚合层兜底回填 `platform`。
+
+### 清理
+- 移除孤儿：曲风盲盒组件与其工具、旧 MV 横轨；同步删除未用 i18n 键与缓存类型。
+
 ## [0.1.37] - 2026-12-18
 
 ### 修复

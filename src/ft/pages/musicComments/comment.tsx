@@ -1,7 +1,7 @@
 import FastImage from '@ft/base/fastImage';
 import Icon from '@ft/base/icon';
 import ThemeText from '@ft/base/themeText';
-import useColors from '@ft/hooks/useColors';
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
 import { fontSizeConst } from '@ft/tokens/uiConst';
 import rpx, { responsiveStyles } from '@ft/utils/rpx';
 import dayjs from 'dayjs';
@@ -18,7 +18,7 @@ export default function Comment(props: ICommentProps) {
     const { comment } = props;
 
     const hasFooter = comment.like || comment.createdAt || comment.location;
-    const colors = useColors();
+    const palette = useConceptPalette();
 
     return (
         <View style={styles.container}>
@@ -51,7 +51,7 @@ export default function Comment(props: ICommentProps) {
                             <Icon
                                 name="hand-thumb-up"
                                 size={fontSizeConst.content}
-                                color={colors.textSecondary}
+                                color={palette.textSecondary}
                             />
                             <ThemeText
                                 fontSize="description"

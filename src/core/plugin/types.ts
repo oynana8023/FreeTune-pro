@@ -110,6 +110,7 @@ export interface PluginMethods {
         item: AlbumItemBase,
         page: number,
     ): Promise<AlbumInfoResult | null>;
+    getNewAlbums?(page: number): Promise<unknown>;
     getArtistWorks<T extends ArtistMediaType>(
         item: ArtistItem,
         page: number,
@@ -142,6 +143,11 @@ export interface PluginMethods {
     getMusicMVs?(item: unknown, page?: number): Promise<unknown>;
     getVideoUrl?(item: unknown, quality?: string): Promise<unknown>;
     getArtistImages?(item: unknown, page?: number): Promise<unknown>;
+    getMvList?(page: number, keyword?: string): Promise<unknown>;
+    getArtistList?(
+        page: number,
+        options?: Record<string, unknown>,
+    ): Promise<unknown>;
 }
 
 /**
@@ -158,6 +164,12 @@ export interface PluginExtensions {
     getMusicMVs(item: unknown, page?: number): Promise<unknown>;
     getVideoUrl(item: unknown, quality?: string): Promise<unknown>;
     getArtistImages(item: unknown, page?: number): Promise<unknown>;
+    getMvList(page: number, keyword?: string): Promise<unknown>;
+    getArtistList(
+        page: number,
+        options?: Record<string, unknown>,
+    ): Promise<unknown>;
+    getNewAlbums(page: number): Promise<unknown>;
     getAuthStatus(): Promise<IPluginAuthStatus | null>;
     loginQrCreate(): Promise<IPluginQrTicket | null>;
     loginQrPoll(key: string): Promise<IPluginQrPoll | null>;

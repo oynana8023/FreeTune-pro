@@ -1,10 +1,9 @@
-import Text from "@ft/base/appText";
-import useColors from "@ft/hooks/useColors";
-import usePlayerForeground from "@ft/pages/musicDetail/hooks/usePlayerForeground";
-import { fontSizeConst } from "@ft/tokens/uiConst";
-import rpx, { responsiveStyles } from "@ft/utils/rpx";
-import React, { memo } from "react";
-import { StyleSheet } from "react-native";
+import Text from '@ft/base/appText';
+import usePlayerForeground from '@ft/pages/musicDetail/hooks/usePlayerForeground';
+import { fontSizeConst } from '@ft/tokens/uiConst';
+import rpx, { responsiveStyles } from '@ft/utils/rpx';
+import React, { memo } from 'react';
+import { StyleSheet } from 'react-native';
 
 interface ILyricItemComponentProps {
     // 行号
@@ -27,7 +26,6 @@ function LyricItemComponentInner(props: ILyricItemComponentProps) {
     const { light, highlight, text, onLayout, index, fontSize, dimOpacity } =
         props;
 
-    const colors = useColors();
     const fg = usePlayerForeground();
 
     return (
@@ -46,14 +44,15 @@ function LyricItemComponentInner(props: ILyricItemComponentProps) {
                 },
                 highlight
                     ? [
-                        lyricStyles.highlightItem,
-                        {
-                            color: colors.primary,
-                        },
-                    ]
+                          lyricStyles.highlightItem,
+                          {
+                              color: fg.accent,
+                          },
+                      ]
                     : null,
                 light ? lyricStyles.draggingItem : null,
-            ]}>
+            ]}
+        >
             {text}
         </Text>
     );
@@ -74,19 +73,19 @@ export default LyricItemComponent;
 
 const lyricStyles = responsiveStyles(() =>
     StyleSheet.create({
-    highlightItem: {
-        opacity: 1,
-    },
-    item: {
-        opacity: 0.6,
-        paddingHorizontal: rpx(64),
-        paddingVertical: rpx(24),
-        width: "100%",
-        textAlign: "center",
-        textAlignVertical: "center",
-    },
-    draggingItem: {
-        opacity: 0.9,
-    },
+        highlightItem: {
+            opacity: 1,
+        },
+        item: {
+            opacity: 0.6,
+            paddingHorizontal: rpx(64),
+            paddingVertical: rpx(24),
+            width: '100%',
+            textAlign: 'center',
+            textAlignVertical: 'center',
+        },
+        draggingItem: {
+            opacity: 0.9,
+        },
     }),
 );

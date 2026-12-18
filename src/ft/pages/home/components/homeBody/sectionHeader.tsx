@@ -1,9 +1,8 @@
-import Text from "@ft/base/appText";
-import { useConceptPalette } from "@ft/tokens/conceptTokens";
-import rpx, { responsiveStyles } from "@ft/utils/rpx";
-import React from "react";
-import { Pressable, StyleSheet, View } from "react-native";
-
+import Text from '@ft/base/appText';
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
+import rpx, { responsiveStyles } from '@ft/utils/rpx';
+import React from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 interface IProps {
     title: string;
@@ -12,6 +11,8 @@ interface IProps {
     /** 右侧动作文案，传入才显示，例如「全部」 */
     actionText?: string;
     onAction?: () => void;
+    /** 换一批/加载中：禁用按钮并置灰，避免连点重复打源 */
+    loading?: boolean;
 }
 
 /**
@@ -21,7 +22,7 @@ interface IProps {
  * 因此单独抽一个。文字颜色全部走 conceptTokens，换肤时只需改 token。
  */
 export default function SectionHeader(props: IProps) {
-    const { title, subtitle, actionText, onAction } = props;
+    const { title, subtitle, actionText, onAction, loading } = props;
     const palette = useConceptPalette();
 
     return (
@@ -29,7 +30,8 @@ export default function SectionHeader(props: IProps) {
             <View style={styles.titleGroup}>
                 <Text
                     accessibilityRole="header"
-                    style={[styles.title, { color: palette.text }]}>
+                    style={[styles.title, { color: palette.text }]}
+                >
                     {title}
                 </Text>
                 {subtitle ? (
@@ -37,7 +39,8 @@ export default function SectionHeader(props: IProps) {
                         style={[
                             styles.subtitle,
                             { color: palette.textTertiary },
-                        ]}>
+                        ]}
+                    >
                         {subtitle}
                     </Text>
                 ) : null}
@@ -46,17 +49,21 @@ export default function SectionHeader(props: IProps) {
                 <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={actionText}
+                    accessibilityState={{ disabled: loading }}
+                    disabled={loading}
                     hitSlop={rpx(16)}
                     onPress={onAction}
                     style={({ pressed }) => [
                         styles.action,
-                        { opacity: pressed ? 0.6 : 1 },
-                    ]}>
+                        { opacity: loading ? 0.4 : pressed ? 0.6 : 1 },
+                    ]}
+                >
                     <Text
                         style={[
                             styles.actionText,
                             { color: palette.textSecondary },
-                        ]}>
+                        ]}
+                    >
                         {actionText}
                     </Text>
                 </Pressable>
@@ -67,33 +74,33 @@ export default function SectionHeader(props: IProps) {
 
 const styles = responsiveStyles(() =>
     StyleSheet.create({
-    wrapper: {
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        marginBottom: rpx(18),
-    },
-    titleGroup: {
-        flexDirection: "row",
-        alignItems: "baseline",
-        flexShrink: 1,
-    },
-    title: {
-        fontSize: rpx(34),
-        fontWeight: "700",
-        letterSpacing: rpx(0.5),
-    },
-    subtitle: {
-        fontSize: rpx(22),
-        marginLeft: rpx(12),
-    },
-    action: {
-        flexDirection: "row",
-        alignItems: "center",
-        paddingLeft: rpx(16),
-    },
-    actionText: {
-        fontSize: rpx(24),
-    },
+        wrapper: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: rpx(18),
+        },
+        titleGroup: {
+            flexDirection: 'row',
+            alignItems: 'baseline',
+            flexShrink: 1,
+        },
+        title: {
+            fontSize: rpx(34),
+            fontWeight: '700',
+            letterSpacing: rpx(0.5),
+        },
+        subtitle: {
+            fontSize: rpx(22),
+            marginLeft: rpx(12),
+        },
+        action: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingLeft: rpx(16),
+        },
+        actionText: {
+            fontSize: rpx(24),
+        },
     }),
 );

@@ -1,9 +1,9 @@
-import IconButton from "@ft/base/iconButton";
-import ThemeText from "@ft/base/themeText";
-import useColors from "@ft/hooks/useColors";
-import rpx, { responsiveStyles } from "@ft/utils/rpx";
-import React, { ReactNode } from "react";
-import { Pressable, StyleProp, StyleSheet, ViewStyle } from "react-native";
+import IconButton from '@ft/base/iconButton';
+import ThemeText from '@ft/base/themeText';
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
+import rpx, { responsiveStyles } from '@ft/utils/rpx';
+import React, { ReactNode } from 'react';
+import { Pressable, StyleProp, StyleSheet, ViewStyle } from 'react-native';
 
 interface IChipProps {
     containerStyle?: StyleProp<ViewStyle>;
@@ -13,19 +13,21 @@ interface IChipProps {
 }
 export default function Chip(props: IChipProps) {
     const { containerStyle, children, onPress, onClose } = props;
-    const colors = useColors();
+    const palette = useConceptPalette();
 
     return (
-        <Pressable hitSlop={8}
+        <Pressable
+            hitSlop={8}
             onPress={onPress}
             style={[
                 styles.container,
                 {
-                    backgroundColor: colors.placeholder,
+                    backgroundColor: palette.surfaceMuted,
                 },
                 containerStyle,
-            ]}>
-            {typeof children === "string" ? (
+            ]}
+        >
+            {typeof children === 'string' ? (
                 <ThemeText fontSize="subTitle" numberOfLines={1}>
                     {children}
                 </ThemeText>
@@ -44,16 +46,16 @@ export default function Chip(props: IChipProps) {
 
 const styles = responsiveStyles(() =>
     StyleSheet.create({
-    container: {
-        height: rpx(56),
-        paddingHorizontal: rpx(18),
-        borderRadius: rpx(28),
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "center",
-    },
-    icon: {
-        marginLeft: rpx(8),
-    },
+        container: {
+            height: rpx(56),
+            paddingHorizontal: rpx(18),
+            borderRadius: rpx(28),
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+        },
+        icon: {
+            marginLeft: rpx(8),
+        },
     }),
 );

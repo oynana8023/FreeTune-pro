@@ -1,6 +1,5 @@
 import Input from '@ft/base/input';
 import ThemeText from '@ft/base/themeText';
-import useColors from '@ft/hooks/useColors';
 import { useI18N } from '@ft/i18n';
 import { useConceptPalette } from '@ft/tokens/conceptTokens';
 import rpx, { responsiveStyles } from '@ft/utils/rpx';
@@ -33,7 +32,6 @@ export default function SubscribePluginDialog(
     const [name, setName] = useState(subscribeItem?.name ?? '');
     const [url, setUrl] = useState(subscribeItem?.url ?? '');
 
-    const colors = useColors();
     const palette = useConceptPalette();
     const { t } = useI18N();
 
@@ -44,7 +42,7 @@ export default function SubscribePluginDialog(
     };
 
     const containerStyles = {
-        backgroundColor: colors.backdrop,
+        backgroundColor: palette.surfacePanel,
     };
 
     return (

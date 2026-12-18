@@ -36,18 +36,24 @@ import { ScrollView } from 'react-native-gesture-handler';
 import PluginManager, { useSortedPlugins } from '@/compat/pluginManager';
 
 import AlbumSection from './albumSection';
+import ArtistWallSection from './artistWallSection';
 import { CardRail, SheetCard } from './cardRail';
 import FeaturedRanks, { isFeaturedRankTitle } from './featuredRanks';
-import GenreBlindBoxCard from './genreBlindBox';
-import MvSection from './mvSection';
+import FeaturedSection from './featuredSection';
+import ForYouSection from './forYouSection';
+import FreeSection from './freeSection';
+import MvWallSection from './mvWallSection';
 import SectionHeader from './sectionHeader';
 import SectionSkeleton from './sectionSkeleton';
 
 /** 单个插件请求的超时上限，防止 hang 住导致刷新永不结束 */
 const REQ_TIMEOUT = 6000;
 
-/** 下拉刷新需要等待的板块数量（Banner / 推荐歌单 / 排行榜） */
-const SECTION_COUNT = 5;
+/**
+ * 下拉转圈的初始板块计数闸门：各板块结束（含失败）回调递减到 0 即停转圈；
+ * 板块按能力条件渲染，实际回调数可能与此值不同，另有 12s 总闸门兜底，绝不一直转。
+ */
+const SECTION_COUNT = 8;
 
 type SectionRefreshProps = {
     /** 递增令牌，变化时强制该板块重新拉数据 */
@@ -59,14 +65,13 @@ type SectionRefreshProps = {
 /**
  * 首页主体（发现页）
  *
- * 结构：曲风盲盒·随机心动（全音源通用，点封面换一批、点卡片播放）→
- * 宝藏歌单·为你推荐（横向歌单卡，右上「全部」进推荐歌单页）→
- * 音乐排行·独属于你（横向榜单卡，与歌单排版对齐，封面优先榜单 logo、
- * 缺失/默认图时回退榜单第一首歌封面；右上「全部」进排行榜页）。
+ * 分层结构（按插件能力动态显隐）：
+ * 双大卡「今日精选 ｜ 最新专辑」→ 免费听 → 排行榜 → 歌手墙 → 歌单横轨 → MV 墙 → 为你推荐；
+ * 问候/天气/语录横幅由 NavBar 渲染在顶栏。
  *
  * 启动：各板块先读上次缓存秒出，再按新鲜度决定是否后台静默刷新，
  * 避免冷启动时全屏等待网络。
- * 下拉刷新：三个板块同时强制拉取新数据并覆盖缓存。
+ * 下拉刷新：各板块同时强制拉取新数据并覆盖缓存；单板块 6s 超时，12s 总闸门兜底，绝不一直转。
  */
 export default function HomeBody() {
     const { t } = useI18N();
@@ -84,8 +89,12 @@ export default function HomeBody() {
     const showTop = can('getTopLists') && can('getTopListDetail');
     const showSheets =
         can('getRecommendSheetTags') || can('getRecommendPlaylistTags');
-    const showMv = can('getTopLists');
-    const showAlbum = can('getAlbumInfo');
+    const showAlbum = can('getAlbumInfo') || can('getNewAlbums');
+    // 歌手墙：优先歌手榜 getArtistList，无该能力回退 search(type=artist) 关键词池
+    const showArtist = can('getArtistList') || can('search');
+    // MV 墙：优先全站 MV 流 getMvList；否则需同时具备反查 MV 与取播放链能力
+    const showMv =
+        can('getMvList') || (can('getMusicMVs') && can('getVideoUrl'));
     const breakpoint = useBreakpoint();
     const isWide = breakpoint !== 'compact';
     const palette = useConceptPalette();
@@ -206,14 +215,9 @@ export default function HomeBody() {
             contentContainerStyle={styles.scrollContent}
         >
             <View style={[styles.inner, isWide ? styles.innerWide : null]}>
+                {/* 双大卡：今日精选 ｜ 最新专辑 */}
                 {showTop ? (
-                    <GenreBlindBoxCard
-                        refreshToken={refreshToken}
-                        onRefreshDone={onSectionDone}
-                    />
-                ) : null}
-                {showMv ? (
-                    <MvSection
+                    <FeaturedSection
                         refreshToken={refreshToken}
                         onRefreshDone={onSectionDone}
                     />
@@ -224,14 +228,40 @@ export default function HomeBody() {
                         onRefreshDone={onSectionDone}
                     />
                 ) : null}
-                {showSheets ? (
-                    <SheetsSection
+                {/* 四入口板块：免费听 ｜ 排行榜 ｜ 歌手墙 ｜ MV 墙 */}
+                {showTop ? (
+                    <FreeSection
                         refreshToken={refreshToken}
                         onRefreshDone={onSectionDone}
                     />
                 ) : null}
                 {showTop ? (
                     <TopListSection
+                        refreshToken={refreshToken}
+                        onRefreshDone={onSectionDone}
+                    />
+                ) : null}
+                {showArtist ? (
+                    <ArtistWallSection
+                        refreshToken={refreshToken}
+                        onRefreshDone={onSectionDone}
+                    />
+                ) : null}
+                {showSheets ? (
+                    <SheetsSection
+                        refreshToken={refreshToken}
+                        onRefreshDone={onSectionDone}
+                    />
+                ) : null}
+                {showMv ? (
+                    <MvWallSection
+                        refreshToken={refreshToken}
+                        onRefreshDone={onSectionDone}
+                    />
+                ) : null}
+                {/* 为你推荐：长条列表 + 换一批 */}
+                {showTop ? (
+                    <ForYouSection
                         refreshToken={refreshToken}
                         onRefreshDone={onSectionDone}
                     />

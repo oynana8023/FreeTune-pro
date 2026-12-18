@@ -99,6 +99,7 @@ export interface ILanguageData {
     'common.clear': string; // 清除
     'common.singleMusic': string; // 单曲
     'common.album': string; // 专辑
+    'common.photo': string; // 写真
     'common.artist': string; // 艺术家
     'common.sheet': string; // 歌单
     'common.done': string; // 完成
@@ -658,6 +659,13 @@ export interface ILanguageData {
     'panel.musicItemOptions.clearPluginCache': string; // 清除插件缓存
     'panel.musicItemOptions.cacheCleared': string; // 缓存已清除
     'panel.musicItemOptions.deleteFailed': string; // 删除失败
+    'panel.musicItemOptions.groupRelate': string; // 关联内容
+    'panel.musicItemOptions.groupQueue': string; // 队列与歌单
+    'panel.musicItemOptions.groupDownload': string; // 下载
+    'panel.musicItemOptions.groupShare': string; // 分享
+    'panel.musicItemOptions.groupLyric': string; // 歌词
+    'panel.musicItemOptions.groupSetting': string; // 播放设置
+    'panel.musicItemOptions.groupCache': string; // 缓存
 
     // 面板相关 - 音质设置
     'panel.musicQuality.title': string; // 设置音质
@@ -746,9 +754,6 @@ export interface ILanguageData {
     'panel.importMusicSheet.emptyInput': string; // 空输入提示
     'toast.openUrlFail': string;
     'toast.noTranslation': string;
-    'home.genreBlindBox': string;
-    'home.genreBlindBox.subtitle': string;
-    'home.genreBlindBox.switch': string;
     'musicDetail.noLyricHint': string;
     'musicDetail.viewLyric': string;
     'common.unknownArtist': string;
@@ -1064,6 +1069,12 @@ export interface ILanguageData {
     'home.rankTitle': string;
     'home.albumTitle': string;
     'home.mvTitle': string; // 音乐排行 · 独属于你
+    'home.featuredTitle': string; // 今日精选
+    'home.freeTitle': string; // 免费听
+    'home.forYouTitle': string; // 为你推荐
+    'home.artistWallTitle': string; // 歌手
+    'home.mvWallTitle': string; // MV 墙
+    'home.refreshBatch': string; // 换一批
     'home.rankItemFallback': string; // 排行榜
     'home.rankNoPlugin': string; // 安装音乐源插件后，这里会展示热门排行榜
     'home.rankLoading': string; // 正在加载排行榜…

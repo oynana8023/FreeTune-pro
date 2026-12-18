@@ -77,7 +77,7 @@ declare namespace IPlugin {
         /** 有效搜索类型 */
         supportedSearchType?: ICommon.SupportMediaType[];
         /** 插件缓存控制 */
-        cacheControl?: "cache" | "no-cache" | "no-store";
+        cacheControl?: 'cache' | 'no-cache' | 'no-store';
         /** 插件作者 */
         author?: string;
         /** 插件描述，支持markdown */
@@ -106,6 +106,10 @@ declare namespace IPlugin {
             albumItem: IAlbum.IAlbumItemBase,
             page: number,
         ) => Promise<IAlbumInfoResult | null>;
+        /** 新碟速递：分页拉一批最新专辑（独立于榜单分组） */
+        getNewAlbums?: (
+            page: number,
+        ) => Promise<ICommon.PaginationResponse<IAlbum.IAlbumItemBase>>;
         /** 获取歌单信息，有分页 */
         getMusicSheetInfo?: (
             sheetItem: IMusic.IMusicSheetItem,
@@ -139,8 +143,34 @@ declare namespace IPlugin {
         /** 获取评论 */
         getMusicComments?: (
             musicItem: IMusic.IMusicItem,
-            page?: number
+            page?: number,
         ) => Promise<ICommon.PaginationResponse<IMedia.IComment>>;
+        /** 取某首歌对应的 MV（有 mvid 精确取，否则按标题+歌手搜） */
+        getMusicMVs?: (
+            musicItem: IMusic.IMusicItemBase,
+            page: number,
+        ) => Promise<ICommon.PaginationResponse<IMv.IMvItem>>;
+        /** 取 MV 播放直链（链接带签名短时效，点播放瞬间现取，不缓存） */
+        getVideoUrl?: (
+            videoItem: IMv.IMvItem,
+            quality: IMusic.IQualityKey,
+        ) => Promise<IMediaSourceResult | null>;
+        /**
+         * MV 墙列表：分页拉一批 MV。keyword 可选（一期关键词池轮换用）；
+         * 无关键词时由插件返回热门/最新一批。二期可再补官方 MV 榜方法。
+         */
+        getMvList?: (
+            page: number,
+            keyword?: string,
+        ) => Promise<ICommon.PaginationResponse<IMv.IMvItem>>;
+        /**
+         * 歌手墙列表：分页拉一批歌手。options 预留分类维度（地区/性别/团体），
+         * 一期由插件忽略、按关键词或热门返回；二期接歌手榜后再消费。
+         */
+        getArtistList?: (
+            page: number,
+            options?: IArtist.ArtistListOptions,
+        ) => Promise<ICommon.PaginationResponse<IArtist.IArtistItemBase>>;
     }
 
     export interface IPluginInstance extends IPluginDefine {
@@ -151,7 +181,9 @@ declare namespace IPlugin {
 
     type R = Required<IPluginInstance>;
     export type IPluginInstanceMethods = {
-        [K in keyof R as R[K] extends (...args: unknown[]) => unknown ? K : never]: R[K];
+        [K in keyof R as R[K] extends (...args: unknown[]) => unknown
+            ? K
+            : never]: R[K];
     };
 
     /** 插件其他属性 */

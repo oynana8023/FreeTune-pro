@@ -1,9 +1,9 @@
-import useColors from "@ft/hooks/useColors";
-import { APP_FONT_FAMILY } from "@ft/tokens/font";
-import rpx, { responsiveStyles } from "@ft/utils/rpx";
-import Color from "color";
-import React from "react";
-import { StyleSheet, TextInput, TextInputProps } from "react-native";
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
+import { APP_FONT_FAMILY } from '@ft/tokens/font';
+import rpx, { responsiveStyles } from '@ft/utils/rpx';
+import Color from 'color';
+import React from 'react';
+import { StyleSheet, TextInput, TextInputProps } from 'react-native';
 
 interface IInputProps extends TextInputProps {
     fontColor?: string;
@@ -12,9 +12,9 @@ interface IInputProps extends TextInputProps {
 
 export default function Input(props: IInputProps) {
     const { fontColor, hasHorizontalPadding = true } = props;
-    const colors = useColors();
+    const palette = useConceptPalette();
 
-    const currentColor = fontColor ?? colors.text;
+    const currentColor = fontColor ?? palette.text;
 
     const defaultStyle = {
         color: currentColor,
@@ -38,12 +38,12 @@ export default function Input(props: IInputProps) {
 
 const styles = responsiveStyles(() =>
     StyleSheet.create({
-    container: {
-        paddingVertical: 0,
-        paddingHorizontal: rpx(24),
-    },
-    containerWithoutPadding: {
-        padding: 0,
-    },
+        container: {
+            paddingVertical: 0,
+            paddingHorizontal: rpx(24),
+        },
+        containerWithoutPadding: {
+            padding: 0,
+        },
     }),
 );

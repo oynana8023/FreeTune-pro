@@ -1,6 +1,6 @@
-import useColors from "@ft/hooks/useColors";
-import React from "react";
-import { StyleProp, StyleSheet, View, ViewStyle } from "react-native";
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
+import React from 'react';
+import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 
 interface IDividerProps {
     vertical?: boolean;
@@ -8,15 +8,14 @@ interface IDividerProps {
 }
 export default function Divider(props: IDividerProps) {
     const { vertical, style } = props;
-    const colors = useColors();
+    const palette = useConceptPalette();
 
     return (
         <View
             style={[
                 vertical ? css.dividerVertical : css.divider,
                 {
-                    backgroundColor:
-                        colors.divider ?? "rgba(150,105,70,0.12)",
+                    backgroundColor: palette.divider,
                 },
                 style,
             ]}
@@ -26,11 +25,11 @@ export default function Divider(props: IDividerProps) {
 
 const css = StyleSheet.create({
     divider: {
-        width: "100%",
+        width: '100%',
         height: 1,
     },
     dividerVertical: {
-        height: "100%",
+        height: '100%',
         width: 1,
     },
 });

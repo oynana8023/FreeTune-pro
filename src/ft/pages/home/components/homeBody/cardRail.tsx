@@ -1,15 +1,15 @@
-import Text from "@ft/base/appText";
-import FastImage from "@ft/base/fastImage";
-import Icon from "@ft/base/icon";
-import { useI18N } from "@ft/i18n";
-import { ImgAsset } from "@ft/tokens/assetsConst";
-import { useConceptPalette } from "@ft/tokens/conceptTokens";
-import { isSameMediaItem } from "@ft/utils/mediaUtils";
-import rpx, { responsiveStyles } from "@ft/utils/rpx";
-import React from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import Text from '@ft/base/appText';
+import FastImage from '@ft/base/fastImage';
+import Icon from '@ft/base/icon';
+import { useI18N } from '@ft/i18n';
+import { ImgAsset } from '@ft/tokens/assetsConst';
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
+import { isSameMediaItem } from '@ft/utils/mediaUtils';
+import rpx, { responsiveStyles } from '@ft/utils/rpx';
+import React from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { useCurrentMusic } from "@/compat/trackPlayer";
+import { useCurrentMusic } from '@/compat/trackPlayer';
 
 /**
  * 首页横向卡片流（概念版的核心版式）
@@ -29,7 +29,8 @@ export function CardRail(props: { children: React.ReactNode }) {
         <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.railContent}>
+            contentContainerStyle={styles.railContent}
+        >
             {children}
         </ScrollView>
     );
@@ -46,20 +47,23 @@ export function MusicCard(props: IMusicCardProps) {
     const { musicItem, onPress } = props;
     const palette = useConceptPalette();
     const currentMusic = useCurrentMusic();
-    const isCurrent = !!currentMusic && isSameMediaItem(currentMusic, musicItem);
+    const isCurrent =
+        !!currentMusic && isSameMediaItem(currentMusic, musicItem);
     const size = rpx(220);
 
     return (
-        <Pressable hitSlop={8}
+        <Pressable
+            hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel={`${musicItem.title}${
-                musicItem.artist ? `，${musicItem.artist}` : ""
+                musicItem.artist ? `，${musicItem.artist}` : ''
             }`}
             onPress={onPress}
             style={({ pressed }) => [
                 styles.card,
                 { width: size, opacity: pressed ? 0.8 : 1 },
-            ]}>
+            ]}
+        >
             <View
                 style={[
                     styles.cover,
@@ -71,7 +75,8 @@ export function MusicCard(props: IMusicCardProps) {
                     isCurrent
                         ? [styles.coverActive, { borderColor: palette.accent }]
                         : null,
-                ]}>
+                ]}
+            >
                 <FastImage
                     style={styles.coverImage}
                     source={musicItem.artwork}
@@ -81,9 +86,10 @@ export function MusicCard(props: IMusicCardProps) {
                     style={[
                         styles.playBadge,
                         { backgroundColor: palette.surfaceGlass },
-                    ]}>
+                    ]}
+                >
                     <Icon
-                        name={isCurrent ? "motion-play" : "play"}
+                        name={isCurrent ? 'motion-play' : 'play'}
                         size={rpx(24)}
                         color={isCurrent ? palette.accent : palette.text}
                     />
@@ -96,13 +102,15 @@ export function MusicCard(props: IMusicCardProps) {
                     {
                         color: isCurrent ? palette.accent : palette.text,
                     },
-                ]}>
+                ]}
+            >
                 {musicItem.title}
             </Text>
             <Text
                 numberOfLines={1}
-                style={[styles.cardSub, { color: palette.textTertiary }]}>
-                {musicItem.artist ?? t("common.unknownArtist")}
+                style={[styles.cardSub, { color: palette.textTertiary }]}
+            >
+                {musicItem.artist ?? t('common.unknownArtist')}
             </Text>
         </Pressable>
     );
@@ -113,24 +121,28 @@ interface ISheetCardProps {
     cover?: string;
     /** 封面右下角的数量角标，例如「12 首」 */
     countText?: string;
+    /** 标题下的副标，例如歌手名 */
+    sub?: string;
     onPress?: () => void;
 }
 
-/** 歌单卡：1:1 封面 + 数量角标 + 标题 */
+/** 歌单卡：1:1 封面 + 数量角标 + 标题（可选歌手副标） */
 export function SheetCard(props: ISheetCardProps) {
-    const { title, cover, countText, onPress } = props;
+    const { title, cover, countText, sub, onPress } = props;
     const palette = useConceptPalette();
     const size = rpx(220);
 
     return (
-        <Pressable hitSlop={8}
+        <Pressable
+            hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel={title}
             onPress={onPress}
             style={({ pressed }) => [
                 styles.card,
                 { width: size, opacity: pressed ? 0.8 : 1 },
-            ]}>
+            ]}
+        >
             <View
                 style={[
                     styles.cover,
@@ -139,34 +151,56 @@ export function SheetCard(props: ISheetCardProps) {
                         height: size,
                         backgroundColor: palette.surfaceMuted,
                     },
-                ]}>
+                ]}
+            >
                 <FastImage
                     style={styles.coverImage}
                     source={cover}
                     placeholderSource={ImgAsset.albumDefault}
                 />
                 {countText ? (
-                    <View style={[styles.countBadge, styles.countBadgeBg]}>
+                    <View
+                        style={[
+                            styles.countBadge,
+                            { backgroundColor: palette.badgeBg },
+                        ]}
+                    >
                         <Icon
                             name="musical-note"
                             size={rpx(20)}
-                            color="#FFFFFF"
+                            color={palette.badgeText}
                         />
-                        <Text style={styles.countText}>{countText}</Text>
+                        <Text
+                            style={[
+                                styles.countText,
+                                { color: palette.badgeText },
+                            ]}
+                        >
+                            {countText}
+                        </Text>
                     </View>
                 ) : null}
             </View>
             <Text
                 numberOfLines={1}
-                style={[styles.cardTitle, { color: palette.text }]}>
+                style={[styles.cardTitle, { color: palette.text }]}
+            >
                 {title}
             </Text>
+            {sub ? (
+                <Text
+                    numberOfLines={1}
+                    style={[styles.cardSub, { color: palette.textTertiary }]}
+                >
+                    {sub}
+                </Text>
+            ) : null}
         </Pressable>
     );
 }
 
 interface IActionCardProps {
-    icon: React.ComponentProps<typeof Icon>["name"];
+    icon: React.ComponentProps<typeof Icon>['name'];
     title: string;
     subtitle?: string;
     onPress?: () => void;
@@ -182,14 +216,16 @@ export function ActionCard(props: IActionCardProps) {
     const size = rpx(220);
 
     return (
-        <Pressable hitSlop={8}
+        <Pressable
+            hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel={title}
             onPress={onPress}
             style={({ pressed }) => [
                 styles.card,
                 { width: size, opacity: pressed ? 0.7 : 1 },
-            ]}>
+            ]}
+        >
             <View
                 style={[
                     styles.actionBox,
@@ -199,17 +235,18 @@ export function ActionCard(props: IActionCardProps) {
                         backgroundColor: palette.accentSoft,
                         borderColor: palette.divider,
                     },
-                ]}>
+                ]}
+            >
                 <Icon name={icon} size={rpx(48)} color={palette.accent} />
-                <Text
-                    style={[styles.actionTitle, { color: palette.accent }]}>
+                <Text style={[styles.actionTitle, { color: palette.accent }]}>
                     {title}
                 </Text>
             </View>
             <Text
                 numberOfLines={1}
-                style={[styles.cardSub, { color: palette.textTertiary }]}>
-                {subtitle ?? " "}
+                style={[styles.cardSub, { color: palette.textTertiary }]}
+            >
+                {subtitle ?? ' '}
             </Text>
         </Pressable>
     );
@@ -217,72 +254,68 @@ export function ActionCard(props: IActionCardProps) {
 
 const styles = responsiveStyles(() =>
     StyleSheet.create({
-    railContent: {
-        paddingHorizontal: rpx(32),
-        paddingBottom: rpx(4),
-    },
-    card: {
-        marginRight: rpx(20),
-    },
-    cover: {
-        borderRadius: rpx(26),
-        overflow: "hidden",
-    },
-    coverActive: {
-        borderWidth: rpx(3),
-    },
-    coverImage: {
-        width: "100%",
-        height: "100%",
-    },
-    playBadge: {
-        position: "absolute",
-        right: rpx(12),
-        bottom: rpx(12),
-        width: rpx(48),
-        height: rpx(48),
-        borderRadius: rpx(24),
-        alignItems: "center",
-        justifyContent: "center",
-        overflow: "hidden",
-    },
-    countBadge: {
-        position: "absolute",
-        right: rpx(10),
-        bottom: rpx(10),
-        flexDirection: "row",
-        alignItems: "center",
-        paddingHorizontal: rpx(10),
-        paddingVertical: rpx(4),
-        borderRadius: rpx(12),
-    },
-    countText: {
-        color: "#FFFFFF",
-        fontSize: rpx(20),
-        marginLeft: rpx(4),
-    },
-    countBadgeBg: {
-        backgroundColor: "rgba(59,46,37,0.5)",
-    },
-    cardTitle: {
-        fontSize: rpx(26),
-        fontWeight: "600",
-        marginTop: rpx(14),
-    },
-    cardSub: {
-        fontSize: rpx(22),
-        marginTop: rpx(6),
-    },
-    actionBox: {
-        borderRadius: rpx(26),
-        borderWidth: StyleSheet.hairlineWidth,
-        alignItems: "center",
-        justifyContent: "center",
-    },
-    actionTitle: {
-        fontSize: rpx(24),
-        fontWeight: "600",
-        marginTop: rpx(12),
-    },
+        railContent: {
+            paddingHorizontal: rpx(32),
+            paddingBottom: rpx(4),
+        },
+        card: {
+            marginRight: rpx(20),
+        },
+        cover: {
+            borderRadius: rpx(26),
+            overflow: 'hidden',
+        },
+        coverActive: {
+            borderWidth: rpx(3),
+        },
+        coverImage: {
+            width: '100%',
+            height: '100%',
+        },
+        playBadge: {
+            position: 'absolute',
+            right: rpx(12),
+            bottom: rpx(12),
+            width: rpx(48),
+            height: rpx(48),
+            borderRadius: rpx(24),
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflow: 'hidden',
+        },
+        countBadge: {
+            position: 'absolute',
+            right: rpx(10),
+            bottom: rpx(10),
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingHorizontal: rpx(10),
+            paddingVertical: rpx(4),
+            borderRadius: rpx(12),
+        },
+        countText: {
+            fontSize: rpx(20),
+            marginLeft: rpx(4),
+        },
+        cardTitle: {
+            fontSize: rpx(26),
+            fontWeight: '600',
+            marginTop: rpx(14),
+        },
+        cardSub: {
+            fontSize: rpx(22),
+            marginTop: rpx(6),
+        },
+        actionBox: {
+            borderRadius: rpx(26),
+            borderWidth: StyleSheet.hairlineWidth,
+            alignItems: 'center',
+            justifyContent: 'center',
+        },
+        actionTitle: {
+            fontSize: rpx(24),
+            fontWeight: '600',
+            marginTop: rpx(12),
+        },
     }),
 );

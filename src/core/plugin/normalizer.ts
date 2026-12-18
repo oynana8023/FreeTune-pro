@@ -271,7 +271,12 @@ export function normalizeSearchTypes(raw: unknown): MediaType[] | undefined {
  */
 export type NormalizedMethodName = Exclude<
     keyof PluginMethods,
-    'getMusicMVs' | 'getVideoUrl' | 'getArtistImages'
+    | 'getMusicMVs'
+    | 'getVideoUrl'
+    | 'getArtistImages'
+    | 'getMvList'
+    | 'getArtistList'
+    | 'getNewAlbums'
 >;
 
 /**

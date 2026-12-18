@@ -1,8 +1,15 @@
-import Text from "@ft/base/appText";
-import useColors from "@ft/hooks/useColors";
-import { timingConfig } from "@ft/tokens/commonConst";
-import rpx, { responsiveStyles } from "@ft/utils/rpx";
-import React, { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Text from '@ft/base/appText';
+import { timingConfig } from '@ft/tokens/commonConst';
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
+import rpx, { responsiveStyles } from '@ft/utils/rpx';
+import React, {
+    ReactNode,
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
 import {
     LayoutChangeEvent,
     LayoutRectangle,
@@ -10,18 +17,18 @@ import {
     StyleSheet,
     View,
     ViewStyle,
-} from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+} from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
     useSharedValue,
     useAnimatedStyle,
     withTiming,
     runOnJS,
-} from "react-native-reanimated";
+} from 'react-native-reanimated';
 
-import Portal from "./portal";
+import Portal from './portal';
 
-type TipPosition = "top" | "bottom" | "left" | "right";
+type TipPosition = 'top' | 'bottom' | 'left' | 'right';
 
 interface ITipProps {
     children: ReactNode;
@@ -51,42 +58,43 @@ const calculateTipPosition = (
     tipWidth: number,
     tipHeight: number,
     position: TipPosition,
-    triangleSize: number
+    triangleSize: number,
 ) => {
     const margin = rpx(12);
     let tipLeft = 0;
     let tipTop = 0;
     let triangleLeft = 0;
     let triangleTop = 0;
-    let triangleRotation = 0; switch (position) {
-    case "top":
-        tipLeft = childRect.x + childRect.width / 2 - tipWidth / 2;
-        tipTop = childRect.y - tipHeight - margin - triangleSize;
-        triangleLeft = tipWidth / 2 - triangleSize / 2;
-        triangleTop = tipHeight;
-        triangleRotation = 180; // 指向下方
-        break;
-    case "bottom":
-        tipLeft = childRect.x + childRect.width / 2 - tipWidth / 2;
-        tipTop = childRect.y + childRect.height + margin + triangleSize;
-        triangleLeft = tipWidth / 2 - triangleSize / 2;
-        triangleTop = -triangleSize;
-        triangleRotation = 0; // 指向上方
-        break;
-    case "left":
-        tipLeft = childRect.x - tipWidth - margin - triangleSize;
-        tipTop = childRect.y + childRect.height / 2 - tipHeight / 2;
-        triangleLeft = tipWidth;
-        triangleTop = tipHeight / 2 - triangleSize / 2;
-        triangleRotation = 90; // 指向右方
-        break;
-    case "right":
-        tipLeft = childRect.x + childRect.width + margin + triangleSize;
-        tipTop = childRect.y + childRect.height / 2 - tipHeight / 2;
-        triangleLeft = -triangleSize;
-        triangleTop = tipHeight / 2 - triangleSize / 2;
-        triangleRotation = -90; // 指向左方
-        break;
+    let triangleRotation = 0;
+    switch (position) {
+        case 'top':
+            tipLeft = childRect.x + childRect.width / 2 - tipWidth / 2;
+            tipTop = childRect.y - tipHeight - margin - triangleSize;
+            triangleLeft = tipWidth / 2 - triangleSize / 2;
+            triangleTop = tipHeight;
+            triangleRotation = 180; // 指向下方
+            break;
+        case 'bottom':
+            tipLeft = childRect.x + childRect.width / 2 - tipWidth / 2;
+            tipTop = childRect.y + childRect.height + margin + triangleSize;
+            triangleLeft = tipWidth / 2 - triangleSize / 2;
+            triangleTop = -triangleSize;
+            triangleRotation = 0; // 指向上方
+            break;
+        case 'left':
+            tipLeft = childRect.x - tipWidth - margin - triangleSize;
+            tipTop = childRect.y + childRect.height / 2 - tipHeight / 2;
+            triangleLeft = tipWidth;
+            triangleTop = tipHeight / 2 - triangleSize / 2;
+            triangleRotation = 90; // 指向右方
+            break;
+        case 'right':
+            tipLeft = childRect.x + childRect.width + margin + triangleSize;
+            tipTop = childRect.y + childRect.height / 2 - tipHeight / 2;
+            triangleLeft = -triangleSize;
+            triangleTop = tipHeight / 2 - triangleSize / 2;
+            triangleRotation = -90; // 指向左方
+            break;
     }
 
     return {
@@ -149,11 +157,15 @@ const TipPortal = ({
             if (autoHideDuration > 0) {
                 const hideTimer = setTimeout(() => {
                     // 开始隐藏动画
-                    opacity.value = withTiming(0, timingConfig.animationNormal, (finished) => {
-                        if (finished) {
-                            runOnJS(onHide)();
-                        }
-                    });
+                    opacity.value = withTiming(
+                        0,
+                        timingConfig.animationNormal,
+                        finished => {
+                            if (finished) {
+                                runOnJS(onHide)();
+                            }
+                        },
+                    );
                     scale.value = withTiming(0.8, timingConfig.animationNormal);
                 }, autoHideDuration);
 
@@ -161,11 +173,15 @@ const TipPortal = ({
             }
         } else {
             // 隐藏动画
-            opacity.value = withTiming(0, timingConfig.animationNormal, (finished) => {
-                if (finished) {
-                    runOnJS(setShouldRender)(false);
-                }
-            });
+            opacity.value = withTiming(
+                0,
+                timingConfig.animationNormal,
+                finished => {
+                    if (finished) {
+                        runOnJS(setShouldRender)(false);
+                    }
+                },
+            );
             scale.value = withTiming(0.8, timingConfig.animationNormal);
         }
         return undefined;
@@ -186,25 +202,29 @@ const TipPortal = ({
     // 如果不需要渲染，直接返回null
     if (!shouldRender) {
         return null;
-    } if (tipDimensions.width === 0 || tipDimensions.height === 0) {
+    }
+    if (tipDimensions.width === 0 || tipDimensions.height === 0) {
         // 测量阶段，先渲染不可见的tip来获取尺寸
         return (
             <View
                 style={[styles.tipContainer, styles.measurementContainer]}
                 onLayout={handleLayout}
             >
-                <Text style={[styles.tipText, { color: textColor }]}>{content}</Text>
+                <Text style={[styles.tipText, { color: textColor }]}>
+                    {content}
+                </Text>
             </View>
         );
     }
 
-    const { tipLeft, tipTop, triangleLeft, triangleTop, triangleRotation } = calculateTipPosition(
-        childRect,
-        tipDimensions.width,
-        tipDimensions.height,
-        position,
-        triangleSize
-    );
+    const { tipLeft, tipTop, triangleLeft, triangleTop, triangleRotation } =
+        calculateTipPosition(
+            childRect,
+            tipDimensions.width,
+            tipDimensions.height,
+            position,
+            triangleSize,
+        );
 
     return (
         <Animated.View
@@ -218,7 +238,9 @@ const TipPortal = ({
                 animatedStyle,
             ]}
         >
-            <Text style={[styles.tipText, { color: textColor }]}>{content}</Text>
+            <Text style={[styles.tipText, { color: textColor }]}>
+                {content}
+            </Text>
             <View
                 style={[
                     styles.triangle,
@@ -238,19 +260,19 @@ const TipPortal = ({
 export default function Tip({
     children,
     content,
-    position = "top",
+    position = 'top',
     autoHideDuration = 3000,
     backgroundColor,
     textColor,
     triangleSize = rpx(12),
 }: ITipProps) {
-    const colors = useColors();
+    const palette = useConceptPalette();
     const [visible, setVisible] = useState(false);
     const [childRect, setChildRect] = useState<LayoutRectangle | null>(null);
     const childRef = useRef<React.ComponentRef<typeof View> | null>(null);
 
-    const finalBackgroundColor = backgroundColor || colors.notification;
-    const finalTextColor = textColor || colors.text;
+    const finalBackgroundColor = backgroundColor || palette.surfacePanel;
+    const finalTextColor = textColor || palette.text;
 
     const handlePress = useCallback(() => {
         if (!childRef.current) return;
@@ -300,32 +322,31 @@ export default function Tip({
 
 const styles = responsiveStyles(() =>
     StyleSheet.create({
-    tipContainer: {
-        position: "absolute",
-        backgroundColor: "rgba(0, 0, 0, 0.8)",
-        paddingHorizontal: rpx(16),
-        paddingVertical: rpx(8),
-        borderRadius: rpx(8),
-        maxWidth: rpx(300),
-        zIndex: 9999,
-    },
-    measurementContainer: {
-        opacity: 0,
-        position: "absolute",
-        top: -1000,
-    },
-    tipText: {
-        fontSize: rpx(24),
-        lineHeight: rpx(32),
-        textAlign: "center",
-    },
-    // 静态部分：宽高为 0、左右两侧透明，靠 border 拼出方向；宽度/颜色由 size+color 在渲染期补
-    triangle: {
-        position: "absolute",
-        width: 0,
-        height: 0,
-        borderLeftColor: "transparent",
-        borderRightColor: "transparent",
-    },
+        tipContainer: {
+            position: 'absolute',
+            paddingHorizontal: rpx(16),
+            paddingVertical: rpx(8),
+            borderRadius: rpx(8),
+            maxWidth: rpx(300),
+            zIndex: 9999,
+        },
+        measurementContainer: {
+            opacity: 0,
+            position: 'absolute',
+            top: -1000,
+        },
+        tipText: {
+            fontSize: rpx(24),
+            lineHeight: rpx(32),
+            textAlign: 'center',
+        },
+        // 静态部分：宽高为 0、左右两侧透明，靠 border 拼出方向；宽度/颜色由 size+color 在渲染期补
+        triangle: {
+            position: 'absolute',
+            width: 0,
+            height: 0,
+            borderLeftColor: 'transparent',
+            borderRightColor: 'transparent',
+        },
     }),
 );

@@ -2,7 +2,6 @@ import CircularProgressBase from '@ft/base/circularProgress';
 import Icon from '@ft/base/icon';
 import { useInDesktopShell } from '@ft/components/desktopShell';
 import { showPanel } from '@ft/components/panels/usePanel';
-import useColors from '@ft/hooks/useColors';
 import { useI18N } from '@ft/i18n';
 import Theme from '@ft/theme';
 import { useConceptPalette } from '@ft/tokens/conceptTokens';
@@ -35,7 +34,6 @@ function CircularPlayBtn() {
     // 上游 progressAtom 由播放器按帧节流广播，无需传刷新间隔
     const progress = useProgress();
     const musicState = useMusicState();
-    const colors = useColors();
     const palette = useConceptPalette();
 
     // 乐观态：点击后立即切换图标给出反馈，null 表示跟随底层播放状态
@@ -86,8 +84,8 @@ function CircularPlayBtn() {
             }
             duration={100}
             radius={rpx(36)}
-            activeStrokeColor={colors.musicBarText}
-            inActiveStrokeColor={colors.textSecondary}
+            activeStrokeColor={palette.text}
+            inActiveStrokeColor={palette.textSecondary}
         >
             {/*
                 播放键必须几何居中于圆环。旧版直接用 IconButton，其 Pressable 带
@@ -117,10 +115,7 @@ function CircularPlayBtn() {
             >
                 <View style={playStyle.iconShift}>
                     {buffering ? (
-                        <ActivityIndicator
-                            size="small"
-                            color={colors.musicBarText}
-                        />
+                        <ActivityIndicator size="small" color={palette.text} />
                     ) : issue && isPaused ? (
                         // 播放失败的静止态：不再显示「播放」按钮假装无事发生，
                         // 用警示图标告诉用户这一首没放成，点一下就是重试
@@ -133,7 +128,7 @@ function CircularPlayBtn() {
                         <Icon
                             name={isPaused ? 'play' : 'pause'}
                             size={rpx(42)}
-                            color={colors.musicBarText}
+                            color={palette.text}
                         />
                     )}
                 </View>
@@ -147,7 +142,6 @@ function MusicBar() {
 
     const [showKeyboard, setKeyboardStatus] = useState(false);
 
-    const colors = useColors();
     const palette = useConceptPalette();
     const { dark } = Theme.useTheme();
     const safeAreaInsets = useSafeAreaInsets();
@@ -222,7 +216,7 @@ function MusicBar() {
                                 <Icon
                                     name="playlist"
                                     size={rpx(56)}
-                                    color={colors.musicBarText}
+                                    color={palette.text}
                                 />
                             </Pressable>
                         </View>

@@ -32,7 +32,7 @@ import Comment from '@ft/pages/musicComments/comment';
 import useComments from '@ft/pages/musicComments/useComments';
 import { ROUTE_PATH, useNavigate, useParams } from '@ft/router';
 import { RequestStateCode } from '@ft/tokens/commonConst';
-import { useConceptPalette } from '@ft/tokens/conceptTokens';
+import { immersive, useConceptPalette } from '@ft/tokens/conceptTokens';
 import { errorLog } from '@ft/utils/log';
 import rpx, { responsiveStyles } from '@ft/utils/rpx';
 import { useNavigation } from '@react-navigation/native';
@@ -78,7 +78,7 @@ function fmt(seconds: number): string {
 /** 全屏 / 退出全屏图标（四角括线，与项目线性图标风格一致） */
 function FullscreenGlyph({ size, active }: { size: number; active: boolean }) {
     const s = size;
-    const stroke = '#FFFFFF';
+    const stroke = immersive.text;
     const w = Math.max(2, s / 12);
     const arm = s * 0.34;
     if (active) {
@@ -622,7 +622,11 @@ export default function MvDetail() {
                     onPress={() => navigation.goBack()}
                     style={styles.backBtn}
                 >
-                    <Icon name="arrow-left" size={rpx(36)} color="#FFFFFF" />
+                    <Icon
+                        name="arrow-left"
+                        size={rpx(36)}
+                        color={immersive.text}
+                    />
                 </Pressable>
                 <View style={styles.topTitle}>
                     <ThemeText numberOfLines={1} style={styles.topTitleText}>
@@ -692,7 +696,7 @@ export default function MvDetail() {
                             <Icon
                                 name={paused ? 'play' : 'pause'}
                                 size={rpx(40)}
-                                color="#FFFFFF"
+                                color={immersive.text}
                             />
                         </Pressable>
                         <ThemeText style={styles.timeText}>
@@ -783,7 +787,7 @@ export default function MvDetail() {
                                         : 'chat-bubble-oval-left-ellipsis'
                                 }
                                 size={rpx(34)}
-                                color="#FFFFFF"
+                                color={immersive.text}
                             />
                         </Pressable>
                         <Pressable
@@ -1091,7 +1095,7 @@ export default function MvDetail() {
 
 const styles = responsiveStyles(() =>
     StyleSheet.create({
-        root: { flex: 1, backgroundColor: '#0E0B09' },
+        root: { flex: 1, backgroundColor: immersive.bg },
         videoStage: {
             position: 'absolute',
             top: 0,
@@ -1123,18 +1127,18 @@ const styles = responsiveStyles(() =>
         },
         topTitle: { flex: 1, marginLeft: rpx(8) },
         topTitleText: {
-            color: '#FFFFFF',
+            color: immersive.text,
             fontSize: rpx(28),
             fontWeight: '600',
-            textShadowColor: 'rgba(0,0,0,0.55)',
+            textShadowColor: immersive.shadow,
             textShadowOffset: { width: 0, height: 1 },
             textShadowRadius: 3,
         },
         topArtistText: {
             marginTop: rpx(4),
-            color: 'rgba(255,255,255,0.72)',
+            color: immersive.textSecondary,
             fontSize: rpx(22),
-            textShadowColor: 'rgba(0,0,0,0.55)',
+            textShadowColor: immersive.shadow,
             textShadowOffset: { width: 0, height: 1 },
             textShadowRadius: 3,
         },
@@ -1153,8 +1157,12 @@ const styles = responsiveStyles(() =>
             alignItems: 'center',
             justifyContent: 'center',
         },
-        timeText: { color: '#FFFFFF', fontSize: rpx(20), opacity: 0.85 },
-        rateText: { color: '#FFFFFF', fontSize: rpx(22), fontWeight: '600' },
+        timeText: { color: immersive.text, fontSize: rpx(20), opacity: 0.85 },
+        rateText: {
+            color: immersive.text,
+            fontSize: rpx(22),
+            fontWeight: '600',
+        },
         speedMenu: {
             position: 'absolute',
             left: rpx(20),
@@ -1168,10 +1176,10 @@ const styles = responsiveStyles(() =>
             paddingVertical: rpx(10),
             marginHorizontal: rpx(4),
             borderRadius: rpx(12),
-            backgroundColor: 'rgba(0,0,0,0.35)',
+            backgroundColor: immersive.scrimSoft,
         },
-        speedItemActive: { backgroundColor: 'rgba(255,255,255,0.28)' },
-        speedText: { color: '#FFFFFF', fontSize: rpx(22) },
+        speedItemActive: { backgroundColor: immersive.track },
+        speedText: { color: immersive.text, fontSize: rpx(22) },
         hud: {
             position: 'absolute',
             alignSelf: 'center',
@@ -1179,9 +1187,9 @@ const styles = responsiveStyles(() =>
             paddingHorizontal: rpx(24),
             paddingVertical: rpx(10),
             borderRadius: rpx(12),
-            backgroundColor: 'rgba(0,0,0,0.45)',
+            backgroundColor: immersive.scrim,
         },
-        hudText: { color: '#FFFFFF', fontSize: rpx(24) },
+        hudText: { color: immersive.text, fontSize: rpx(24) },
         barHit: {
             flex: 1,
             height: rpx(48),
@@ -1191,13 +1199,13 @@ const styles = responsiveStyles(() =>
         barTrack: {
             height: rpx(6),
             borderRadius: rpx(3),
-            backgroundColor: 'rgba(255,255,255,0.28)',
+            backgroundColor: immersive.track,
             justifyContent: 'center',
         },
         barFill: {
             height: rpx(6),
             borderRadius: rpx(3),
-            backgroundColor: '#FFFFFF',
+            backgroundColor: immersive.text,
         },
         barDot: {
             position: 'absolute',
@@ -1206,7 +1214,7 @@ const styles = responsiveStyles(() =>
             height: rpx(16),
             borderRadius: rpx(8),
             marginLeft: -rpx(8),
-            backgroundColor: '#FFFFFF',
+            backgroundColor: immersive.text,
         },
         centerMask: {
             position: 'absolute',
@@ -1217,9 +1225,9 @@ const styles = responsiveStyles(() =>
             alignItems: 'center',
             justifyContent: 'center',
         },
-        maskText: { color: '#FFFFFF', marginTop: rpx(16) },
+        maskText: { color: immersive.text, marginTop: rpx(16) },
         maskSub: {
-            color: '#B9AAA0',
+            color: immersive.maskSub,
             fontSize: rpx(22),
             marginTop: rpx(8),
             paddingHorizontal: rpx(40),

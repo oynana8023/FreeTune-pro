@@ -18,6 +18,13 @@ import systemGates from '@/infra/systemGates';
 /** 存储读访问态：granted=可读；denied=未授予、可再请求；blocked=永久拒绝、需去系统设置 */
 export type StorageAccessStatus = 'granted' | 'denied' | 'blocked';
 
+/** 定位访问态：与存储同口径，granted/denied/blocked/unavailable */
+export type LocationAccessStatus =
+    | 'granted'
+    | 'denied'
+    | 'blocked'
+    | 'unavailable';
+
 // Android 11（R, API 30）起走全文件访问；此前走运行时读存储权限。非 Android 无此概念
 const isAndroid = Platform.OS === 'android';
 const usesAllFilesAccess = isAndroid && Number(Platform.Version) >= 30;
@@ -65,6 +72,30 @@ export async function requestStorageWriteAccess(): Promise<StorageAccessStatus> 
     }
     return fromResult(
         await request(PERMISSIONS.ANDROID.WRITE_EXTERNAL_STORAGE),
+    );
+}
+
+/** 定位结果 → 统一状态（unavailable 单独保留，上层据此走默认城市兜底） */
+function locationFromResult(status: string): LocationAccessStatus {
+    if (status === RESULTS.GRANTED) return 'granted';
+    if (status === RESULTS.BLOCKED) return 'blocked';
+    if (status === RESULTS.UNAVAILABLE) return 'unavailable';
+    return 'denied'; // denied / limited 一律按未授予
+}
+
+/** 查定位授权：天气用网络定位（COARSE）即可，不请求高精度 FINE */
+export async function checkLocationAccess(): Promise<LocationAccessStatus> {
+    if (!isAndroid) return 'unavailable';
+    return locationFromResult(
+        await check(PERMISSIONS.ANDROID.ACCESS_COARSE_LOCATION),
+    );
+}
+
+/** 请求定位授权：已授予直接返回（不重复打扰）；永久拒绝返回 blocked，需进系统设置开启 */
+export async function requestLocationAccess(): Promise<LocationAccessStatus> {
+    if (!isAndroid) return 'unavailable';
+    return locationFromResult(
+        await request(PERMISSIONS.ANDROID.ACCESS_COARSE_LOCATION),
     );
 }
 

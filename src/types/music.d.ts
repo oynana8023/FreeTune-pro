@@ -57,6 +57,17 @@ export interface MusicItem extends MediaBase {
     lrc?: string;
     /** @deprecated 用 lyric */
     rawLrc?: string;
+    /**
+     * 付费类型：1 = 付费/VIP，其余（0/缺省）= 免费或未知。
+     * 由音源条目自带（对齐桌面版 `payType !== 1` 口径），列表期据此过滤付费曲。
+     */
+    payType?: number;
+    /** 是否为 30 秒试听片段（非完整源）。二期由插件在条目层下发 */
+    trial?: boolean;
+    /** 试听片段时长（秒），配合 trial 使用 */
+    trialSeconds?: number;
+    /** 是否必须登录才能听完整曲。二期由插件在条目层下发 */
+    loginRequired?: boolean;
 }
 
 /** 歌词搜索结果项：一首歌 + 命中的原始歌词文本（媒体实体，≈ MusicItem） */

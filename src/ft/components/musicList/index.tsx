@@ -1,29 +1,34 @@
-import Icon from "@ft/base/icon";
-import ListEmpty from "@ft/base/listEmpty";
-import ListFooter from "@ft/base/listFooter";
-import useColors from "@ft/hooks/useColors";
-import { useIsWideLayout } from "@ft/hooks/useOrientation";
-import { useI18N } from "@ft/i18n";
-import { RequestStateCode } from "@ft/tokens/commonConst";
-import { iconSizeConst } from "@ft/tokens/uiConst";
-import { MAX_CONTENT_WIDTH, MUSIC_BAR_RESERVE } from "@ft/tokens/uiTokens";
-import { hapticTap } from "@ft/utils/haptics";
-import { isSameMediaItem } from "@ft/utils/mediaUtils";
-import rpx, { responsiveStyles } from "@ft/utils/rpx";
-import { FlashList, FlashListRef } from "@shopify/flash-list";
-import React, { useRef, useCallback, useState, useEffect, useMemo } from "react";
-import { FlatListProps, Pressable, StyleSheet, View } from "react-native";
+import Icon from '@ft/base/icon';
+import ListEmpty from '@ft/base/listEmpty';
+import ListFooter from '@ft/base/listFooter';
+import { useIsWideLayout } from '@ft/hooks/useOrientation';
+import { useI18N } from '@ft/i18n';
+import { RequestStateCode } from '@ft/tokens/commonConst';
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
+import { iconSizeConst } from '@ft/tokens/uiConst';
+import { MAX_CONTENT_WIDTH, MUSIC_BAR_RESERVE } from '@ft/tokens/uiTokens';
+import { hapticTap } from '@ft/utils/haptics';
+import { isSameMediaItem } from '@ft/utils/mediaUtils';
+import rpx, { responsiveStyles } from '@ft/utils/rpx';
+import { FlashList, FlashListRef } from '@shopify/flash-list';
+import React, {
+    useRef,
+    useCallback,
+    useState,
+    useEffect,
+    useMemo,
+} from 'react';
+import { FlatListProps, Pressable, StyleSheet, View } from 'react-native';
 
-import TrackPlayer, { useCurrentMusic } from "@/compat/trackPlayer";
+import TrackPlayer, { useCurrentMusic } from '@/compat/trackPlayer';
 
-import { useInDesktopShell } from "../desktopShell";
-import MusicItem from "../mediaItem/musicItem";
-import { showPanel } from "../panels/usePanel";
-
+import { useInDesktopShell } from '../desktopShell';
+import MusicItem from '../mediaItem/musicItem';
+import { showPanel } from '../panels/usePanel';
 
 interface IMusicListProps {
     /** 顶部 */
-    Header?: FlatListProps<IMusic.IMusicItem>["ListHeaderComponent"];
+    Header?: FlatListProps<IMusic.IMusicItem>['ListHeaderComponent'];
     /** 音乐列表 */
     musicList?: IMusic.IMusicItem[];
     /** 所在歌单 */
@@ -66,8 +71,8 @@ export default function MusicList(props: IMusicListProps) {
         onLoadMore,
         highlightMusicItem,
     } = props;
-    const { t } = useI18N();    
-    const colors = useColors();
+    const { t } = useI18N();
+    const palette = useConceptPalette();
     // 宽屏（侧栏模式）下内容列限宽居中：歌曲行拉满 1000dp 会让眼睛横穿整屏
     const isWide = useIsWideLayout();
     // 底部播放条（MusicBar）悬浮在列表之上：有当前曲时给列表补足 150rpx，
@@ -75,7 +80,10 @@ export default function MusicList(props: IMusicListProps) {
     const currentMusic = useCurrentMusic();
     const inDesktopShell = useInDesktopShell();
     const listBottomPadding = useMemo(
-        () => (currentMusic && !inDesktopShell ? rpx(MUSIC_BAR_RESERVE) : undefined),
+        () =>
+            currentMusic && !inDesktopShell
+                ? rpx(MUSIC_BAR_RESERVE)
+                : undefined,
         [currentMusic, inDesktopShell],
     );
     const flashListRef = useRef<FlashListRef<IMusic.IMusicItem>>(null);
@@ -85,9 +93,11 @@ export default function MusicList(props: IMusicListProps) {
     // 查找高亮项的索引
     const highlightIndex = React.useMemo(() => {
         if (!highlightMusicItem || !musicList) return -1;
-        return musicList.findIndex(item => isSameMediaItem(item, highlightMusicItem));
-    }, [highlightMusicItem, musicList]);    
-    
+        return musicList.findIndex(item =>
+            isSameMediaItem(item, highlightMusicItem),
+        );
+    }, [highlightMusicItem, musicList]);
+
     // 处理滚动开始
     const handleScrollBegin = useCallback(() => {
         if (highlightIndex !== -1) {
@@ -97,7 +107,7 @@ export default function MusicList(props: IMusicListProps) {
             setShowBadge(true);
         }
     }, [highlightIndex]);
-    
+
     // 处理滚动结束
     const handleScrollEnd = useCallback(() => {
         if (hideTimeoutRef.current) {
@@ -107,8 +117,8 @@ export default function MusicList(props: IMusicListProps) {
         hideTimeoutRef.current = setTimeout(() => {
             setShowBadge(false);
         }, 5000);
-    }, []);    
-    
+    }, []);
+
     // 滚动到高亮项
     const scrollToHighlight = useCallback(() => {
         if (highlightIndex !== -1 && flashListRef.current) {
@@ -123,8 +133,8 @@ export default function MusicList(props: IMusicListProps) {
                 clearTimeout(hideTimeoutRef.current);
             }
         }
-    }, [highlightIndex]);    
-    
+    }, [highlightIndex]);
+
     // 清理定时器
     useEffect(() => {
         return () => {
@@ -132,17 +142,25 @@ export default function MusicList(props: IMusicListProps) {
                 clearTimeout(hideTimeoutRef.current);
             }
         };
-    }, []);    
-    
+    }, []);
+
     return (
         <View style={[styles.container, isWide ? styles.containerWide : null]}>
             <FlashList
                 ref={flashListRef}
-                contentContainerStyle={listBottomPadding ? { paddingBottom: listBottomPadding } : undefined}
+                contentContainerStyle={
+                    listBottomPadding
+                        ? { paddingBottom: listBottomPadding }
+                        : undefined
+                }
                 ListHeaderComponent={Header}
-                ListEmptyComponent={<ListEmpty state={state} onRetry={onRetry} />}
+                ListEmptyComponent={
+                    <ListEmpty state={state} onRetry={onRetry} />
+                }
                 ListFooterComponent={
-                    musicList?.length ? <ListFooter state={state} onRetry={onRetry} /> : null
+                    musicList?.length ? (
+                        <ListFooter state={state} onRetry={onRetry} />
+                    ) : null
                 }
                 extraData={highlightMusicItem}
                 data={musicList ?? []}
@@ -174,17 +192,23 @@ export default function MusicList(props: IMusicListProps) {
                                 }
                                 // 没有定制长按的列表（搜索/榜单/本地…）也要有反馈：
                                 // 之前长按在这些页面完全没反应，用户以为没长按到
-                                showPanel("MusicItemOptions", {
+                                showPanel('MusicItemOptions', {
                                     musicItem,
                                     musicSheet,
                                 });
                             }}
-                            highlight={isSameMediaItem(musicItem, highlightMusicItem)}
+                            highlight={isSameMediaItem(
+                                musicItem,
+                                highlightMusicItem,
+                            )}
                         />
                     );
                 }}
                 onEndReached={() => {
-                    if (state === RequestStateCode.IDLE || state === RequestStateCode.PARTLY_DONE) {
+                    if (
+                        state === RequestStateCode.IDLE ||
+                        state === RequestStateCode.PARTLY_DONE
+                    ) {
                         onLoadMore?.();
                     }
                 }}
@@ -192,19 +216,23 @@ export default function MusicList(props: IMusicListProps) {
                 // 预渲染距离：FlashList v2 默认只铺一屏半，快速滑动会看到空白格；
                 // 800px 约等于两屏，滚动填充与内存开销的折中点
                 drawDistance={800}
-            />              
+            />
             {showBadge && (
                 <View style={styles.badge} pointerEvents="box-none">
-                    <Pressable hitSlop={8}
+                    <Pressable
+                        hitSlop={8}
                         accessibilityRole="button"
-                        accessibilityLabel={t("musicList.locateCurrent")}
-                        style={[styles.badgeButton, { backgroundColor: colors.notification }]}
+                        accessibilityLabel={t('musicList.locateCurrent')}
+                        style={[
+                            styles.badgeButton,
+                            { backgroundColor: palette.surfacePanel },
+                        ]}
                         onPress={scrollToHighlight}
                     >
                         <Icon
                             name="crosshair"
                             size={iconSizeConst.normal}
-                            color={colors.text}
+                            color={palette.text}
                         />
                     </Pressable>
                 </View>
@@ -215,34 +243,34 @@ export default function MusicList(props: IMusicListProps) {
 
 const styles = responsiveStyles(() =>
     StyleSheet.create({
-    container: {
-        flex: 1,
-        width: "100%",
-    },
-    containerWide: {
-        maxWidth: MAX_CONTENT_WIDTH,
-        alignSelf: "center",
-    },
-    badge: {
-        position: "absolute",
-        bottom: rpx(80),
-        right: rpx(84),
-        zIndex: 1000,
-    },
-    badgeButton: {
-        width: rpx(64),
-        height: rpx(64),
-        borderRadius: rpx(32),
-        justifyContent: "center",
-        alignItems: "center",
-        shadowColor: "#000",
-        shadowOffset: {
-            width: 0,
-            height: 2,
+        container: {
+            flex: 1,
+            width: '100%',
         },
-        shadowOpacity: 0.25,
-        shadowRadius: 3.84,
-        elevation: 5,
-    },
+        containerWide: {
+            maxWidth: MAX_CONTENT_WIDTH,
+            alignSelf: 'center',
+        },
+        badge: {
+            position: 'absolute',
+            bottom: rpx(80),
+            right: rpx(84),
+            zIndex: 1000,
+        },
+        badgeButton: {
+            width: rpx(64),
+            height: rpx(64),
+            borderRadius: rpx(32),
+            justifyContent: 'center',
+            alignItems: 'center',
+            shadowColor: '#000',
+            shadowOffset: {
+                width: 0,
+                height: 2,
+            },
+            shadowOpacity: 0.25,
+            shadowRadius: 3.84,
+            elevation: 5,
+        },
     }),
 );

@@ -1,27 +1,26 @@
-import Text from "@ft/base/appText";
-import FastImage from "@ft/base/fastImage";
-import ThemeText from "@ft/base/themeText";
-import useColors from "@ft/hooks/useColors";
-import useEffectiveArtwork from "@ft/hooks/useEffectiveArtwork";
-import { ROUTE_PATH, useNavigate } from "@ft/router";
-import { ImgAsset } from "@ft/tokens/assetsConst";
-import { timingConfig } from "@ft/tokens/commonConst";
-import rpx, { responsiveStyles } from "@ft/utils/rpx";
-import Color from "color";
-import React, { memo, useLayoutEffect, useMemo } from "react";
-import { StyleSheet, View } from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Text from '@ft/base/appText';
+import FastImage from '@ft/base/fastImage';
+import ThemeText from '@ft/base/themeText';
+import useEffectiveArtwork from '@ft/hooks/useEffectiveArtwork';
+import { ROUTE_PATH, useNavigate } from '@ft/router';
+import { ImgAsset } from '@ft/tokens/assetsConst';
+import { timingConfig } from '@ft/tokens/commonConst';
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
+import rpx, { responsiveStyles } from '@ft/utils/rpx';
+import Color from 'color';
+import React, { memo, useLayoutEffect, useMemo } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
     SharedValue,
     runOnJS,
     useAnimatedStyle,
     useSharedValue,
     withTiming,
-} from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+} from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import TrackPlayer, { usePlayList } from "@/compat/trackPlayer";
-
+import TrackPlayer, { usePlayList } from '@/compat/trackPlayer';
 
 interface IBarMusicItemProps {
     musicItem: IMusic.IMusicItem | null;
@@ -30,7 +29,7 @@ interface IBarMusicItemProps {
 }
 function BarMusicItemInner(props: IBarMusicItemProps) {
     const { musicItem, activeIndex, transformSharedValue } = props;
-    const colors = useColors();
+    const palette = useConceptPalette();
     const safeAreaInsets = useSafeAreaInsets();
     // 换源后原平台封面可能已失效：底部条与播放页头部使用同一张「有效封面」
     const effectiveArtwork = useEffectiveArtwork();
@@ -53,7 +52,8 @@ function BarMusicItemInner(props: IBarMusicItemProps) {
                     paddingLeft: rpx(24) + safeAreaInsets.left,
                 },
                 animatedStyles,
-            ]}>
+            ]}
+        >
             <FastImage
                 style={styles.artworkImg}
                 source={effectiveArtwork}
@@ -63,17 +63,19 @@ function BarMusicItemInner(props: IBarMusicItemProps) {
                 ellipsizeMode="tail"
                 accessible={false}
                 style={styles.textWrapper}
-                numberOfLines={1}>
+                numberOfLines={1}
+            >
                 <ThemeText fontSize="content" fontColor="musicBarText">
                     {musicItem?.title}
                 </ThemeText>
                 {musicItem?.artist && (
                     <ThemeText
                         fontSize="description"
-                        color={Color(colors.musicBarText ?? "#FFFFFF")
+                        color={Color(palette.text ?? '#FFFFFF')
                             .alpha(0.6)
-                            .toString()}>
-                        {" "}
+                            .toString()}
+                    >
+                        {' '}
                         -{musicItem.artist}
                     </ThemeText>
                 )}
@@ -91,22 +93,22 @@ const BarMusicItem = memo(
 
 const styles = responsiveStyles(() =>
     StyleSheet.create({
-    container: {
-        flexDirection: "row",
-        width: "100%",
-        alignItems: "center",
-        position: "absolute",
-    },
-    textWrapper: {
-        flexGrow: 1,
-        flexShrink: 1,
-    },
-    artworkImg: {
-        width: rpx(96),
-        height: rpx(96),
-        borderRadius: rpx(48),
-        marginRight: rpx(24),
-    },
+        container: {
+            flexDirection: 'row',
+            width: '100%',
+            alignItems: 'center',
+            position: 'absolute',
+        },
+        textWrapper: {
+            flexGrow: 1,
+            flexShrink: 1,
+        },
+        artworkImg: {
+            width: rpx(96),
+            height: rpx(96),
+            borderRadius: rpx(48),
+            marginRight: rpx(24),
+        },
     }),
 );
 
@@ -138,7 +140,7 @@ export default function MusicInfo(props: IMusicInfoProps) {
             prev: TrackPlayer.previousMusic,
             next: TrackPlayer.nextMusic,
         };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 上游刻意用该值触发重算，删除会改变刷新时机
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- 上游刻意用该值触发重算，删除会改变刷新时机
     }, [musicItem, playLists]);
 
     // +- 1
@@ -154,7 +156,7 @@ export default function MusicInfo(props: IMusicInfoProps) {
 
     useLayoutEffect(() => {
         transformSharedValue.value = 0;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 引用恒定（setter/动画值），写进依赖只会多渲染
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- 引用恒定（setter/动画值），写进依赖只会多渲染
     }, [musicItem]);
 
     const panGesture = Gesture.Pan()
@@ -217,12 +219,13 @@ export default function MusicInfo(props: IMusicInfoProps) {
                 style={musicInfoStyles.infoContainer}
                 accessible
                 accessibilityRole="button"
-                accessibilityLabel={`当前播放：${musicItem?.title ?? ""}，${
-                    musicItem?.artist ?? ""
+                accessibilityLabel={`当前播放：${musicItem?.title ?? ''}，${
+                    musicItem?.artist ?? ''
                 }。左右滑动可切换歌曲`}
                 onLayout={e => {
                     musicItemWidthValue.value = e.nativeEvent.layout.width;
-                }}>
+                }}
+            >
                 <BarMusicItem
                     transformSharedValue={transformSharedValue}
                     musicItem={siblingMusicItems.prev}
@@ -246,9 +249,9 @@ export default function MusicInfo(props: IMusicInfoProps) {
 const musicInfoStyles = StyleSheet.create({
     infoContainer: {
         flex: 1,
-        height: "100%",
-        alignItems: "center",
-        flexDirection: "row",
-        overflow: "hidden",
+        height: '100%',
+        alignItems: 'center',
+        flexDirection: 'row',
+        overflow: 'hidden',
     },
 });

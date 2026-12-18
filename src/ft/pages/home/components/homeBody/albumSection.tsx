@@ -1,9 +1,9 @@
 /**
  * 板块：新碟速递
  *
- * 数据取自音源 `getTopLists()` 的「新碟速递」分组（网易云的新碟上架），
+ * 优先音源独立新碟方法 `getNewAlbums()`；无该能力时回退榜单分组里的「新碟速递」。
  * 取数逻辑统一在 `@ft/core/newReleases`，这里只负责渲染横向卡片。
- * 音源不提供该分组时整块不渲染，而不是留一个永远空的板块。
+ * 音源不提供新碟数据时整块不渲染，而不是留一个永远空的板块。
  */
 import { loadNewReleases, toAlbumDetailItem } from '@ft/core/newReleases';
 import { useI18N } from '@ft/i18n';
@@ -96,6 +96,7 @@ export default function AlbumSection({ refreshToken, onRefreshDone }: IProps) {
                         <SheetCard
                             key={`${item.platform}-${item.id}`}
                             title={item.title ?? t('common.untitledAlbum')}
+                            sub={item.artist}
                             cover={item.coverImg ?? item.artwork}
                             onPress={() =>
                                 navigate(ROUTE_PATH.ALBUM_DETAIL, {
@@ -119,7 +120,7 @@ const styles = responsiveStyles(() =>
             marginTop: rpx(24),
         },
         sectionHeaderWrapper: {
-            paddingHorizontal: rpx(16),
+            paddingHorizontal: rpx(32),
         },
     }),
 );

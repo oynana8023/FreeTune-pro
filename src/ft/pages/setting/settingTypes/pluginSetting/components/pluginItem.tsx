@@ -6,9 +6,9 @@ import ThemeText from '@ft/base/themeText';
 import { showDialog } from '@ft/components/dialogs/useDialog';
 import { showPanel } from '@ft/components/panels/usePanel';
 import { toLegacyPlugin } from '@ft/core/legacyPlugin';
-import useColors from '@ft/hooks/useColors';
 import useRerender from '@ft/hooks/useRerender';
 import { useI18N } from '@ft/i18n';
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
 import Clipboard from '@ft/utils/clipboard';
 import rpx, { responsiveStyles } from '@ft/utils/rpx';
 import Toast from '@ft/utils/toast';
@@ -46,7 +46,7 @@ function PluginItemInner(props: IPluginItemProps) {
         onMoveOrder,
     } = props;
     const plugin = 'raw' in rawPlugin ? rawPlugin : toLegacyPlugin(rawPlugin);
-    const colors = useColors();
+    const palette = useConceptPalette();
     const enabled = usePluginEnabled(plugin);
     const { t } = useI18N();
     const rerender = useRerender();
@@ -325,7 +325,7 @@ function PluginItemInner(props: IPluginItemProps) {
             style={[
                 styles.container,
                 {
-                    backgroundColor: colors.card,
+                    backgroundColor: palette.surface,
                 },
             ]}
         >

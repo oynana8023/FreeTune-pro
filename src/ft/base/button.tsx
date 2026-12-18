@@ -1,24 +1,22 @@
-import ThemeText from "@ft/base/themeText";
-import useColors from "@ft/hooks/useColors";
-import { useConceptPalette } from "@ft/tokens/conceptTokens";
-import rpx, { responsiveStyles } from "@ft/utils/rpx";
-import React from "react";
+import ThemeText from '@ft/base/themeText';
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
+import rpx, { responsiveStyles } from '@ft/utils/rpx';
+import React from 'react';
 import {
     GestureResponderEvent,
     StyleProp,
     StyleSheet,
     TouchableOpacity,
     ViewStyle,
-} from "react-native";
+} from 'react-native';
 
 export function Button(props: {
-    type?: "normal" | "primary";
+    type?: 'normal' | 'primary';
     text: string;
     style?: StyleProp<ViewStyle>;
     onPress?: (evt: GestureResponderEvent) => void;
 }) {
-    const { type = "normal", text, style, onPress } = props;
-    const colors = useColors();
+    const { type = 'normal', text, style, onPress } = props;
     const palette = useConceptPalette();
 
     return (
@@ -29,11 +27,14 @@ export function Button(props: {
                 styles.bottomBtn,
                 {
                     backgroundColor:
-                        type === "normal" ? colors.placeholder : colors.primary,
+                        type === 'normal'
+                            ? palette.surfaceMuted
+                            : palette.accent,
                 },
                 style,
-            ]}>
-            <ThemeText color={type === "normal" ? undefined : palette.onAccent}>
+            ]}
+        >
+            <ThemeText color={type === 'normal' ? undefined : palette.onAccent}>
                 {text}
             </ThemeText>
         </TouchableOpacity>
@@ -42,12 +43,12 @@ export function Button(props: {
 
 const styles = responsiveStyles(() =>
     StyleSheet.create({
-    bottomBtn: {
-        borderRadius: rpx(36),
-        flexShrink: 0,
-        justifyContent: "center",
-        alignItems: "center",
-        height: rpx(72),
-    },
+        bottomBtn: {
+            borderRadius: rpx(36),
+            flexShrink: 0,
+            justifyContent: 'center',
+            alignItems: 'center',
+            height: rpx(72),
+        },
     }),
 );

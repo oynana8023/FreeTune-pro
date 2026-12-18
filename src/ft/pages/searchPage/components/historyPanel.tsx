@@ -1,30 +1,29 @@
-import Chip from "@ft/base/chip";
-import Empty from "@ft/base/empty";
-import Loading from "@ft/base/loading";
-import Button from "@ft/base/textButton";
-import ThemeText from "@ft/base/themeText";
-import { useI18N } from "@ft/i18n";
-import { useConceptPalette } from "@ft/tokens/conceptTokens";
-import rpx, { responsiveStyles } from "@ft/utils/rpx";
-import { useSetAtom } from "jotai";
-import React, { useEffect, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import AppText from '@ft/base/appText';
+import Chip from '@ft/base/chip';
+import Empty from '@ft/base/empty';
+import Loading from '@ft/base/loading';
+import Button from '@ft/base/textButton';
+import { useI18N } from '@ft/i18n';
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
+import rpx, { responsiveStyles } from '@ft/utils/rpx';
+import { useSetAtom } from 'jotai';
+import React, { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import {
     addHistory,
     getHistory,
     removeAllHistory,
     removeHistory,
-} from "../common/historySearch";
-import useSearch from "../hooks/useSearch";
+} from '../common/historySearch';
+import useSearch from '../hooks/useSearch';
 import {
     PageStatus,
     initSearchResults,
     pageStatusAtom,
     queryAtom,
     searchResultsAtom,
-} from "../store/atoms";
-
+} from '../store/atoms';
 
 export default function () {
     const [history, setHistory] = useState<string[] | null>(null);
@@ -47,21 +46,29 @@ export default function () {
             ) : (
                 <>
                     <View style={style.header}>
-                        <ThemeText fontSize="title" fontWeight="semibold">
-                            {t("searchPage.history")}
-                        </ThemeText>
+                        <AppText
+                            style={{
+                                color: palette.text,
+                                fontSize: rpx(32),
+                                fontWeight: '600',
+                            }}
+                        >
+                            {t('searchPage.history')}
+                        </AppText>
                         <Button
                             fontColor="textSecondary"
                             onPress={async () => {
                                 await removeAllHistory();
                                 getHistory().then(setHistory);
-                            }}>
-                            {t("common.clear")}
+                            }}
+                        >
+                            {t('common.clear')}
                         </Button>
                     </View>
                     <ScrollView
                         style={style.historyContent}
-                        contentContainerStyle={style.historyContentConainer}>
+                        contentContainerStyle={style.historyContentConainer}
+                    >
                         {history.length ? (
                             history.map(_ => (
                                 <Chip
@@ -87,7 +94,8 @@ export default function () {
                                         search(_, 1);
                                         addHistory(_);
                                         setQuery(_);
-                                    }}>
+                                    }}
+                                >
                                     {_}
                                 </Chip>
                             ))
@@ -103,32 +111,32 @@ export default function () {
 
 const style = responsiveStyles(() =>
     StyleSheet.create({
-    wrapper: {
-        width: "100%",
-        maxWidth: "100%",
-        flexDirection: "column",
-        padding: rpx(24),
-        flex: 1,
-    },
-    header: {
-        width: "100%",
-        flexDirection: "row",
-        paddingVertical: rpx(28),
-        justifyContent: "space-between",
-        alignItems: "center",
-    },
-    historyContent: {
-        width: "100%",
-        flex: 1,
-    },
-    historyContentConainer: {
-        flexDirection: "row",
-        flexWrap: "wrap",
-    },
-    chip: {
-        flexGrow: 0,
-        marginRight: rpx(24),
-        marginBottom: rpx(24),
-    },
+        wrapper: {
+            width: '100%',
+            maxWidth: '100%',
+            flexDirection: 'column',
+            padding: rpx(24),
+            flex: 1,
+        },
+        header: {
+            width: '100%',
+            flexDirection: 'row',
+            paddingVertical: rpx(28),
+            justifyContent: 'space-between',
+            alignItems: 'center',
+        },
+        historyContent: {
+            width: '100%',
+            flex: 1,
+        },
+        historyContentConainer: {
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+        },
+        chip: {
+            flexGrow: 0,
+            marginRight: rpx(24),
+            marginBottom: rpx(24),
+        },
     }),
 );

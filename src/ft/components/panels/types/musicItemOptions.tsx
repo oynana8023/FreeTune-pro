@@ -9,7 +9,6 @@ import lyricManager from '@ft/core/lyricManager';
 import mediaCache from '@ft/core/mediaCache';
 import musicHistory from '@ft/core/musicHistory';
 import { hasMvSupport, listMusicMVs } from '@ft/core/mv';
-import useOrientation from '@ft/hooks/useOrientation';
 import { useI18N } from '@ft/i18n';
 import { ROUTE_PATH, useNavigate } from '@ft/router';
 import { ImgAsset } from '@ft/tokens/assetsConst';
@@ -19,8 +18,7 @@ import { getMediaExtraProperty } from '@ft/utils/mediaExtra';
 import rpx, { responsiveStyles } from '@ft/utils/rpx';
 import Toast from '@ft/utils/toast';
 import React from 'react';
-import { Share, StyleSheet, View } from 'react-native';
-import { FlatList } from 'react-native-gesture-handler';
+import { SectionList, Share, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Config from '@/compat/appConfig';
@@ -32,6 +30,7 @@ import { download } from '@/core/download';
 import { hidePanel, showPanel } from '../usePanel';
 
 import type { QualityKey } from '@/types';
+import type { ILanguageData } from '@ft/types/core/i18n';
 
 interface IMusicItemOptionsProps {
     /** 歌曲信息 */
@@ -42,20 +41,38 @@ interface IMusicItemOptionsProps {
     from?: string;
 }
 
+type MenuGroup =
+    | 'relate'
+    | 'queue'
+    | 'download'
+    | 'share'
+    | 'lyric'
+    | 'setting'
+    | 'cache';
+
 interface IOption {
+    group: MenuGroup;
     icon: IIconName;
     title: string;
     onPress?: () => void;
     show?: boolean;
 }
 
+/** 分组顺序与 i18n 标题键；空分组自动隐藏 */
+const GROUP_ORDER: { key: MenuGroup; titleKey: keyof ILanguageData }[] = [
+    { key: 'relate', titleKey: 'panel.musicItemOptions.groupRelate' },
+    { key: 'queue', titleKey: 'panel.musicItemOptions.groupQueue' },
+    { key: 'download', titleKey: 'panel.musicItemOptions.groupDownload' },
+    { key: 'share', titleKey: 'panel.musicItemOptions.groupShare' },
+    { key: 'lyric', titleKey: 'panel.musicItemOptions.groupLyric' },
+    { key: 'setting', titleKey: 'panel.musicItemOptions.groupSetting' },
+    { key: 'cache', titleKey: 'panel.musicItemOptions.groupCache' },
+];
+
 export default function MusicItemOptions(props: IMusicItemOptionsProps) {
     const { musicItem, musicSheet, from } = props ?? {};
     const { t } = useI18N();
     const navigate = useNavigate();
-    const orientation = useOrientation();
-    /** 横屏菜单是两列，竖屏保持单列；不是把单列拉宽 */
-    const landscape = orientation === 'horizontal';
 
     const safeAreaInsets = useSafeAreaInsets();
 
@@ -96,6 +113,7 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
 
     const options: IOption[] = [
         {
+            group: 'relate',
             icon: 'user',
             show: !!firstArtist,
             title: t('panel.musicItemOptions.author', {
@@ -104,6 +122,7 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
             onPress: () => searchMedia(firstArtist, 'artist'),
         },
         {
+            group: 'relate',
             icon: 'album-outline',
             show: !!musicItem.album,
             title: t('panel.musicItemOptions.album', {
@@ -112,6 +131,7 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
             onPress: () => searchMedia(String(musicItem.album), 'album'),
         },
         {
+            group: 'queue',
             icon: 'motion-play',
             title: t('musicListEditor.addToNextPlay'),
             onPress: () => {
@@ -120,6 +140,7 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
             },
         },
         {
+            group: 'queue',
             icon: 'folder-plus',
             title: t('musicListEditor.addToSheet'),
             onPress: () => {
@@ -127,6 +148,7 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
             },
         },
         {
+            group: 'download',
             icon: 'arrow-down-tray',
             title: t('common.download'),
             show: !downloaded,
@@ -141,17 +163,20 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
             },
         },
         {
+            group: 'download',
             icon: 'check-circle-outline',
             title: t('panel.musicItemOptions.downloaded'),
             show: !!downloaded,
         },
         {
+            group: 'relate',
             icon: 'play',
             show: mvSupported,
             title: t('panel.musicItemOptions.playMv'),
             onPress: openMv,
         },
         {
+            group: 'share',
             icon: 'share',
             title: t('panel.musicItemOptions.shareSong'),
             onPress: () => {
@@ -164,6 +189,7 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
             },
         },
         {
+            group: 'share',
             icon: 'album-outline',
             title: t('panel.musicItemOptions.sharePoster'),
             onPress: () => {
@@ -174,6 +200,7 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
             },
         },
         {
+            group: 'queue',
             icon: 'trash-outline',
             title: t('common.delete'),
             show: !!musicSheet,
@@ -190,6 +217,7 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
             },
         },
         {
+            group: 'download',
             icon: 'trash-outline',
             title: t('panel.musicItemOptions.deleteLocalDownload'),
             show: !!downloaded,
@@ -216,6 +244,7 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
             },
         },
         {
+            group: 'relate',
             icon: 'chat-bubble-oval-left-ellipsis',
             title: t('panel.musicItemOptions.readComment'),
             show: !!pluginManager
@@ -230,6 +259,7 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
             },
         },
         {
+            group: 'lyric',
             icon: 'link',
             title: associatedLrc
                 ? t('panel.musicItemOptions.associatedLyric', {
@@ -250,6 +280,7 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
             },
         },
         {
+            group: 'lyric',
             icon: 'link-slash',
             title: t('panel.musicItemOptions.unassociateLyric'),
             show: !!associatedLrc,
@@ -262,6 +293,7 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
             },
         },
         {
+            group: 'setting',
             icon: 'alarm-outline',
             title: t('panel.musicItemOptions.timingClose'),
             show: from === ROUTE_PATH.MUSIC_DETAIL,
@@ -270,6 +302,7 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
             },
         },
         {
+            group: 'setting',
             icon: 'strategy',
             title: t('panel.musicQuality.title', { type: t('common.play') }),
             show: from === ROUTE_PATH.MUSIC_DETAIL,
@@ -283,12 +316,14 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
             },
         },
         {
+            group: 'setting',
             icon: 'play-circle-outline',
             title: t('panel.playRate.title'),
             show: from === ROUTE_PATH.MUSIC_DETAIL,
             onPress: () => showPanel('PlayRate'),
         },
         {
+            group: 'cache',
             icon: 'archive-box-x-mark',
             title: t('panel.musicItemOptions.clearPluginCache'),
             onPress: () => {
@@ -298,9 +333,12 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
         },
     ];
 
-    // 先过滤再进列表：FlatList 的 data 里留 show:false 也会占一行（横屏两列还会占半格），
-    // 空行会把下面的项顶出可视区，表现就是「菜单里少了分享歌曲/歌词关联」。
-    const visibleOptions = options.filter(item => item.show !== false);
+    // 按分组聚合：先过滤 show:false（横屏两列留空行会占半格、顶出可视区），
+    // 空分组整段隐藏；分组标题跨整行渲染。
+    const sections = GROUP_ORDER.map(g => ({
+        title: t(g.titleKey),
+        data: options.filter(o => o.group === g.key && o.show !== false),
+    })).filter(s => s.data.length);
 
     return (
         <PanelBase
@@ -327,13 +365,8 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
                         </View>
                     </View>
                     <View style={style.wrapper}>
-                        <FlatList
-                            key={landscape ? 'landscape-2col' : 'portrait-1col'}
-                            numColumns={landscape ? 2 : 1}
-                            columnWrapperStyle={
-                                landscape ? style.columnWrapper : undefined
-                            }
-                            data={visibleOptions}
+                        <SectionList
+                            sections={sections}
                             ListFooterComponent={<View style={style.footer} />}
                             style={[
                                 style.listWrapper,
@@ -342,13 +375,21 @@ export default function MusicItemOptions(props: IMusicItemOptionsProps) {
                                 },
                             ]}
                             keyExtractor={_ => _.title}
+                            renderSectionHeader={({ section }) => (
+                                <View style={style.groupHeader}>
+                                    <ThemeText
+                                        fontColor="textSecondary"
+                                        fontSize="description"
+                                        fontWeight="bold"
+                                    >
+                                        {section.title}
+                                    </ThemeText>
+                                </View>
+                            )}
                             renderItem={({ item }) => (
                                 <ListItem
                                     withHorizontalPadding
                                     heightType="small"
-                                    style={
-                                        landscape ? style.menuCell : undefined
-                                    }
                                     onPress={item.onPress}
                                 >
                                     <ListItem.ListItemIcon
@@ -382,12 +423,10 @@ const style = responsiveStyles(() =>
         listWrapper: {
             paddingTop: rpx(12),
         },
-        columnWrapper: {
-            justifyContent: 'space-between',
-        },
-        menuCell: {
-            flex: 1,
-            minWidth: 0,
+        groupHeader: {
+            paddingHorizontal: rpx(24),
+            paddingTop: rpx(16),
+            paddingBottom: rpx(6),
         },
         artwork: {
             width: rpx(140),

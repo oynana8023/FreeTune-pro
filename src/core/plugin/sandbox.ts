@@ -23,7 +23,6 @@ import { appVersion, os } from '@/infra/device';
 import { compileLxSource, looksLikeLxSource } from './lxAdapter';
 import { deprecatedMethodFallbacks } from './normalizer';
 
-
 import type { PluginMethods } from './types';
 import type { PluginDefinition } from '@/types';
 
@@ -207,6 +206,9 @@ const EXTENSION_METHOD_NAMES: string[] = [
     'getMusicMVs',
     'getVideoUrl',
     'getArtistImages',
+    'getMvList',
+    'getArtistList',
+    'getNewAlbums',
     'getAuthStatus',
     'loginQrCreate',
     'loginQrPoll',
@@ -336,7 +338,9 @@ export function compile(source: string, env: SandboxEnv): CompileResult {
     const record = definition as unknown as Record<string, unknown>;
     // 先收直接实现的规范名，再把只实现 deprecated 旧名的能力归到规范名
     const supported = new Set<keyof PluginMethods>();
-    for (const name of (METHOD_NAMES as string[]).concat(EXTENSION_METHOD_NAMES)) {
+    for (const name of (METHOD_NAMES as string[]).concat(
+        EXTENSION_METHOD_NAMES,
+    )) {
         if (typeof record[name] === 'function') {
             supported.add(name as keyof PluginMethods);
         }

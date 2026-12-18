@@ -150,6 +150,11 @@ export function buildExtensions(ctx: MethodContext): PluginExtensions {
             callExtension(ctx, 'getVideoUrl', [item, quality]),
         getArtistImages: (item, page = 1) =>
             callExtension(ctx, 'getArtistImages', [item, page]),
+        getMvList: (page, keyword) =>
+            callExtension(ctx, 'getMvList', [page, keyword]),
+        getArtistList: (page, options) =>
+            callExtension(ctx, 'getArtistList', [page, options]),
+        getNewAlbums: page => callExtension(ctx, 'getNewAlbums', [page]),
         getAuthStatus: () => callExtension(ctx, 'getAuthStatus', []),
         loginQrCreate: () => callExtension(ctx, 'loginQrCreate', []),
         loginQrPoll: key => callExtension(ctx, 'loginQrPoll', [key]),
@@ -198,5 +203,10 @@ export function buildMethods(ctx: MethodContext): PluginMethods {
             callExtension(ctx, 'getVideoUrl', [item, quality]),
         getArtistImages: (item, page = 1) =>
             callExtension(ctx, 'getArtistImages', [item, page]),
+        getMvList: (page, keyword) =>
+            callExtension(ctx, 'getMvList', [page, keyword]),
+        getArtistList: (page, options) =>
+            callExtension(ctx, 'getArtistList', [page, options]),
+        getNewAlbums: page => callExtension(ctx, 'getNewAlbums', [page]),
     };
 }

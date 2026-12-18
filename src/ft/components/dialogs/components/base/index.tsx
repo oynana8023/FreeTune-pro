@@ -1,12 +1,11 @@
-import Divider from "@ft/base/divider";
-import ThemeText from "@ft/base/themeText";
-import useColors from "@ft/hooks/useColors";
-import useOrientation from "@ft/hooks/useOrientation";
-import { timingConfig } from "@ft/tokens/commonConst";
-import { useConceptPalette } from "@ft/tokens/conceptTokens";
-import { fontSizeConst } from "@ft/tokens/uiConst";
-import rpx, { vh, vw , responsiveStyles } from "@ft/utils/rpx";
-import React, { ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import Divider from '@ft/base/divider';
+import ThemeText from '@ft/base/themeText';
+import useOrientation from '@ft/hooks/useOrientation';
+import { timingConfig } from '@ft/tokens/commonConst';
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
+import { fontSizeConst } from '@ft/tokens/uiConst';
+import rpx, { vh, vw, responsiveStyles } from '@ft/utils/rpx';
+import React, { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
     BackHandler,
     Keyboard,
@@ -17,13 +16,13 @@ import {
     TouchableWithoutFeedback,
     View,
     ViewStyle,
-} from "react-native";
-import { ScrollView } from "react-native-gesture-handler";
+} from 'react-native';
+import { ScrollView } from 'react-native-gesture-handler';
 import Animated, {
     useAnimatedStyle,
     useSharedValue,
     withTiming,
-} from "react-native-reanimated";
+} from 'react-native-reanimated';
 
 interface IDialogProps {
     onDismiss?: () => void;
@@ -35,7 +34,9 @@ function Dialog(props: IDialogProps) {
 
     const sharedShowValue = useSharedValue(0);
     const palette = useConceptPalette();
-    const backHandlerRef = useRef<NativeEventSubscription | undefined>(undefined);
+    const backHandlerRef = useRef<NativeEventSubscription | undefined>(
+        undefined,
+    );
     // 带输入框的对话框（定时关闭、插件订阅）同样会被键盘盖住下半截：
     // 居中卡片按键盘高度的一半上移，保证输入框和按钮都在键盘之上。
     const [keyboardHeight, setKeyboardHeight] = useState(0);
@@ -43,16 +44,16 @@ function Dialog(props: IDialogProps) {
 
     // 对话框宽度
     const dialogContainerStyle: ViewStyle =
-        orientation === "vertical"
+        orientation === 'vertical'
             ? {
-                width: vw(100) - rpx(72),
-            }
+                  width: vw(100) - rpx(72),
+              }
             : {
-                // 横屏 / 平板：80% 在 1600dp 屏上会撑到 1280dp，一行字横跨两米。
-                // 与底部面板同一口径，收拢到 600dp 居中。
-                width: "80%",
-                maxWidth: 600,
-            };
+                  // 横屏 / 平板：80% 在 1600dp 屏上会撑到 1280dp，一行字横跨两米。
+                  // 与底部面板同一口径，收拢到 600dp 居中。
+                  width: '80%',
+                  maxWidth: 600,
+              };
 
     useEffect(() => {
         sharedShowValue.value = 1;
@@ -61,17 +62,17 @@ function Dialog(props: IDialogProps) {
             backHandlerRef.current = undefined;
         }
         backHandlerRef.current = BackHandler.addEventListener(
-            "hardwareBackPress",
+            'hardwareBackPress',
             () => {
                 onDismiss?.();
                 return true;
             },
         );
 
-        const showSub = Keyboard.addListener("keyboardDidShow", e =>
+        const showSub = Keyboard.addListener('keyboardDidShow', e =>
             setKeyboardHeight(e.endCoordinates?.height ?? 0),
         );
-        const hideSub = Keyboard.addListener("keyboardDidHide", () =>
+        const hideSub = Keyboard.addListener('keyboardDidHide', () =>
             setKeyboardHeight(0),
         );
         return () => {
@@ -83,7 +84,7 @@ function Dialog(props: IDialogProps) {
                 backHandlerRef.current = undefined;
             }
         };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 上游按需裁剪依赖以控制重取时机；补齐需真机回归
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- 上游按需裁剪依赖以控制重取时机；补齐需真机回归
     }, []);
 
     const containerStyle = useAnimatedStyle(() => {
@@ -112,7 +113,8 @@ function Dialog(props: IDialogProps) {
         <View style={styles.backContainer}>
             <TouchableWithoutFeedback
                 style={styles.container}
-                onPress={onDismiss}>
+                onPress={onDismiss}
+            >
                 <Animated.View
                     style={[
                         styles.container,
@@ -134,7 +136,8 @@ function Dialog(props: IDialogProps) {
                         backgroundColor: palette.surfacePanel,
                         shadowColor: palette.shadow,
                     },
-                ]}>
+                ]}
+            >
                 {children}
             </Animated.View>
         </View>
@@ -154,11 +157,12 @@ function Title(props: IDialogTitleProps) {
     return (
         <>
             <View style={[styles.titleContainer, containerStyle]}>
-                {typeof children === "string" || stringContent ? (
+                {typeof children === 'string' || stringContent ? (
                     <ThemeText
                         fontSize="title"
                         fontWeight="bold"
-                        numberOfLines={1}>
+                        numberOfLines={1}
+                    >
                         {children}
                     </ThemeText>
                 ) : (
@@ -180,7 +184,7 @@ function Content(props: IDialogContentProps) {
     const { children, style, needScroll } = props;
 
     const content =
-        typeof children === "string" ? (
+        typeof children === 'string' ? (
             <ThemeText fontSize="content" style={styles.defaultFontStyle}>
                 {children}
             </ThemeText>
@@ -196,7 +200,8 @@ function Content(props: IDialogContentProps) {
                     maxHeight: vh(50),
                 },
                 style,
-            ]}>
+            ]}
+        >
             {needScroll ? <ScrollView>{content}</ScrollView> : content}
         </View>
     );
@@ -206,7 +211,7 @@ interface IDialogActionsProps {
     children?: ReactNode;
     actions?: Array<{
         title: string;
-        type?: "normal" | "primary";
+        type?: 'normal' | 'primary';
         show?: boolean;
         onPress?: () => void;
     }>;
@@ -241,7 +246,7 @@ function Actions(props: IDialogActionsProps) {
 
     return (
         <View style={[styles.actionsContainer, style]}>
-            {typeof children === "string" ? (
+            {typeof children === 'string' ? (
                 <ThemeText fontSize="content" numberOfLines={1}>
                     {children}
                 </ThemeText>
@@ -253,13 +258,12 @@ function Actions(props: IDialogActionsProps) {
 }
 
 function BottomButton(props: {
-    type?: "normal" | "primary";
+    type?: 'normal' | 'primary';
     text: string;
     style?: StyleProp<ViewStyle>;
     onPress?: () => void;
 }) {
-    const { type = "normal", text, style, onPress } = props;
-    const colors = useColors();
+    const { type = 'normal', text, style, onPress } = props;
     const palette = useConceptPalette();
 
     return (
@@ -270,11 +274,14 @@ function BottomButton(props: {
                 styles.bottomBtn,
                 {
                     backgroundColor:
-                        type === "normal" ? colors.placeholder : colors.primary,
+                        type === 'normal'
+                            ? palette.surfaceMuted
+                            : palette.accent,
                 },
                 style,
-            ]}>
-            <ThemeText color={type === "normal" ? undefined : palette.onAccent}>
+            ]}
+        >
+            <ThemeText color={type === 'normal' ? undefined : palette.onAccent}>
                 {text}
             </ThemeText>
         </TouchableOpacity>
@@ -283,81 +290,81 @@ function BottomButton(props: {
 
 const styles = responsiveStyles(() =>
     StyleSheet.create({
-    bottomBtn: {
-        borderRadius: rpx(36),
-        flex: 1,
-        flexShrink: 0,
-        justifyContent: "center",
-        alignItems: "center",
-        height: rpx(72),
-    },
-    backContainer: {
-        position: "absolute",
-        zIndex: 16299,
-        width: "100%",
-        height: "100%",
-        left: 0,
-        top: 0,
-        alignItems: "center",
-        justifyContent: "center",
-    },
-    container: {
-        zIndex: 16300,
-        position: "absolute",
-        width: "100%",
-        height: "100%",
-        left: 0,
-        top: 0,
-    },
-    dialogContainer: {
-        position: "absolute",
-        width: "80%",
-        zIndex: 16310,
-        borderRadius: rpx(24),
-        backgroundColor: "transparent",
-        shadowOffset: {
-            width: 0,
-            height: 2,
+        bottomBtn: {
+            borderRadius: rpx(36),
+            flex: 1,
+            flexShrink: 0,
+            justifyContent: 'center',
+            alignItems: 'center',
+            height: rpx(72),
         },
-        shadowOpacity: 0.5,
-        shadowRadius: 4,
+        backContainer: {
+            position: 'absolute',
+            zIndex: 16299,
+            width: '100%',
+            height: '100%',
+            left: 0,
+            top: 0,
+            alignItems: 'center',
+            justifyContent: 'center',
+        },
+        container: {
+            zIndex: 16300,
+            position: 'absolute',
+            width: '100%',
+            height: '100%',
+            left: 0,
+            top: 0,
+        },
+        dialogContainer: {
+            position: 'absolute',
+            width: '80%',
+            zIndex: 16310,
+            borderRadius: rpx(24),
+            backgroundColor: 'transparent',
+            shadowOffset: {
+                width: 0,
+                height: 2,
+            },
+            shadowOpacity: 0.5,
+            shadowRadius: 4,
 
-        elevation: 5,
-    },
+            elevation: 5,
+        },
 
-    defaultFontStyle: {
-        lineHeight: fontSizeConst.content * 1.5,
-    },
+        defaultFontStyle: {
+            lineHeight: fontSizeConst.content * 1.5,
+        },
 
-    /**** title */
-    titleContainer: {
-        height: rpx(88),
-        width: "100%",
-        alignItems: "center",
-        justifyContent: "center",
-        flexDirection: "row",
-        paddingHorizontal: rpx(24),
-    },
-    /** content */
-    contentContainer: {
-        width: "100%",
-        paddingHorizontal: rpx(24),
-        paddingVertical: rpx(36),
-    },
-    /** actions */
-    actionsContainer: {
-        width: "100%",
-        height: rpx(88),
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "flex-end",
-        paddingHorizontal: rpx(24),
-        marginBottom: rpx(12),
-        flexWrap: "nowrap",
-    },
-    actionButton: {
-        marginLeft: rpx(24),
-    },
+        /**** title */
+        titleContainer: {
+            height: rpx(88),
+            width: '100%',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexDirection: 'row',
+            paddingHorizontal: rpx(24),
+        },
+        /** content */
+        contentContainer: {
+            width: '100%',
+            paddingHorizontal: rpx(24),
+            paddingVertical: rpx(36),
+        },
+        /** actions */
+        actionsContainer: {
+            width: '100%',
+            height: rpx(88),
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'flex-end',
+            paddingHorizontal: rpx(24),
+            marginBottom: rpx(12),
+            flexWrap: 'nowrap',
+        },
+        actionButton: {
+            marginLeft: rpx(24),
+        },
     }),
 );
 

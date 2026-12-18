@@ -1,14 +1,14 @@
-import Icon, { IIconName } from "@ft/base/icon";
-import useColors from "@ft/hooks/useColors";
-import { ColorKey, colorMap, iconSizeConst } from "@ft/tokens/uiConst";
-import React from "react";
-import { Pressable, StyleSheet, View } from "react-native";
-import { TapGestureHandler } from "react-native-gesture-handler";
-import { SvgProps } from "react-native-svg";
+import Icon, { IIconName } from '@ft/base/icon';
+import { mapLegacyColor, useConceptPalette } from '@ft/tokens/conceptTokens';
+import { ColorKey, colorMap, iconSizeConst } from '@ft/tokens/uiConst';
+import React from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { TapGestureHandler } from 'react-native-gesture-handler';
+import { SvgProps } from 'react-native-svg';
 
 interface IIconButtonProps extends SvgProps {
     name: IIconName;
-    style?: SvgProps["style"];
+    style?: SvgProps['style'];
     sizeType?: keyof typeof iconSizeConst;
     fontColor?: ColorKey;
     color?: string;
@@ -19,15 +19,15 @@ interface IIconButtonProps extends SvgProps {
 export function IconButtonWithGesture(props: IIconButtonProps) {
     const {
         name,
-        sizeType: size = "normal",
-        fontColor = "normal",
+        sizeType: size = 'normal',
+        fontColor = 'normal',
         onPress,
         style,
         accessibilityLabel,
     } = props;
-    const colors = useColors();
+    const palette = useConceptPalette();
     const textSize = iconSizeConst[size];
-    const color = colors[colorMap[fontColor]];
+    const color = mapLegacyColor(colorMap[fontColor], palette);
     return (
         <TapGestureHandler onActivated={onPress}>
             <View>
@@ -46,8 +46,8 @@ export function IconButtonWithGesture(props: IIconButtonProps) {
 
 export default function IconButton(props: IIconButtonProps) {
     const {
-        sizeType = "normal",
-        fontColor = "normal",
+        sizeType = 'normal',
+        fontColor = 'normal',
         style,
         color,
         onPress,
@@ -56,13 +56,13 @@ export default function IconButton(props: IIconButtonProps) {
         hitSlop,
         ...iconProps
     } = props;
-    const colors = useColors();
+    const palette = useConceptPalette();
     const size = iconSizeConst[sizeType];
 
     const iconNode = (
         <Icon
             {...iconProps}
-            color={color ?? colors[colorMap[fontColor]]}
+            color={color ?? mapLegacyColor(colorMap[fontColor], palette)}
             style={[{ minWidth: size }, styles.textCenter, style]}
             size={size}
         />
@@ -84,7 +84,8 @@ export default function IconButton(props: IIconButtonProps) {
                 styles.pressable,
                 { opacity: pressed || disabled ? 0.5 : 1 },
             ]}
-            onPress={onPress}>
+            onPress={onPress}
+        >
             {iconNode}
         </Pressable>
     );
@@ -92,10 +93,10 @@ export default function IconButton(props: IIconButtonProps) {
 
 const styles = StyleSheet.create({
     textCenter: {
-        height: "100%",
-        textAlignVertical: "center",
+        height: '100%',
+        textAlignVertical: 'center',
     },
     pressable: {
-        alignSelf: "flex-start",
+        alignSelf: 'flex-start',
     },
 });

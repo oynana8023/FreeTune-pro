@@ -8,30 +8,30 @@
  *
  * 同时统一发现页三类缓存的 key 计算，避免各模块各算一套导致预热读不到。
  */
-import { readEnvelope, writeCache } from "@ft/utils/queryCache";
-import { atom, getDefaultStore, useAtomValue } from "jotai";
+import { readEnvelope, writeCache } from '@ft/utils/queryCache';
+import { atom, getDefaultStore, useAtomValue } from 'jotai';
 
-import PluginManager from "@/compat/pluginManager";
+import PluginManager from '@/compat/pluginManager';
 
 export type DiscoverCacheType =
-    | "surpriseSongs"
-    | "recommendSheets"
-    | "topList"
-    | "genreBlindBox"
-    | "newReleases";
+    | 'surpriseSongs'
+    | 'recommendSheets'
+    | 'topList'
+    | 'newReleases'
+    | 'featuredSongs'
+    | 'freeSongs'
+    | 'forYou';
 
 /** 统一计算发现页缓存 key（插件指纹隔离，插件变动自动失效） */
 export function getDiscoverCacheKey(type: DiscoverCacheType): string {
     const ability =
-        type === "recommendSheets"
-            ? "getRecommendSheetsByTag"
-            : "getTopLists";
-    let hashes = "";
+        type === 'recommendSheets' ? 'getRecommendSheetsByTag' : 'getTopLists';
+    let hashes = '';
     try {
         hashes = PluginManager.getSortedPluginsWithAbility(ability)
             .map(p => p.hash)
             .sort()
-            .join(",");
+            .join(',');
     } catch {
         // 插件系统未就绪时退化为无后缀 key，与数据源侧保持一致
     }
@@ -74,19 +74,19 @@ export function getMemoryCache<T>(key: string): T | undefined {
  * 同步、轻量，仅 3 次 MMKV 读取。
  */
 export function prefetchDiscoverData(): void {
-    (["surpriseSongs", "recommendSheets", "topList", "genreBlindBox"] as const).forEach(
-        type => {
-            const key = getDiscoverCacheKey(type);
-            try {
-                const env = readEnvelope(key);
-                if (env?.data) {
-                    memory.set(key, env.data);
-                }
-            } catch {
-                // 单条预热失败不影响其它
+    (
+        ['surpriseSongs', 'recommendSheets', 'topList', 'forYou'] as const
+    ).forEach(type => {
+        const key = getDiscoverCacheKey(type);
+        try {
+            const env = readEnvelope(key);
+            if (env?.data) {
+                memory.set(key, env.data);
             }
-        },
-    );
+        } catch {
+            // 单条预热失败不影响其它
+        }
+    });
 }
 
 /**

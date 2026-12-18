@@ -1,12 +1,12 @@
-import { RequestStateCode } from "@ft/tokens/commonConst";
-import { produce } from "@ft/utils/immutable";
-import { errorLog } from "@ft/utils/log";
-import { useAtom } from "jotai";
-import { useCallback } from "react";
+import { RequestStateCode } from '@ft/tokens/commonConst';
+import { produce } from '@ft/utils/immutable';
+import { errorLog } from '@ft/utils/log';
+import { useAtom } from 'jotai';
+import { useCallback } from 'react';
 
-import PluginManager from "@/compat/pluginManager";
+import PluginManager from '@/compat/pluginManager';
 
-import { queryResultAtom } from "../store/atoms";
+import { queryResultAtom } from '../store/atoms';
 
 export default function useQueryArtist(pluginHash: string) {
     const [queryResults, setQueryResults] = useAtom(queryResultAtom);
@@ -15,9 +15,12 @@ export default function useQueryArtist(pluginHash: string) {
         async (
             artist: IArtist.IArtistItem,
             page?: number,
-            type: IArtist.ArtistMediaType = "music",
+            type: IArtist.ArtistMediaType = 'music',
         ) => {
-            const plugin = PluginManager.getByHash(pluginHash);
+            // 跨源混排：优先按条目 platform 反查来源插件，回退路由带入的 pluginHash
+            const plugin =
+                PluginManager.getByPlatform(artist.platform) ??
+                PluginManager.getByHash(pluginHash);
 
             const prevResult = queryResults[type];
             if (
@@ -27,11 +30,14 @@ export default function useQueryArtist(pluginHash: string) {
             ) {
                 return;
             }
-            page = page ?? ((prevResult?.page ?? 0) + 1);
+            page = page ?? (prevResult?.page ?? 0) + 1;
             try {
                 setQueryResults(
                     produce(draft => {
-                        draft[type]!.state = page === 1 ? RequestStateCode.PENDING_FIRST_PAGE : RequestStateCode.PENDING_REST_PAGE;
+                        draft[type]!.state =
+                            page === 1
+                                ? RequestStateCode.PENDING_FIRST_PAGE
+                                : RequestStateCode.PENDING_REST_PAGE;
                     }),
                 );
                 const result = await plugin?.methods?.getArtistWorks?.(
@@ -53,12 +59,12 @@ export default function useQueryArtist(pluginHash: string) {
                             draft[type]!.data = [
                                 ...(draft[type]!.data ?? []),
                                 ...(result?.data ?? []),
-                            ] as typeof draft[typeof type]["data"];
+                            ] as (typeof draft)[typeof type]['data'];
                         }
                     }),
                 );
             } catch (e) {
-                errorLog("拉取作者信息失败", e);
+                errorLog('拉取作者信息失败', e);
                 setQueryResults(
                     produce(draft => {
                         draft[type]!.state = RequestStateCode.ERROR;

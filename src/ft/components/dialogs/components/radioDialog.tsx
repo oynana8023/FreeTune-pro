@@ -1,17 +1,17 @@
-import Icon, { IIconName } from "@ft/base/icon";
-import ListItem from "@ft/base/listItem";
-import ThemeText from "@ft/base/themeText";
-import Tip from "@ft/base/tip";
-import useColors from "@ft/hooks/useColors";
-import useOrientation from "@ft/hooks/useOrientation";
-import { iconSizeConst } from "@ft/tokens/uiConst";
-import rpx, { vmax, vmin } from "@ft/utils/rpx";
-import React, { useEffect, useMemo, useRef } from "react";
-import { FlatList } from "react-native-gesture-handler";
+import Icon, { IIconName } from '@ft/base/icon';
+import ListItem from '@ft/base/listItem';
+import ThemeText from '@ft/base/themeText';
+import Tip from '@ft/base/tip';
+import useOrientation from '@ft/hooks/useOrientation';
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
+import { iconSizeConst } from '@ft/tokens/uiConst';
+import rpx, { vmax, vmin } from '@ft/utils/rpx';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { FlatList } from 'react-native-gesture-handler';
 
-import { hideDialog } from "../useDialog";
+import { hideDialog } from '../useDialog';
 
-import Dialog from "./base";
+import Dialog from './base';
 
 interface IKV<T extends string | number = string | number> {
     label: string;
@@ -28,13 +28,13 @@ interface IRadioDialogProps<T extends string | number = string | number> {
 }
 
 function isObject(v: string | number | IKV): v is IKV {
-    return !(typeof v === "string" || typeof v === "number");
+    return !(typeof v === 'string' || typeof v === 'number');
 }
 
 export default function RadioDialog(props: IRadioDialogProps) {
     const { title, content, onOk, defaultSelected, tip } = props;
     const orientation = useOrientation();
-    const colors = useColors();
+    const palette = useConceptPalette();
     const ref = useRef<FlatList | null>(null);
 
     const defaultSelectedIndex = useMemo(() => {
@@ -46,15 +46,14 @@ export default function RadioDialog(props: IRadioDialogProps) {
         });
     }, [content, defaultSelected]);
 
-
     useEffect(() => {
-        if (ref.current && (defaultSelectedIndex - 3) >= 0) {
+        if (ref.current && defaultSelectedIndex - 3 >= 0) {
             ref.current.scrollToIndex({
                 index: defaultSelectedIndex - 3,
                 animated: false,
             });
         }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 上游按需裁剪依赖以控制重取时机；补齐需真机回归
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- 上游按需裁剪依赖以控制重取时机；补齐需真机回归
     }, []);
 
     return (
@@ -64,13 +63,20 @@ export default function RadioDialog(props: IRadioDialogProps) {
                     <ThemeText
                         fontSize="title"
                         fontWeight="bold"
-                        numberOfLines={1}>
+                        numberOfLines={1}
+                    >
                         {title}
                     </ThemeText>
 
-                    {tip ? <Tip content={tip} position='top'>
-                        <Icon name='question-mark-circle' size={iconSizeConst.light} color={colors.text} />
-                    </Tip> : null}
+                    {tip ? (
+                        <Tip content={tip} position="top">
+                            <Icon
+                                name="question-mark-circle"
+                                size={iconSizeConst.light}
+                                color={palette.text}
+                            />
+                        </Tip>
+                    ) : null}
                 </>
             </Dialog.Title>
 
@@ -78,7 +84,7 @@ export default function RadioDialog(props: IRadioDialogProps) {
                 ref={ref}
                 style={{
                     maxHeight:
-                        orientation === "horizontal" ? vmin(60) : vmax(60),
+                        orientation === 'horizontal' ? vmin(60) : vmax(60),
                 }}
                 data={content}
                 getItemLayout={(_, index) => ({
@@ -100,7 +106,8 @@ export default function RadioDialog(props: IRadioDialogProps) {
                                 }
                                 hideDialog();
                             }}
-                            heightType="small">
+                            heightType="small"
+                        >
                             {isConfig && item.icon ? (
                                 <ListItem.ListItemIcon icon={item.icon} />
                             ) : null}
@@ -108,13 +115,13 @@ export default function RadioDialog(props: IRadioDialogProps) {
                                 title={isConfig ? item.label : item}
                             />
                             {defaultSelected !== undefined &&
-                                defaultSelected ===
+                            defaultSelected ===
                                 (isConfig ? item.value : item) ? (
-                                    <ListItem.ListItemIcon
-                                        icon={"check"}
-                                        color={colors.primary}
-                                    />
-                                ) : null}
+                                <ListItem.ListItemIcon
+                                    icon={'check'}
+                                    color={palette.accent}
+                                />
+                            ) : null}
                         </ListItem>
                     );
                 }}

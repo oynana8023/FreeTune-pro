@@ -10,12 +10,15 @@
  *  - 音源给的卡片 `source` 是 `netease_album`，getAlbumInfo 只认 `netease`；
  *  - `platform` 必须是插件标识（如「夏风FreeTune」），写死成 "netease" 会查不到插件。
  */
-import { trace } from "@ft/utils/log";
+import { withTimeout } from '@ft/utils/asyncUtils';
+import { trace } from '@ft/utils/log';
 
-import PluginManager from "@/compat/pluginManager";
+import PluginManager from '@/compat/pluginManager';
 
 /** 分组标题的匹配词：各家音源叫法不同，命中任一即视为新碟分组 */
-const ALBUM_GROUP_HINTS = ["新碟", "新专辑", "new album"];
+const ALBUM_GROUP_HINTS = ['新碟', '新专辑', 'new album'];
+/** 单个插件新碟请求超时（前台） */
+const NEW_ALBUM_TIMEOUT = 6000;
 
 export interface INewReleases {
     /** 新碟卡片（原样来自音源，仅做了 id 过滤） */
@@ -25,32 +28,54 @@ export interface INewReleases {
 }
 
 function isAlbumGroup(title: unknown): boolean {
-    const text = String(title ?? "").toLowerCase();
+    const text = String(title ?? '').toLowerCase();
     return ALBUM_GROUP_HINTS.some(hint => text.includes(hint.toLowerCase()));
+}
+
+/** 独立新碟方法：getNewAlbums 返回的专辑条目，补齐 id 过滤 */
+function pickNewAlbums(
+    result: { data?: IMusic.IMusicSheetItemBase[] } | null,
+): IMusic.IMusicSheetItemBase[] {
+    return (result?.data ?? []).filter(item => item?.id);
 }
 
 /**
  * 取新碟卡片：按插件顺序试，第一个给得出数据的插件为准。
- * 音源不支持（没有该分组）时返回空数组，调用方据此隐藏整块/显示空态。
+ * 优先独立新碟方法 `getNewAlbums`；无该能力时回退榜单分组里找「新碟/新专辑」。
+ * 音源不支持时返回空数组，调用方据此隐藏整块/显示空态。
  */
 export async function loadNewReleases(): Promise<INewReleases> {
-    const plugins = PluginManager.getSortedPluginsWithAbility("getTopLists");
+    const plugins = PluginManager.getSortedPlugins();
     for (const plugin of plugins) {
+        const methods = plugin.methods;
+        const platform = String(plugin.platform ?? '');
         try {
-            const groups = await plugin.methods?.getTopLists?.();
+            const newAlbumsFn = methods?.getNewAlbums;
+            if (typeof newAlbumsFn === 'function') {
+                const result = await withTimeout(
+                    Promise.resolve(newAlbumsFn.call(methods, 1)),
+                    NEW_ALBUM_TIMEOUT,
+                    null,
+                );
+                const items = pickNewAlbums(
+                    result as { data?: IMusic.IMusicSheetItemBase[] } | null,
+                );
+                trace(`[newReleases] ${platform} getNewAlbums=${items.length}`);
+                if (items.length) return { items, platform };
+            }
+
+            const groups = await methods?.getTopLists?.();
             const group = (groups ?? []).find(g => isAlbumGroup(g?.title));
             const items = (group?.data ?? []).filter(item => item?.id);
-            trace(
-                `[newReleases] ${plugin.platform} albums=${items.length}`,
-            );
+            trace(`[newReleases] ${platform} albums=${items.length}`);
             if (items.length) {
-                return { items, platform: String(plugin.platform ?? "") };
+                return { items, platform };
             }
         } catch {
             // 这个音源拿不到就换下一个
         }
     }
-    return { items: [], platform: "" };
+    return { items: [], platform: '' };
 }
 
 /**
@@ -62,10 +87,10 @@ export function toAlbumDetailItem(
     item: IMusic.IMusicSheetItemBase,
     platform?: string,
 ): Record<string, unknown> {
-    const source = String(item.source ?? item.platform ?? "netease");
+    const source = String(item.source ?? item.platform ?? 'netease');
     return {
         ...item,
-        source: source === "netease_album" ? "netease" : source,
+        source: source === 'netease_album' ? 'netease' : source,
         platform: platform ?? item.platform,
         coverImg: item.coverImg ?? item.artwork,
         artwork: item.artwork ?? item.coverImg,

@@ -1,18 +1,17 @@
-import Icon from "@ft/base/icon";
-import ThemeText from "@ft/base/themeText";
-import PanelBase from "@ft/components/panels/base/panelBase";
-import PanelHeader from "@ft/components/panels/base/panelHeader";
-import useColors from "@ft/hooks/useColors";
-import { useI18N } from "@ft/i18n";
-import { iconSizeConst } from "@ft/tokens/uiConst";
-import { getMediaExtraProperty } from "@ft/utils/mediaExtra";
-import rpx, { responsiveStyles } from "@ft/utils/rpx";
-import React, { useState } from "react";
-import { StyleSheet, View } from "react-native";
-import { TouchableOpacity } from "react-native-gesture-handler";
+import Icon from '@ft/base/icon';
+import ThemeText from '@ft/base/themeText';
+import PanelBase from '@ft/components/panels/base/panelBase';
+import PanelHeader from '@ft/components/panels/base/panelHeader';
+import { useI18N } from '@ft/i18n';
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
+import { iconSizeConst } from '@ft/tokens/uiConst';
+import { getMediaExtraProperty } from '@ft/utils/mediaExtra';
+import rpx, { responsiveStyles } from '@ft/utils/rpx';
+import React, { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { TouchableOpacity } from 'react-native-gesture-handler';
 
-import { hidePanel } from "../usePanel";
-
+import { hidePanel } from '../usePanel';
 
 interface IProps {
     musicItem: IMusic.IMusicItem;
@@ -25,17 +24,17 @@ export default function SetLyricOffset(props: IProps) {
     const { t } = useI18N();
 
     const [offset, setOffset] = useState(
-        getMediaExtraProperty(musicItem, "lyricOffset") ?? 0
+        getMediaExtraProperty(musicItem, 'lyricOffset') ?? 0,
     );
 
-    const colors = useColors();
+    const palette = useConceptPalette();
 
     let titleStr =
         offset === 0
-            ? t("panel.setLyricOffset.normal")
+            ? t('panel.setLyricOffset.normal')
             : offset < 0
-                ? t("panel.setLyricOffset.delay", { time: (-offset).toFixed(1) })
-                : t("panel.setLyricOffset.advance", { time: offset.toFixed(1) });
+            ? t('panel.setLyricOffset.delay', { time: (-offset).toFixed(1) })
+            : t('panel.setLyricOffset.advance', { time: offset.toFixed(1) });
 
     return (
         <PanelBase
@@ -44,7 +43,9 @@ export default function SetLyricOffset(props: IProps) {
             renderBody={() => (
                 <>
                     <PanelHeader
-                        title={t("panel.setLyricOffset.title", { status: titleStr })}
+                        title={t('panel.setLyricOffset.title', {
+                            status: titleStr,
+                        })}
                         onOk={() => {
                             onSubmit?.(offset);
                         }}
@@ -55,11 +56,12 @@ export default function SetLyricOffset(props: IProps) {
                             style={styles.btn}
                             onPress={() => {
                                 setOffset(prev => prev - 0.2);
-                            }}>
+                            }}
+                        >
                             <Icon
                                 name="minus"
                                 size={iconSizeConst.big}
-                                color={colors.text}
+                                color={palette.text}
                             />
                             <ThemeText>-0.2s</ThemeText>
                         </TouchableOpacity>
@@ -67,23 +69,27 @@ export default function SetLyricOffset(props: IProps) {
                             style={styles.btn}
                             onPress={() => {
                                 setOffset(0);
-                            }}>
+                            }}
+                        >
                             <Icon
                                 name="arrow-uturn-left"
                                 size={iconSizeConst.big}
-                                color={colors.text}
+                                color={palette.text}
                             />
-                            <ThemeText>{t("panel.setLyricOffset.reset")}</ThemeText>
+                            <ThemeText>
+                                {t('panel.setLyricOffset.reset')}
+                            </ThemeText>
                         </TouchableOpacity>
                         <TouchableOpacity
                             style={styles.btn}
                             onPress={() => {
                                 setOffset(prev => prev + 0.2);
-                            }}>
+                            }}
+                        >
                             <Icon
                                 name="plus"
                                 size={iconSizeConst.big}
-                                color={colors.text}
+                                color={palette.text}
                             />
                             <ThemeText>+0.2s</ThemeText>
                         </TouchableOpacity>
@@ -96,25 +102,25 @@ export default function SetLyricOffset(props: IProps) {
 
 const styles = responsiveStyles(() =>
     StyleSheet.create({
-    header: {
-        width: "100%",
-        flexDirection: "row",
-        padding: rpx(24),
-    },
-    container: {
-        flex: 1,
-        paddingHorizontal: rpx(24),
-        paddingBottom: rpx(36),
-        width: "100%",
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-around",
-    },
-    btn: {
-        width: rpx(144),
-        height: rpx(144),
-        alignItems: "center",
-        justifyContent: "space-around",
-    },
+        header: {
+            width: '100%',
+            flexDirection: 'row',
+            padding: rpx(24),
+        },
+        container: {
+            flex: 1,
+            paddingHorizontal: rpx(24),
+            paddingBottom: rpx(36),
+            width: '100%',
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-around',
+        },
+        btn: {
+            width: rpx(144),
+            height: rpx(144),
+            alignItems: 'center',
+            justifyContent: 'space-around',
+        },
     }),
 );

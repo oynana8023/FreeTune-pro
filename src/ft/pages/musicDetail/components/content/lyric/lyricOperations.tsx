@@ -1,7 +1,6 @@
 import Icon from '@ft/base/icon';
 import { hidePanel, showPanel } from '@ft/components/panels/usePanel';
 import lyricManager, { useLyricState } from '@ft/core/lyricManager';
-import useColors from '@ft/hooks/useColors';
 import useOrientation from '@ft/hooks/useOrientation';
 import i18n from '@ft/i18n';
 import TranslationIcon from '@ft/icons/translation.svg';
@@ -32,7 +31,6 @@ export default function LyricOperations(props: ILyricOperationsProps) {
         'lyric.showTranslation',
         false,
     );
-    const colors = useColors();
     const fg = usePlayerForeground();
     const orientation = useOrientation();
 
@@ -104,9 +102,7 @@ export default function LyricOperations(props: ILyricOperationsProps) {
                 height={iconSizeConst.normal}
                 opacity={!hasTranslation ? 0.2 : showTranslation ? 1 : 0.5}
                 color={
-                    showTranslation && hasTranslation
-                        ? colors.primary
-                        : fg.primary
+                    showTranslation && hasTranslation ? fg.accent : fg.primary
                 }
                 // style={}
                 onPress={() => {
