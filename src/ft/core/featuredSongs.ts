@@ -10,7 +10,7 @@
  *
  * 超时：每个榜单详情请求独立 6s 超时，单个音源拿不到就换下一个，绝不 hang 住。
  */
-import { withTimeout } from '@ft/utils/asyncUtils';
+import { withTimeout, mapWithConcurrency } from '@ft/utils/asyncUtils';
 import { trace } from '@ft/utils/log';
 
 import PluginManager from '@/compat/pluginManager';
@@ -98,6 +98,30 @@ export async function loadCandidateSongs(): Promise<{
         }
     }
     return { songs: [], platform: '' };
+}
+
+/**
+ * 跨源候选池：遍历所有启用 getTopLists 的音源，合并各榜单歌曲（不做首源胜出）。
+ * 供免费听使用：候选面越大，过滤付费/试听/登录后仍能凑足数量。
+ * 条目自带 platform，详情反查按条目归属，不混排错位。
+ */
+export async function loadCrossSourceCandidates(): Promise<{
+    songs: IMusic.IMusicItem[];
+    platform: string;
+}> {
+    const plugins = PluginManager.getSortedPluginsWithAbility('getTopLists');
+    const settled = await mapWithConcurrency(plugins, 2, async plugin => {
+        try {
+            return await collectFromPlugin(plugin);
+        } catch {
+            return [];
+        }
+    });
+    const all = settled.flat();
+    return {
+        songs: all,
+        platform: plugins.map(p => String(p.platform ?? '')).join(','),
+    };
 }
 
 /**

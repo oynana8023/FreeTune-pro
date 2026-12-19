@@ -2,6 +2,7 @@ import {
     ARTIST_KEYWORDS,
     batchKeywords,
     dedupeArtists,
+    normalizeArtist,
     pickArtistBatch,
 } from './artistWall.pure';
 
@@ -85,5 +86,24 @@ describe('artistWall.pure', () => {
         const exclude = new Set(['test@1', 'test@2']);
         const batch = pickArtistBatch(list, 5, () => 0.5, exclude);
         expect(batch).toHaveLength(2);
+    });
+
+    it('normalizeArtist：名字从 title/artist 兜底，头像从 artwork 兜底', () => {
+        const out = normalizeArtist({
+            id: 'a1',
+            platform: 'netease',
+            title: '林俊杰',
+            artwork: 'https://img/a1.jpg',
+        });
+        expect(out?.name).toBe('林俊杰');
+        expect(out?.avatar).toBe('https://img/a1.jpg');
+        expect(out?.title).toBe('林俊杰');
+        expect(out?.artist).toBe('林俊杰');
+    });
+
+    it('normalizeArtist：名字各字段全空时返回 null（无效条目丢弃）', () => {
+        expect(
+            normalizeArtist({ id: 'x', platform: 'kugou-lite', avatar: '' }),
+        ).toBeNull();
     });
 });

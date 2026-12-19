@@ -113,7 +113,7 @@ export default function HomeBody() {
         },
         {
             key: 'mv',
-            title: t('home.mvWallTitle'),
+            title: t('home.mvTitle'),
             icon: 'motion-play' as const,
             route: ROUTE_PATH.MV_LIST,
             visible: showMv,

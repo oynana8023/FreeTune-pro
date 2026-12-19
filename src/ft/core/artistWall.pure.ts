@@ -59,6 +59,41 @@ export function artistKey(artist: IArtist.IArtistItemBase): string {
     return `${artist.platform ?? 'local'}@${artist.id}`;
 }
 
+/**
+ * 字段归一兜底：音源条目歌手名/头像字段可能错位或留空。
+ * 依次从 name / title / artist / nickname 补名字，从 avatar / artwork 补头像；
+ * 归一后名字仍为空的条目视为无效（无识别价值），上层丢弃避免占位墙。
+ */
+export function normalizeArtist(
+    raw: Partial<IArtist.IArtistItemBase>,
+): IArtist.IArtistItemBase | null {
+    const src = (raw ?? {}) as Record<string, unknown>;
+    const pick = (...keys: string[]): string => {
+        for (const key of keys) {
+            const v = src[key];
+            if (typeof v === 'string' && v.trim()) return v.trim();
+        }
+        return '';
+    };
+    const name = pick('name', 'title', 'artist', 'nickname');
+    if (!name) return null;
+    const avatar = pick('avatar', 'artwork', 'picUrl', 'img1v1Url');
+    return {
+        id: String(src.id ?? ''),
+        platform: String(src.platform ?? 'local'),
+        name,
+        avatar,
+        worksNum: Number(src.worksNum ?? 0),
+        fans: Number(src.fans ?? 0) || undefined,
+        description: pick('description'),
+        region: src.region ? String(src.region) : undefined,
+        sourceHash: src.sourceHash ? String(src.sourceHash) : undefined,
+        title: name,
+        artist: name,
+        artwork: avatar,
+    } as IArtist.IArtistItemBase;
+}
+
 /** 保序去重歌手卡片 */
 export function dedupeArtists(
     list: IArtist.IArtistItemBase[],

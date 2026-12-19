@@ -18,6 +18,7 @@ import {
     artistKey,
     batchKeywords,
     dedupeArtists,
+    normalizeArtist,
     pickArtistBatch,
 } from './artistWall.pure';
 
@@ -135,12 +136,13 @@ async function buildArtistPool(batch: number): Promise<IArtistPool> {
 
     const collected: IArtist.IArtistItemBase[] = [];
     for (const source of settled) {
-        for (const artist of source.artists) {
-            collected.push({
-                ...artist,
-                platform: artist.platform || source.platform,
+        for (const raw of source.artists) {
+            const normalized = normalizeArtist({
+                ...raw,
+                platform: raw.platform || source.platform,
                 sourceHash: source.sourceHash,
             });
+            if (normalized) collected.push(normalized);
         }
     }
     return { items: dedupeArtists(collected), fetchedAt: Date.now() };

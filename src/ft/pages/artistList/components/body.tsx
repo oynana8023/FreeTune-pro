@@ -5,7 +5,9 @@ import { useBreakpoint } from '@ft/hooks/useOrientation';
 import { useI18N } from '@ft/i18n';
 import { ROUTE_PATH, useNavigate } from '@ft/router';
 import { useConceptPalette } from '@ft/tokens/conceptTokens';
+import { MAX_CONTENT_WIDTH, MUSIC_BAR_RESERVE } from '@ft/tokens/uiTokens';
 import rpx, { responsiveStyles } from '@ft/utils/rpx';
+import { FlashList } from '@shopify/flash-list';
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -15,8 +17,8 @@ const BATCH_SIZE = 20;
 /**
  * 歌手列表页主体
  *
- * 复用 `core/artistWall` 跨源聚合（歌手榜优先，回退关键词池），头像 / 名字缺省兜底：
- * 头像为空用首字圆形占位，名字为空显「未知歌手」，避免只剩暖色占位块。
+ * 复用 `core/artistWall` 跨源聚合（歌手榜优先，回退关键词池），字段在聚合层归一兜底：
+ * 头像为空用首字圆形占位，名字为空的无效条目已被过滤。
  * 点歌手进歌手详情；「换一批」换一批关键词 / 翻页，跨批次强去重。
  */
 export default function Body() {
@@ -52,6 +54,7 @@ export default function Body() {
     }, [batch]);
 
     const unknownArtist = t('timeline.unknownArtist');
+    const columns = isWide ? 5 : 4;
 
     return (
         <View style={styles.wrap}>
@@ -74,27 +77,12 @@ export default function Body() {
                 </Pressable>
             </View>
 
-            {loading ? (
-                <View style={styles.grid}>
-                    {Array.from({ length: 8 }, (_, i) => (
-                        <View
-                            key={i}
-                            style={[
-                                styles.cell,
-                                { width: isWide ? '20%' : '25%' },
-                            ]}
-                        >
-                            <View
-                                style={[
-                                    styles.avatar,
-                                    { backgroundColor: palette.surfaceMuted },
-                                ]}
-                            />
-                        </View>
-                    ))}
-                </View>
-            ) : artists.length === 0 ? (
-                <View style={styles.empty}>
+            <FlashList
+                data={artists}
+                numColumns={columns}
+                keyExtractor={item => `${item.platform}-${item.id}`}
+                contentContainerStyle={styles.listContent}
+                ListEmptyComponent={
                     <AppText
                         numberOfLines={2}
                         style={[
@@ -102,75 +90,63 @@ export default function Body() {
                             { color: palette.textTertiary },
                         ]}
                     >
-                        {t('home.listEmptyHint')}
+                        {loading ? '' : t('home.listEmptyHint')}
                     </AppText>
-                </View>
-            ) : (
-                <View style={styles.grid}>
-                    {artists.map(artist => {
-                        const name = artist.name?.trim() || unknownArtist;
-                        const hasAvatar = Boolean(artist.avatar);
-                        const initial = name.slice(0, 1);
-                        return (
-                            <Pressable
-                                key={`${artist.platform}-${artist.id}`}
-                                accessibilityRole="button"
-                                accessibilityLabel={name}
-                                hitSlop={8}
-                                onPress={() =>
-                                    navigate(ROUTE_PATH.ARTIST_DETAIL, {
-                                        artistItem:
-                                            artist as IArtist.IArtistItem,
-                                        pluginHash:
-                                            artist.sourceHash ?? pluginHash,
-                                    })
-                                }
+                }
+                renderItem={({ item: artist }) => {
+                    const name = artist.name?.trim() || unknownArtist;
+                    const hasAvatar = Boolean(artist.avatar);
+                    const initial = name.slice(0, 1);
+                    return (
+                        <Pressable
+                            key={`${artist.platform}-${artist.id}`}
+                            accessibilityRole="button"
+                            accessibilityLabel={name}
+                            hitSlop={8}
+                            onPress={() =>
+                                navigate(ROUTE_PATH.ARTIST_DETAIL, {
+                                    artistItem: artist as IArtist.IArtistItem,
+                                    pluginHash: artist.sourceHash ?? pluginHash,
+                                })
+                            }
+                            style={styles.cell}
+                        >
+                            <View
                                 style={[
-                                    styles.cell,
-                                    { width: isWide ? '20%' : '25%' },
+                                    styles.avatar,
+                                    {
+                                        backgroundColor: palette.surfaceMuted,
+                                    },
                                 ]}
                             >
-                                <View
-                                    style={[
-                                        styles.avatar,
-                                        {
-                                            backgroundColor:
-                                                palette.surfaceMuted,
-                                        },
-                                    ]}
-                                >
-                                    {hasAvatar ? (
-                                        <FastImage
-                                            style={styles.avatarImg}
-                                            source={artist.avatar}
-                                        />
-                                    ) : (
-                                        <AppText
-                                            style={[
-                                                styles.initial,
-                                                {
-                                                    color: palette.textSecondary,
-                                                },
-                                            ]}
-                                        >
-                                            {initial}
-                                        </AppText>
-                                    )}
-                                </View>
-                                <AppText
-                                    numberOfLines={1}
-                                    style={[
-                                        styles.name,
-                                        { color: palette.text },
-                                    ]}
-                                >
-                                    {name}
-                                </AppText>
-                            </Pressable>
-                        );
-                    })}
-                </View>
-            )}
+                                {hasAvatar ? (
+                                    <FastImage
+                                        style={styles.avatarImg}
+                                        source={artist.avatar}
+                                    />
+                                ) : (
+                                    <AppText
+                                        style={[
+                                            styles.initial,
+                                            {
+                                                color: palette.textSecondary,
+                                            },
+                                        ]}
+                                    >
+                                        {initial}
+                                    </AppText>
+                                )}
+                            </View>
+                            <AppText
+                                numberOfLines={1}
+                                style={[styles.name, { color: palette.text }]}
+                            >
+                                {name}
+                            </AppText>
+                        </Pressable>
+                    );
+                }}
+            />
         </View>
     );
 }
@@ -196,12 +172,15 @@ const styles = responsiveStyles(() =>
             fontSize: rpx(24),
             fontWeight: '600',
         },
-        grid: {
-            flexDirection: 'row',
-            flexWrap: 'wrap',
+        listContent: {
             paddingHorizontal: rpx(32),
+            paddingBottom: rpx(MUSIC_BAR_RESERVE),
+            width: '100%',
+            maxWidth: MAX_CONTENT_WIDTH,
+            alignSelf: 'center',
         },
         cell: {
+            flex: 1,
             alignItems: 'center',
             marginBottom: rpx(20),
         },
@@ -227,11 +206,6 @@ const styles = responsiveStyles(() =>
             fontWeight: '600',
             maxWidth: rpx(120),
             textAlign: 'center',
-        },
-        empty: {
-            paddingVertical: rpx(120),
-            alignItems: 'center',
-            paddingHorizontal: rpx(32),
         },
         emptyText: {
             fontSize: rpx(24),

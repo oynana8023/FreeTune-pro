@@ -16,7 +16,7 @@ export default function MvList() {
         <VerticalSafeAreaView style={globalStyle.fwflex1}>
             <ConceptBackground />
             <StatusBar />
-            <AppBar>{t('home.mvWallTitle')}</AppBar>
+            <AppBar>{t('home.mvTitle')}</AppBar>
             <Body />
             <MusicBar />
         </VerticalSafeAreaView>

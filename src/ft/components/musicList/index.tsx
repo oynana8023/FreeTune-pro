@@ -49,6 +49,8 @@ interface IMusicListProps {
     ) => void;
     /** 高亮的音乐 */
     highlightMusicItem?: IMusic.IMusicItem | null;
+    /** 是否展示行内竖三点（更多操作改长按整行弹出）；默认 true 保兼容 */
+    showMoreIcon?: boolean;
     onRetry?: () => void;
     onLoadMore?: () => void;
 }
@@ -70,6 +72,7 @@ export default function MusicList(props: IMusicListProps) {
         onRetry,
         onLoadMore,
         highlightMusicItem,
+        showMoreIcon = true,
     } = props;
     const { t } = useI18N();
     const palette = useConceptPalette();
@@ -173,6 +176,7 @@ export default function MusicList(props: IMusicListProps) {
                         <MusicItem
                             musicItem={musicItem}
                             index={showIndex ? index + 1 : undefined}
+                            showMoreIcon={showMoreIcon}
                             onItemPress={() => {
                                 if (onItemPress) {
                                     onItemPress(musicItem, musicList);

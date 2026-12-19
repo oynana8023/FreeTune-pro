@@ -1074,6 +1074,7 @@ export interface ILanguageData {
     'home.forYouTitle': string; // 为你推荐
     'home.artistWallTitle': string; // 歌手
     'home.mvWallTitle': string; // MV 墙
+    'home.mvTitle': string; // MV
     'home.refreshBatch': string; // 换一批
     'home.listEmptyHint': string; // 暂无内容，换一批看看
     'home.rankItemFallback': string; // 排行榜

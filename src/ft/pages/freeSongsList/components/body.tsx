@@ -31,5 +31,12 @@ export default function Body() {
         load();
     }, [load]);
 
-    return <MusicList musicList={songs} state={state} onRetry={load} />;
+    return (
+        <MusicList
+            musicList={songs}
+            state={state}
+            showMoreIcon={false}
+            onRetry={load}
+        />
+    );
 }

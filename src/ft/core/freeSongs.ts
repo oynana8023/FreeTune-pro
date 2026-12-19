@@ -6,7 +6,7 @@
  *
  * 不跨插件合并列表；试听/登录字段待插件条目层补齐后自动纳入判定（见 freeSongs.pure）。
  */
-import { loadCandidateSongs } from './featuredSongs';
+import { loadCrossSourceCandidates } from './featuredSongs';
 import { pickFeatured } from './featuredSongs.pure';
 import { filterFreeSongs } from './freeSongs.pure';
 
@@ -25,7 +25,8 @@ export interface IFreeSongs {
 export async function loadFreeSongs(
     limit: number = FREE_LIMIT,
 ): Promise<IFreeSongs> {
-    const { songs: candidates, platform } = await loadCandidateSongs();
+    // 跨源收集候选：单音源付费/试听占比高时，过滤后不至于只剩寥寥几首
+    const { songs: candidates, platform } = await loadCrossSourceCandidates();
     const free = filterFreeSongs(candidates);
     const songs = pickFeatured(free, limit);
     return { songs, platform };
