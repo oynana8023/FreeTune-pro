@@ -224,10 +224,16 @@ export default function MvDetail() {
             return;
         }
         let alive = true;
-        listMusicMVs(anchor, 1, mvSource).then(list => {
-            if (!alive) return;
-            setRelated(list.filter(item => item.id !== mvItem.id).slice(0, 4));
-        });
+        listMusicMVs(anchor, 1, mvSource)
+            .then(list => {
+                if (!alive) return;
+                setRelated(
+                    list.filter(item => item.id !== mvItem.id).slice(0, 4),
+                );
+            })
+            .catch(() => {
+                // 相关推荐失败不影响主播放，静默保留空列表
+            });
         return () => {
             alive = false;
         };
@@ -937,6 +943,9 @@ export default function MvDetail() {
                                                                         },
                                                                     );
                                                                 }
+                                                            })
+                                                            .catch(() => {
+                                                                // 指定源无可用 MV：留在当前 MV
                                                             })
                                                             .finally(() =>
                                                                 setMvSourceBusy(
