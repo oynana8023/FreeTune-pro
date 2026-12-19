@@ -19,11 +19,13 @@ export const FREE_LIMIT = 30;
 export interface IFreeSongs {
     songs: IMusic.IMusicItem[];
     platform: string;
+    /** 两路候选都没拉到任何曲目（网络 / 插件异常），调用方应进入错误态重试，而非空列表 */
+    failed: boolean;
 }
 
 /**
  * 拉取免费听：候选池（榜单 + 推荐歌单两路合并）→ 剔除付费/试听/需登录 → 去重洗牌截断。
- * 音源不支持时返回空歌单，调用方据此隐藏整块/显示空态。
+ * 若两路原始候选均为空，判定为加载失败（failed=true）；候选非空但过滤后无免费曲，仍返回空歌单。
  */
 export async function loadFreeSongs(
     limit: number = FREE_LIMIT,
@@ -37,5 +39,9 @@ export async function loadFreeSongs(
     const platform = [rank.platform, sheet.platform].filter(Boolean).join(',');
     const free = filterFreeSongs(candidates);
     const songs = pickFeatured(free, limit);
-    return { songs, platform };
+    return {
+        songs,
+        platform,
+        failed: candidates.length === 0,
+    };
 }

@@ -17,9 +17,11 @@ export default function Body() {
     const load = useCallback(() => {
         setState(RequestStateCode.PENDING_FIRST_PAGE);
         loadFreeSongs()
-            .then(({ songs: next }) => {
+            .then(({ songs: next, failed }) => {
                 setSongs(next);
-                setState(RequestStateCode.FINISHED);
+                setState(
+                    failed ? RequestStateCode.ERROR : RequestStateCode.FINISHED,
+                );
             })
             .catch(error => {
                 errorLog('免费听列表加载失败', String(error));
