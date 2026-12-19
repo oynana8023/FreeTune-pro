@@ -1,5 +1,6 @@
 import AppText from '@ft/base/appText';
 import FastImage from '@ft/base/fastImage';
+import Skeleton from '@ft/base/skeleton';
 import { loadMvBatch, mvKey } from '@ft/core/mvWall';
 import { useBreakpoint } from '@ft/hooks/useOrientation';
 import { useI18N } from '@ft/i18n';
@@ -28,18 +29,23 @@ export default function Body() {
     const isWide = useBreakpoint() !== 'compact';
 
     const [mvs, setMvs] = useState<IMv.IMvItem[]>([]);
+    const [loading, setLoading] = useState(true);
     const [batch, setBatch] = useState(0);
     const seenRef = useRef<Set<string>>(new Set());
 
     useEffect(() => {
         let alive = true;
-        loadMvBatch(batch, BATCH_SIZE, seenRef.current).then(
-            ({ mvs: next }) => {
+        setLoading(true);
+        loadMvBatch(batch, BATCH_SIZE, seenRef.current)
+            .then(({ mvs: next }) => {
                 if (!alive) return;
                 setMvs(next);
                 next.forEach(mv => seenRef.current.add(mvKey(mv)));
-            },
-        );
+            })
+            .catch(() => undefined)
+            .finally(() => {
+                if (alive) setLoading(false);
+            });
         return () => {
             alive = false;
         };
@@ -68,76 +74,104 @@ export default function Body() {
                 </Pressable>
             </View>
 
-            <FlashList
-                data={mvs}
-                numColumns={columns}
-                keyExtractor={item => mvKey(item)}
-                contentContainerStyle={styles.listContent}
-                ListEmptyComponent={
-                    <AppText
-                        numberOfLines={2}
-                        style={[
-                            styles.emptyText,
-                            { color: palette.textTertiary },
-                        ]}
-                    >
-                        {t('home.listEmptyHint')}
-                    </AppText>
-                }
-                renderItem={({ item: mv }) => (
-                    <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={mv.title}
-                        hitSlop={8}
-                        onPress={() =>
-                            navigate(ROUTE_PATH.MV_DETAIL, {
-                                mvItem: mv,
-                                musicItem: mv.musicItem,
-                            })
-                        }
-                        style={styles.cell}
-                    >
-                        <View style={styles.coverWrap}>
-                            <FastImage
-                                style={styles.cover}
-                                source={mv.artwork}
+            {loading && mvs.length === 0 ? (
+                <View style={styles.skeletonGrid}>
+                    {Array.from({ length: 6 }, (_, index) => (
+                        <View
+                            key={index}
+                            style={[
+                                styles.skeletonCell,
+                                { width: isWide ? '33.33%' : '50%' },
+                            ]}
+                        >
+                            <View style={styles.skeletonCover}>
+                                <Skeleton
+                                    width="100%"
+                                    height="100%"
+                                    radius={rpx(16)}
+                                />
+                            </View>
+                            <Skeleton
+                                width="80%"
+                                height={rpx(10)}
+                                radius={rpx(5)}
+                                style={styles.skeletonName}
                             />
-                            <View
-                                style={[
-                                    styles.badge,
-                                    { backgroundColor: palette.badgeBg },
-                                ]}
-                            >
-                                <AppText
+                        </View>
+                    ))}
+                </View>
+            ) : (
+                <FlashList
+                    data={mvs}
+                    numColumns={columns}
+                    keyExtractor={item => mvKey(item)}
+                    contentContainerStyle={styles.listContent}
+                    ListEmptyComponent={
+                        <AppText
+                            numberOfLines={2}
+                            style={[
+                                styles.emptyText,
+                                { color: palette.textTertiary },
+                            ]}
+                        >
+                            {t('home.listEmptyHint')}
+                        </AppText>
+                    }
+                    renderItem={({ item: mv }) => (
+                        <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={mv.title}
+                            hitSlop={8}
+                            onPress={() =>
+                                navigate(ROUTE_PATH.MV_DETAIL, {
+                                    mvItem: mv,
+                                    musicItem: mv.musicItem,
+                                })
+                            }
+                            style={styles.cell}
+                        >
+                            <View style={styles.coverWrap}>
+                                <FastImage
+                                    style={styles.cover}
+                                    source={mv.artwork}
+                                />
+                                <View
                                     style={[
-                                        styles.badgeText,
-                                        { color: palette.badgeText },
+                                        styles.badge,
+                                        { backgroundColor: palette.badgeBg },
                                     ]}
                                 >
-                                    MV
-                                </AppText>
+                                    <AppText
+                                        style={[
+                                            styles.badgeText,
+                                            { color: palette.badgeText },
+                                        ]}
+                                    >
+                                        MV
+                                    </AppText>
+                                </View>
                             </View>
-                        </View>
-                        <AppText
-                            numberOfLines={1}
-                            style={[styles.title, { color: palette.text }]}
-                        >
-                            {mv.title}
-                        </AppText>
-                        {mv.artist ? (
                             <AppText
                                 numberOfLines={1}
-                                style={[
-                                    styles.artist,
-                                    { color: palette.textTertiary },
-                                ]}
+                                style={[styles.title, { color: palette.text }]}
                             >
-                                {mv.artist}
+                                {mv.title}
                             </AppText>
-                        ) : null}
-                    </Pressable>
-                )}
-            />
+                            {mv.artist ? (
+                                <AppText
+                                    numberOfLines={1}
+                                    style={[
+                                        styles.artist,
+                                        { color: palette.textTertiary },
+                                    ]}
+                                >
+                                    {mv.artist}
+                                </AppText>
+                            ) : null}
+                        </Pressable>
+                    )}
+                />
+            )}
         </View>
     );
 }
@@ -169,6 +203,27 @@ const styles = responsiveStyles(() =>
             width: '100%',
             maxWidth: MAX_CONTENT_WIDTH,
             alignSelf: 'center',
+        },
+        skeletonGrid: {
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            paddingHorizontal: rpx(32),
+            width: '100%',
+            maxWidth: MAX_CONTENT_WIDTH,
+            alignSelf: 'center',
+        },
+        skeletonCell: {
+            paddingRight: rpx(12),
+            marginBottom: rpx(20),
+        },
+        skeletonCover: {
+            width: '100%',
+            aspectRatio: '16 / 9',
+            borderRadius: rpx(16),
+            overflow: 'hidden',
+        },
+        skeletonName: {
+            marginTop: rpx(8),
         },
         cell: {
             flex: 1,

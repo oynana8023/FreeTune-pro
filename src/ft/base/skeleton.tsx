@@ -1,13 +1,19 @@
-import { useConceptPalette } from "@ft/tokens/conceptTokens";
-import rpx, { responsiveStyles } from "@ft/utils/rpx";
-import React, { memo, useEffect, useRef } from "react";
-import { AccessibilityInfo, Animated, StyleSheet, View, ViewStyle } from "react-native";
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
+import rpx, { responsiveStyles } from '@ft/utils/rpx';
+import React, { memo, useEffect, useRef } from 'react';
+import {
+    AccessibilityInfo,
+    Animated,
+    StyleSheet,
+    View,
+    ViewStyle,
+} from 'react-native';
 
 interface IProps {
     /** 宽度，默认撑满父容器 */
     width?: number | string;
     /** 高度 */
-    height?: number;
+    height?: number | string;
     /** 圆角，默认 12rpx，落在圆角网格上 */
     radius?: number;
     /** 自定义底色；默认取 palette.divider。落在天空/渐变等彩色底上时需要显式传浅色 */
@@ -24,7 +30,7 @@ interface IProps {
  * 遮罩轻得多，且 useNativeDriver 走 UI 线程，滚动列表不掉帧。
  */
 function SkeletonInner({
-    width = "100%",
+    width = '100%',
     height = rpx(28),
     radius = rpx(12),
     color,
@@ -118,18 +124,18 @@ export const SkeletonSongRow = memo(function SkeletonSongRowInner() {
 
 const rowStyles = responsiveStyles(() =>
     StyleSheet.create({
-    row: {
-        flexDirection: "row",
-        alignItems: "center",
-        paddingVertical: rpx(12),
-    },
-    textGroup: {
-        flex: 1,
-        marginLeft: rpx(20),
-    },
-    subLine: {
-        marginTop: rpx(12),
-    },
+        row: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingVertical: rpx(12),
+        },
+        textGroup: {
+            flex: 1,
+            marginLeft: rpx(20),
+        },
+        subLine: {
+            marginTop: rpx(12),
+        },
     }),
 );
 
@@ -155,7 +161,11 @@ export const SkeletonMusicSheet = memo(function SkeletonMusicSheetInner({
                         style={sheetStyles.headerMeta}
                     />
                     <View style={sheetStyles.headerActions}>
-                        <Skeleton width={rpx(160)} height={rpx(60)} radius={rpx(999)} />
+                        <Skeleton
+                            width={rpx(160)}
+                            height={rpx(60)}
+                            radius={rpx(999)}
+                        />
                         <Skeleton
                             width={rpx(120)}
                             height={rpx(60)}
@@ -176,32 +186,32 @@ export const SkeletonMusicSheet = memo(function SkeletonMusicSheetInner({
 
 const sheetStyles = responsiveStyles(() =>
     StyleSheet.create({
-    wrapper: {
-        flex: 1,
-        paddingHorizontal: rpx(32),
-        paddingTop: rpx(24),
-    },
-    header: {
-        flexDirection: "row",
-        marginBottom: rpx(28),
-    },
-    headerText: {
-        flex: 1,
-        marginLeft: rpx(28),
-        justifyContent: "center",
-    },
-    headerMeta: {
-        marginTop: rpx(14),
-    },
-    headerActions: {
-        flexDirection: "row",
-        marginTop: rpx(24),
-    },
-    headerActionGap: {
-        marginLeft: rpx(16),
-    },
-    list: {
-        flex: 1,
-    },
+        wrapper: {
+            flex: 1,
+            paddingHorizontal: rpx(32),
+            paddingTop: rpx(24),
+        },
+        header: {
+            flexDirection: 'row',
+            marginBottom: rpx(28),
+        },
+        headerText: {
+            flex: 1,
+            marginLeft: rpx(28),
+            justifyContent: 'center',
+        },
+        headerMeta: {
+            marginTop: rpx(14),
+        },
+        headerActions: {
+            flexDirection: 'row',
+            marginTop: rpx(24),
+        },
+        headerActionGap: {
+            marginLeft: rpx(16),
+        },
+        list: {
+            flex: 1,
+        },
     }),
 );
