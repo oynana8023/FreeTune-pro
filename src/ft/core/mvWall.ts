@@ -35,6 +35,8 @@ const POOL_REFILL_THRESHOLD = 6;
 export interface IMvBatch {
     mvs: IMv.IMvItem[];
     platform: string;
+    /** 候选池为空（网络 / 插件异常），调用方应进入错误态重试，而非空列表 */
+    failed: boolean;
 }
 
 interface IMvPool {
@@ -179,11 +181,19 @@ export async function loadMvBatch(
             excludeKeys,
         );
         if (unseenCount(mvPool, excludeKeys) >= POOL_REFILL_THRESHOLD) {
-            return { mvs: picked, platform: mvPool.platform };
+            return {
+                mvs: picked,
+                platform: mvPool.platform,
+                failed: mvPool.items.length === 0,
+            };
         }
         // 池不足：先用旧池兜底返回，后台补拉，下次换一批读新池
         refillMvPool(batch, size);
-        return { mvs: picked, platform: mvPool.platform };
+        return {
+            mvs: picked,
+            platform: mvPool.platform,
+            failed: mvPool.items.length === 0,
+        };
     }
 
     const pool = await buildMvPool(batch, size);
@@ -192,5 +202,9 @@ export async function loadMvBatch(
     trace(
         `[mvWall] ${pool.platform} pooled=${pool.items.length} picked=${picked.length}`,
     );
-    return { mvs: picked, platform: pool.platform };
+    return {
+        mvs: picked,
+        platform: pool.platform,
+        failed: pool.items.length === 0,
+    };
 }

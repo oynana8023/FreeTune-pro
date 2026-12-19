@@ -1,5 +1,6 @@
 import AppText from '@ft/base/appText';
 import FastImage from '@ft/base/fastImage';
+import Icon from '@ft/base/icon';
 import Skeleton from '@ft/base/skeleton';
 import { loadMvBatch, mvKey } from '@ft/core/mvWall';
 import { useBreakpoint } from '@ft/hooks/useOrientation';
@@ -9,7 +10,7 @@ import { useConceptPalette } from '@ft/tokens/conceptTokens';
 import { MAX_CONTENT_WIDTH, MUSIC_BAR_RESERVE } from '@ft/tokens/uiTokens';
 import rpx, { responsiveStyles } from '@ft/utils/rpx';
 import { FlashList } from '@shopify/flash-list';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 /** 一批展示 MV 数 */
@@ -30,19 +31,24 @@ export default function Body() {
 
     const [mvs, setMvs] = useState<IMv.IMvItem[]>([]);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(false);
     const [batch, setBatch] = useState(0);
     const seenRef = useRef<Set<string>>(new Set());
 
-    useEffect(() => {
+    const load = useCallback(() => {
         let alive = true;
         setLoading(true);
+        setError(false);
         loadMvBatch(batch, BATCH_SIZE, seenRef.current)
-            .then(({ mvs: next }) => {
+            .then(({ mvs: next, failed }) => {
                 if (!alive) return;
                 setMvs(next);
+                setError(failed);
                 next.forEach(mv => seenRef.current.add(mvKey(mv)));
             })
-            .catch(() => undefined)
+            .catch(() => {
+                if (alive) setError(true);
+            })
             .finally(() => {
                 if (alive) setLoading(false);
             });
@@ -50,6 +56,11 @@ export default function Body() {
             alive = false;
         };
     }, [batch]);
+
+    useEffect(() => {
+        const dispose = load();
+        return dispose;
+    }, [load]);
 
     const columns = isWide ? 3 : 2;
 
@@ -107,15 +118,53 @@ export default function Body() {
                     keyExtractor={item => mvKey(item)}
                     contentContainerStyle={styles.listContent}
                     ListEmptyComponent={
-                        <AppText
-                            numberOfLines={2}
-                            style={[
-                                styles.emptyText,
-                                { color: palette.textTertiary },
-                            ]}
-                        >
-                            {t('home.listEmptyHint')}
-                        </AppText>
+                        error ? (
+                            <View style={styles.errorWrap}>
+                                <Icon
+                                    name="exclamation-circle"
+                                    size={rpx(72)}
+                                    color={palette.warn}
+                                />
+                                <AppText
+                                    style={[
+                                        styles.errorTitle,
+                                        { color: palette.text },
+                                    ]}
+                                >
+                                    {t('common.error')}
+                                </AppText>
+                                <AppText
+                                    style={[
+                                        styles.errorHint,
+                                        { color: palette.textSecondary },
+                                    ]}
+                                >
+                                    {t('empty.hint.source')}
+                                </AppText>
+                                <Pressable
+                                    accessibilityRole="button"
+                                    onPress={load}
+                                    style={[
+                                        styles.retryBtn,
+                                        { backgroundColor: palette.accentSoft },
+                                    ]}
+                                >
+                                    <AppText style={{ color: palette.text }}>
+                                        {t('common.clickToRetry')}
+                                    </AppText>
+                                </Pressable>
+                            </View>
+                        ) : (
+                            <AppText
+                                numberOfLines={2}
+                                style={[
+                                    styles.emptyText,
+                                    { color: palette.textTertiary },
+                                ]}
+                            >
+                                {t('home.listEmptyHint')}
+                            </AppText>
+                        )
                     }
                     renderItem={({ item: mv }) => (
                         <Pressable
@@ -263,6 +312,29 @@ const styles = responsiveStyles(() =>
         emptyText: {
             fontSize: rpx(24),
             textAlign: 'center',
+        },
+        errorWrap: {
+            flex: 1,
+            minHeight: rpx(540),
+            justifyContent: 'center',
+            alignItems: 'center',
+            gap: rpx(28),
+            paddingHorizontal: rpx(64),
+        },
+        errorTitle: {
+            fontSize: rpx(28),
+            fontWeight: '600',
+        },
+        errorHint: {
+            fontSize: rpx(22),
+            textAlign: 'center',
+        },
+        retryBtn: {
+            minHeight: rpx(88),
+            paddingHorizontal: rpx(56),
+            borderRadius: rpx(44),
+            alignItems: 'center',
+            justifyContent: 'center',
         },
     }),
 );

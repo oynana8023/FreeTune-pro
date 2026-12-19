@@ -42,6 +42,8 @@ export interface IArtistBatch {
     platform: string;
     /** 兜底插件 hash（首条来源）；详情优先按条目 sourceHash / platform 反查 */
     pluginHash: string;
+    /** 候选池为空（网络 / 插件异常），调用方应进入错误态重试，而非空列表 */
+    failed: boolean;
 }
 
 interface IArtistPool {
@@ -216,5 +218,6 @@ function toBatch(
         artists,
         platform: String(first?.platform ?? ''),
         pluginHash: first?.sourceHash ?? '',
+        failed: pool.length === 0,
     };
 }
