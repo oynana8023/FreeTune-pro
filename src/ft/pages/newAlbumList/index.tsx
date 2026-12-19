@@ -9,6 +9,7 @@ import AppBar from '@ft/base/appBar';
 import ConceptBackground from '@ft/base/conceptBackground';
 import Empty from '@ft/base/empty';
 import FastImage from '@ft/base/fastImage';
+import Icon from '@ft/base/icon';
 import Loading from '@ft/base/loading';
 import StatusBar from '@ft/base/statusBar';
 import VerticalSafeAreaView from '@ft/base/verticalSafeAreaView';
@@ -28,7 +29,7 @@ import globalStyle from '@ft/tokens/globalStyle';
 import { MAX_CONTENT_WIDTH, MUSIC_BAR_RESERVE } from '@ft/tokens/uiTokens';
 import rpx, { responsiveStyles } from '@ft/utils/rpx';
 import { FlashList } from '@shopify/flash-list';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import PluginManager from '@/compat/pluginManager';
@@ -46,6 +47,7 @@ export default function NewAlbumList() {
     const [albumPlatform, setAlbumPlatform] = useState<string>('');
     const [source, setSource] = useState<AlbumSource>('netease');
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(false);
     const [failedSource, setFailedSource] = useState<Record<string, boolean>>(
         {},
     );
@@ -54,41 +56,43 @@ export default function NewAlbumList() {
 
     useEffect(() => subscribeProbe(() => setProbeTick(n => n + 1)), []);
 
+    const reload = useCallback(async () => {
+        if (source === 'netease') {
+            return loadNewReleases();
+        }
+        const plugins =
+            PluginManager.getSortedPluginsWithAbility('getPlaylistInfo');
+        for (const plugin of plugins) {
+            try {
+                const res = await plugin.methods?.getPlaylistInfo?.(
+                    {
+                        id: 'qq:newalbum',
+                        rawId: 'qq:newalbum',
+                        platform: 'qq',
+                        source: 'qq',
+                        title: 'QQ音乐新碟',
+                    } as unknown as IMusic.IMusicSheetItemBase,
+                    1,
+                );
+                const items = (res?.musicList ?? []).filter(it => it?.id);
+                if (items.length) {
+                    return {
+                        items,
+                        platform: String(plugin.platform ?? ''),
+                    };
+                }
+            } catch {
+                // 换下一个插件
+            }
+        }
+        return { items: [], platform: '' };
+    }, [source]);
+
     useEffect(() => {
         let alive = true;
         setLoading(true);
-        const load = async () => {
-            if (source === 'netease') {
-                return loadNewReleases();
-            }
-            const plugins =
-                PluginManager.getSortedPluginsWithAbility('getPlaylistInfo');
-            for (const plugin of plugins) {
-                try {
-                    const res = await plugin.methods?.getPlaylistInfo?.(
-                        {
-                            id: 'qq:newalbum',
-                            rawId: 'qq:newalbum',
-                            platform: 'qq',
-                            source: 'qq',
-                            title: 'QQ音乐新碟',
-                        } as unknown as IMusic.IMusicSheetItemBase,
-                        1,
-                    );
-                    const items = (res?.musicList ?? []).filter(it => it?.id);
-                    if (items.length) {
-                        return {
-                            items,
-                            platform: String(plugin.platform ?? ''),
-                        };
-                    }
-                } catch {
-                    // 换下一个插件
-                }
-            }
-            return { items: [], platform: '' };
-        };
-        load()
+        setError(false);
+        reload()
             .then(({ items, platform }) => {
                 if (!alive) return;
                 // 空列表不是成功：记成「试过但没数据」，入口才不会假装能用
@@ -109,6 +113,7 @@ export default function NewAlbumList() {
                 if (!alive) return;
                 recordProbe(source, 'album', { ok: false });
                 setFailedSource(prev => ({ ...prev, [source]: true }));
+                setError(true);
                 setAlbums([]);
                 setAlbumPlatform('');
             })
@@ -118,7 +123,7 @@ export default function NewAlbumList() {
         return () => {
             alive = false;
         };
-    }, [source]);
+    }, [reload, source]);
 
     const columns =
         breakpoint === 'expanded' ? 4 : breakpoint === 'medium' ? 3 : 2;
@@ -185,6 +190,37 @@ export default function NewAlbumList() {
             </View>
             {loading ? (
                 <Loading />
+            ) : error ? (
+                <View style={styles.errorWrap}>
+                    <Icon
+                        name="exclamation-circle"
+                        size={rpx(72)}
+                        color={palette.warn}
+                    />
+                    <Text style={[styles.errorTitle, { color: palette.text }]}>
+                        {t('common.error')}
+                    </Text>
+                    <Text
+                        style={[
+                            styles.errorHint,
+                            { color: palette.textSecondary },
+                        ]}
+                    >
+                        {t('empty.hint.source')}
+                    </Text>
+                    <Pressable
+                        accessibilityRole="button"
+                        onPress={reload}
+                        style={[
+                            styles.retryBtn,
+                            { backgroundColor: palette.accentSoft },
+                        ]}
+                    >
+                        <Text style={{ color: palette.text }}>
+                            {t('common.clickToRetry')}
+                        </Text>
+                    </Pressable>
+                </View>
             ) : (
                 <FlashList
                     data={albums}
@@ -285,6 +321,29 @@ const styles = responsiveStyles(() =>
         sub: {
             fontSize: rpx(20),
             marginTop: rpx(4),
+        },
+        errorWrap: {
+            flex: 1,
+            minHeight: rpx(540),
+            justifyContent: 'center',
+            alignItems: 'center',
+            gap: rpx(28),
+            paddingHorizontal: rpx(64),
+        },
+        errorTitle: {
+            fontSize: rpx(28),
+            fontWeight: '600',
+        },
+        errorHint: {
+            fontSize: rpx(22),
+            textAlign: 'center',
+        },
+        retryBtn: {
+            minHeight: rpx(88),
+            paddingHorizontal: rpx(56),
+            borderRadius: rpx(44),
+            alignItems: 'center',
+            justifyContent: 'center',
         },
     }),
 );

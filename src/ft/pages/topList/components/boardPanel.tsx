@@ -1,18 +1,25 @@
-import ListEmpty from "@ft/base/listEmpty";
-import Loading from "@ft/base/loading";
-import TypeTag from "@ft/base/typeTag";
-import { hidePanel, showPanel } from "@ft/components/panels/usePanel";
-import { useBreakpoint } from "@ft/hooks/useOrientation";
-import i18n, { useI18N } from "@ft/i18n";
-import { RequestStateCode } from "@ft/tokens/commonConst";
-import { useConceptPalette } from "@ft/tokens/conceptTokens";
-import rpx, { responsiveStyles } from "@ft/utils/rpx";
-import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import ListEmpty from '@ft/base/listEmpty';
+import Loading from '@ft/base/loading';
+import TypeTag from '@ft/base/typeTag';
+import { hidePanel, showPanel } from '@ft/components/panels/usePanel';
+import { useBreakpoint } from '@ft/hooks/useOrientation';
+import i18n, { useI18N } from '@ft/i18n';
+import { RequestStateCode } from '@ft/tokens/commonConst';
+import { useConceptPalette } from '@ft/tokens/conceptTokens';
+import rpx, { responsiveStyles } from '@ft/utils/rpx';
+import React, {
+    memo,
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
-import { IPluginTopListResult } from "../store/atoms";
+import { IPluginTopListResult } from '../store/atoms';
 
-import TopListCard from "./topListCard";
+import TopListCard from './topListCard';
 
 /** 标签栏内联展示上限，超出部分交给「更多」浮层，避免横向标签无限拉长 */
 const MAX_INLINE_TAGS = 8;
@@ -23,16 +30,16 @@ const MAX_INLINE_TAGS = 8;
  * 插件自己分组时（group.title 有值）一律以插件给的标题为准。
  */
 const PLATFORM_LABELS: Record<string, string> = {
-    netease: "platform.netease",
-    qq: "platform.qq",
-    kugou: "platform.kugou",
-    kuwo: "platform.kuwo",
-    migu: "platform.migu",
-    bilibili: "platform.bilibili",
+    netease: 'platform.netease',
+    qq: 'platform.qq',
+    kugou: 'platform.kugou',
+    kuwo: 'platform.kuwo',
+    migu: 'platform.migu',
+    bilibili: 'platform.bilibili',
 };
 
 /** 标签排序优先级：国内四大平台在前，其余按出现顺序追加 */
-const PLATFORM_ORDER = ["netease", "qq", "kugou", "kuwo", "migu", "bilibili"];
+const PLATFORM_ORDER = ['netease', 'qq', 'kugou', 'kuwo', 'migu', 'bilibili'];
 
 interface ISection {
     /** 稳定 key，仅用于 React 渲染，不参与插件协议 */
@@ -42,9 +49,9 @@ interface ISection {
 }
 
 function platformLabelOf(item?: IMusic.IMusicSheetItemBase): string {
-    const raw = String(item?.platform ?? (item as any)?.source ?? "").trim();
+    const raw = String(item?.platform ?? (item as any)?.source ?? '').trim();
     if (!raw) {
-        return "";
+        return '';
     }
     const key = PLATFORM_LABELS[raw.toLowerCase()];
     return key ? (i18n.t(key as any) as string) : raw;
@@ -83,7 +90,7 @@ function buildSections(
     const byPlatform = new Map<string, IMusic.IMusicSheetItemBase[]>();
     only.data.forEach(item => {
         const raw = String(
-            item?.platform ?? (item as any)?.source ?? "",
+            item?.platform ?? (item as any)?.source ?? '',
         ).trim();
         if (!raw) {
             return;
@@ -99,7 +106,7 @@ function buildSections(
     if (byPlatform.size <= 1) {
         return [
             {
-                key: "group-0",
+                key: 'group-0',
                 title: only.title || defaultTitle,
                 data: only.data,
             },
@@ -147,10 +154,10 @@ function BoardPanel(props: IBoardPanelProps) {
     // RN 0.88 的 ScrollView 是函数组件，实例类型改用组件导出的 instance 类型
     const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
     const numColumns =
-        breakpoint === "expanded" ? 5 : breakpoint === "medium" ? 4 : 3;
+        breakpoint === 'expanded' ? 5 : breakpoint === 'medium' ? 4 : 3;
 
     const sections = useMemo(
-        () => buildSections(topListData?.data, t("common.default")),
+        () => buildSections(topListData?.data, t('common.default')),
         [topListData?.data, t],
     );
 
@@ -177,7 +184,7 @@ function BoardPanel(props: IBoardPanelProps) {
     }, []);
 
     const openTagPanel = useCallback(() => {
-        showPanel("SheetTags", {
+        showPanel('SheetTags', {
             tags: [
                 {
                     data: sections.map((section, index) => ({
@@ -197,7 +204,9 @@ function BoardPanel(props: IBoardPanelProps) {
         });
     }, [sections, selectSection]);
 
-    if (topListData?.state !== RequestStateCode.FINISHED) {
+    if (topListData?.state === RequestStateCode.ERROR) {
+        // 落到下方 ListEmpty 错误态重试，不在这里用转圈吞掉
+    } else if (topListData?.state !== RequestStateCode.FINISHED) {
         return <Loading />;
     }
 
@@ -205,11 +214,11 @@ function BoardPanel(props: IBoardPanelProps) {
     const hasTabs = sections.length > 1;
     const inlineSections = hasTabs
         ? sections.slice(
-            0,
-            sections.length > MAX_INLINE_TAGS
-                ? MAX_INLINE_TAGS - 1
-                : sections.length,
-        )
+              0,
+              sections.length > MAX_INLINE_TAGS
+                  ? MAX_INLINE_TAGS - 1
+                  : sections.length,
+          )
         : [];
     const showMoreTag = hasTabs && sections.length > MAX_INLINE_TAGS;
 
@@ -224,17 +233,21 @@ function BoardPanel(props: IBoardPanelProps) {
                     onRefresh={onRefresh}
                     colors={[palette.accent]}
                     tintColor={palette.accent}
-                    title={t("topList.refreshing")}
+                    title={t('topList.refreshing')}
                     titleColor={palette.textSecondary}
                 />
-            }>
-            {!hasData ? <ListEmpty state={topListData?.state} /> : null}
+            }
+        >
+            {!hasData ? (
+                <ListEmpty state={topListData?.state} onRetry={onRefresh} />
+            ) : null}
             {hasTabs ? (
                 <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
                     style={style.tagBar}
-                    contentContainerStyle={style.tagBarContent}>
+                    contentContainerStyle={style.tagBarContent}
+                >
                     {inlineSections.map((section, index) => (
                         <TypeTag
                             key={section.key}
@@ -245,7 +258,7 @@ function BoardPanel(props: IBoardPanelProps) {
                     ))}
                     {showMoreTag ? (
                         <TypeTag
-                            title={t("topList.allGroups")}
+                            title={t('topList.allGroups')}
                             selected={activeIndex >= inlineSections.length}
                             onPress={openTagPanel}
                         />
@@ -253,7 +266,9 @@ function BoardPanel(props: IBoardPanelProps) {
                 </ScrollView>
             ) : null}
             {activeSection ? (
-                <View style={[style.section, hasTabs ? style.sectionTight : null]}>
+                <View
+                    style={[style.section, hasTabs ? style.sectionTight : null]}
+                >
                     <View style={style.grid}>
                         {activeSection.data.map((item, index) => (
                             <View
@@ -261,7 +276,8 @@ function BoardPanel(props: IBoardPanelProps) {
                                 style={[
                                     style.gridItem,
                                     { width: `${100 / numColumns}%` },
-                                ]}>
+                                ]}
+                            >
                                 <TopListCard pluginHash={hash} item={item} />
                             </View>
                         ))}
@@ -282,34 +298,34 @@ export default memo(
 
 const style = responsiveStyles(() =>
     StyleSheet.create({
-    scroll: {
-        flex: 1,
-    },
-    tagBar: {
-        flexGrow: 0,
-        marginTop: rpx(20),
-    },
-    tagBarContent: {
-        alignItems: "center",
-        paddingHorizontal: rpx(8),
-    },
-    section: {
-        marginTop: rpx(28),
-        marginBottom: rpx(12),
-        marginHorizontal: rpx(24),
-    },
-    sectionTight: {
-        marginTop: rpx(24),
-    },
-    grid: {
-        flexDirection: "row",
-        flexWrap: "wrap",
-        marginTop: rpx(4),
-    },
-    gridItem: {
-        alignItems: "center",
-        justifyContent: "flex-start",
-        marginBottom: rpx(8),
-    },
+        scroll: {
+            flex: 1,
+        },
+        tagBar: {
+            flexGrow: 0,
+            marginTop: rpx(20),
+        },
+        tagBarContent: {
+            alignItems: 'center',
+            paddingHorizontal: rpx(8),
+        },
+        section: {
+            marginTop: rpx(28),
+            marginBottom: rpx(12),
+            marginHorizontal: rpx(24),
+        },
+        sectionTight: {
+            marginTop: rpx(24),
+        },
+        grid: {
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            marginTop: rpx(4),
+        },
+        gridItem: {
+            alignItems: 'center',
+            justifyContent: 'flex-start',
+            marginBottom: rpx(8),
+        },
     }),
 );
