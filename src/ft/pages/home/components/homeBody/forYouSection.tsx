@@ -114,6 +114,7 @@ const styles = responsiveStyles(() =>
         },
         list: {
             paddingHorizontal: rpx(32),
+            gap: rpx(20),
         },
     }),
 );

@@ -93,13 +93,15 @@ async function callPluginMethod<R>(
     await ctx.ensureLoaded();
     const def = ctx.getDefinition();
     // 运行时 method 是 union key，索引得到强类型 union——擦除为消费视图后统一 dispatch
-    const spec = methodNormalizers[method] as MethodNormalizer;
+    // extension 方法（MV / 歌手 / 新碟等）未在 normalizer 注册，spec 缺省时原样透传，
+    // 不能再访问 spec.defaultResult/normalizeArgs，否则 undefined 取值直接崩
+    const spec = methodNormalizers[method] as MethodNormalizer | undefined;
     const fn = resolveFn(def, method);
     if (!fn) {
-        return spec.defaultResult() as R;
+        return (spec?.defaultResult() ?? undefined) as R;
     }
     const finalArgs =
-        spec.normalizeArgs?.(args, {
+        spec?.normalizeArgs?.(args, {
             supportedSearchTypes: ctx.supportedSearchTypes,
         }) ?? args;
     if (__DEV__) {
@@ -113,9 +115,11 @@ async function callPluginMethod<R>(
     }
     const startedAt = Date.now();
     try {
-        const raw = (await fn.apply(def, finalArgs)) ?? spec.defaultResult();
+        const raw = (await fn.apply(def, finalArgs)) ?? spec?.defaultResult();
         const result = (
-            spec.normalizeResult ? spec.normalizeResult(raw, ctx.platform) : raw
+            spec?.normalizeResult
+                ? spec.normalizeResult(raw, ctx.platform)
+                : raw
         ) as R;
         ctx.diagnostics.notePluginCall({
             plugin: ctx.platform,

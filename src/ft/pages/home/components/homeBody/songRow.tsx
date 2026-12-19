@@ -46,7 +46,7 @@ export function SongRow({ song, allSongs }: ISongRowProps) {
                 {
                     backgroundColor: pressed
                         ? palette.accentSoft
-                        : 'transparent',
+                        : palette.surfaceMuted,
                 },
             ]}
         >
@@ -105,9 +105,9 @@ const styles = responsiveStyles(() =>
             flexDirection: 'row',
             alignItems: 'center',
             minHeight: rpx(112),
-            paddingVertical: rpx(12),
-            paddingHorizontal: rpx(8),
-            borderRadius: rpx(12),
+            paddingVertical: rpx(14),
+            paddingHorizontal: rpx(20),
+            borderRadius: rpx(16),
         },
         cover: {
             width: rpx(92),

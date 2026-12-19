@@ -12,6 +12,7 @@
  */
 import { withTimeout, mapWithConcurrency } from '@ft/utils/asyncUtils';
 import { trace } from '@ft/utils/log';
+import { normalizeSheetTags } from '@ft/utils/sheetTags';
 
 import PluginManager from '@/compat/pluginManager';
 
@@ -113,6 +114,102 @@ export async function loadCrossSourceCandidates(): Promise<{
     const settled = await mapWithConcurrency(plugins, 2, async plugin => {
         try {
             return await collectFromPlugin(plugin);
+        } catch {
+            return [];
+        }
+    });
+    const all = settled.flat();
+    return {
+        songs: all,
+        platform: plugins.map(p => String(p.platform ?? '')).join(','),
+    };
+}
+
+/** 歌单候选：单个插件从「推荐歌单」里抽出的歌曲（不去重，供免费听补充候选）。
+ *  榜单多为付费曲，推荐歌单（用户自建/独立音乐）免费占比相对高，两路合并扩大免费池。 */
+async function collectPlaylistCandidates(
+    plugin: ReturnType<
+        typeof PluginManager.getSortedPluginsWithAbility
+    >[number],
+): Promise<IMusic.IMusicItem[]> {
+    const all: IMusic.IMusicItem[] = [];
+    const methods = plugin.methods as unknown as Record<
+        string,
+        ((...a: unknown[]) => unknown) | undefined
+    >;
+
+    // 标签：兼容新旧两个方法名
+    const tagsRaw = await withTimeout(
+        Promise.resolve(
+            (methods.getRecommendPlaylistTags?.() ??
+                methods.getRecommendSheetTags?.()) as unknown,
+        ),
+        DETAIL_TIMEOUT,
+        null,
+    ).catch(() => null);
+    const tags = normalizeSheetTags(tagsRaw);
+    const tagCandidates = [...tags.pinned, ...tags.flat].slice(0, 2);
+
+    // 每个标签取前 3 个歌单，控制请求数量与首屏耗时
+    const sheets: IMusic.IMusicSheetItemBase[] = [];
+    for (const tag of tagCandidates) {
+        const res = await withTimeout<
+            { data?: IMusic.IMusicSheetItemBase[] } | undefined
+        >(
+            Promise.resolve(
+                (methods.getRecommendPlaylistsByTag?.(tag, 1) ??
+                    methods.getRecommendSheetsByTag?.(tag, 1)) as
+                    | { data?: IMusic.IMusicSheetItemBase[] }
+                    | undefined,
+            ),
+            DETAIL_TIMEOUT,
+            undefined,
+        ).catch(() => null);
+        sheets.push(...(res?.data ?? []).slice(0, 3));
+    }
+
+    // 取前 6 个歌单的第一页歌曲
+    for (const sheet of sheets.slice(0, 6)) {
+        const res = await withTimeout<
+            { musicList?: IMusic.IMusicItem[] } | undefined
+        >(
+            Promise.resolve(
+                methods.getPlaylistInfo?.(sheet, 1) as
+                    | { musicList?: IMusic.IMusicItem[] }
+                    | undefined,
+            ),
+            DETAIL_TIMEOUT,
+            undefined,
+        ).catch(() => null);
+        all.push(...(res?.musicList ?? []));
+    }
+    return all;
+}
+
+/**
+ * 歌单候选池：遍历所有支持推荐歌单的音源，合并歌单内歌曲。
+ * 与榜单候选独立，仅补给免费听；今日精选/为你推荐仍保持首源胜出口径。
+ */
+export async function loadPlaylistCandidates(): Promise<{
+    songs: IMusic.IMusicItem[];
+    platform: string;
+}> {
+    const tagA = PluginManager.getSortedPluginsWithAbility(
+        'getRecommendPlaylistTags',
+    );
+    const tagB = PluginManager.getSortedPluginsWithAbility(
+        'getRecommendSheetTags',
+    );
+    const seen = new Set<string>();
+    const plugins = [...tagA, ...tagB].filter(plugin => {
+        const key = String(plugin.hash ?? plugin.platform ?? '');
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+    });
+    const settled = await mapWithConcurrency(plugins, 2, async plugin => {
+        try {
+            return await collectPlaylistCandidates(plugin);
         } catch {
             return [];
         }
