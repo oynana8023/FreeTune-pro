@@ -152,6 +152,35 @@ async function musicu(payload) {
     return res.data || {};
 }
 
+/**
+ * musicu GET 形式：部分模块（歌手歌曲 musichall.song_list_server）在 POST 链路上
+ * 受上游 reset 影响，GET `data=` JSON 实测可用；复用 comm/ua/cookie 口径。
+ */
+async function musicuGet(payload) {
+    const body = Object.assign(
+        { comm: { ct: 24, cv: 4747474, platform: "y.qq.json", uin: loginUin() } },
+        payload,
+    );
+    const headers = { "User-Agent": UA, Referer: "https://y.qq.com/" };
+    const ck = userCookie();
+    if (ck) headers.Cookie = ck;
+    let res;
+    try {
+        res = await axios({
+            url: MU,
+            method: "GET",
+            params: { data: JSON.stringify(body) },
+            headers,
+            timeout: 8000,
+            validateStatus: () => true,
+        });
+    } catch (e) {
+        throw err("网络不稳定，稍后再试", "NETWORK_ERROR");
+    }
+    if (res.status !== 200) throw err(`接口返回 ${res.status}`, "NETWORK_ERROR");
+    return res.data || {};
+}
+
 function stripJsonp(text) {
     const s = String(text || "").trim();
     const i = s.indexOf("{");
@@ -174,6 +203,31 @@ function guid() {
 
 function albumCover(mid) {
     return mid ? `https://y.gtimg.cn/music/photo_new/T002R300x300M000${mid}.jpg` : "";
+}
+
+/** 歌手封面走 T001（T002 为专辑封面，对歌手 mid 返 404） */
+function singerCover(mid) {
+    return mid ? `https://y.gtimg.cn/music/photo_new/T001R300x300M002${mid}.jpg` : "";
+}
+
+function qqArtistToItem(s) {
+    const src = s || {};
+    const mid = src.Fsinger_mid || "";
+    const sid = String(src.Fsinger_id || mid);
+    return {
+        id: `${PLATFORM}-artist:${sid}`,
+        platform: PLATFORM,
+        rawId: sid,
+        rawMid: mid,
+        name: src.Fsinger_name || "",
+        avatar: singerCover(mid),
+        worksNum: 0,
+        description: src.Fother_name || "",
+        // 兼容旧调用反查（详情走 getArtistWorks / getArtistImages）
+        title: src.Fsinger_name || "",
+        artist: src.Fsinger_name || "",
+        artwork: singerCover(mid),
+    };
 }
 
 /** songinfo / 搜索结果 / 歌单行 三种形状统一拍平 */
@@ -199,7 +253,7 @@ function songToItem(s) {
     const songmid = t.songmid || t.mid || "";
     const albummid = t.albummid || (t.album && (t.album.mid || t.album.pmid)) || "";
     const pay = t.pay || {};
-    const payType = pay.payplay || pay.pay_play || pay.payplay_media || 0 ? 1 : 0;
+    const payType = (pay.payplay || pay.pay_play || pay.payplay_media) ? 1 : 0;
     const mv = t.mv || {};
     return {
         id: `${PLATFORM}:${songid}`,
@@ -220,18 +274,26 @@ function albumToItem(a) {
     const src = a || {};
     const albumid = src.albumID || src.albumid || src.album_id || 0;
     const albummid = src.albumMID || src.albummid || src.album_mid || "";
+    const songCount =
+        src.songnum ||
+        src.song_num ||
+        src.total_num ||
+        src.song_count ||
+        (src.latest_song && (src.latest_song.song_count || src.latest_song.songnum)) ||
+        0;
+    const singers = src.singers || src.singer_list || [];
     return {
         id: `${PLATFORM}-al:${albummid || albumid}`,
         platform: PLATFORM,
         rawId: String(albummid || albumid),
-        title: src.albumName || src.albumname || "",
+        title: src.albumName || src.albumname || src.album_name || "",
         artist:
             src.singerName ||
             src.singername ||
-            (src.singer_list || []).map((x) => x.name || x.singer_name).join("、"),
+            (Array.isArray(singers) ? singers.map((x) => x.name || x.singer_name).join("、") : ""),
         artwork: albumCover(albummid),
-        worksNum: src.songnum || src.song_num || src.total_num || 0,
-        description: String(src.publicTime || src.pub_time || src.pubtime || src.publish_time || "").slice(0, 10),
+        worksNum: songCount,
+        description: String(src.publicTime || src.public_time || src.pubTime || src.pub_time || src.pubtime || src.publish_time || "").slice(0, 10),
     };
 }
 
@@ -335,7 +397,7 @@ async function albumTracks(albummid, songnum) {
 
 module.exports = {
     platform: PLATFORM,
-    version: "1.1.1",
+    version: "1.1.3",
     name: "QQ音乐音源（夏风分包）",
     author: "夏风Pro",
     description:
@@ -770,6 +832,117 @@ module.exports = {
      * （直链有时效、且要登录态），所以 m3u 里不写 URL 行，只写 EXTINF 元信息；
      * 需要「能直接放」的清单请用 txt/json，交给别的工具去解析。
      */
+    /** 歌手墙：全站歌手列表（v8.fcg channel=singer）。地区/性别/团体编码一期未下发，留空 */
+    async getArtistList(page = 1, options) {
+        const p = Math.max(1, Number(page) || 1);
+        const pagesize = 30;
+        const d = await http(`${HOST}/v8/fcg-bin/v8.fcg`, {
+            params: {
+                channel: "singer",
+                page: "list",
+                key: "all_all_all",
+                pagesize,
+                pagenum: p,
+                format: "json",
+                platform: "yqq",
+                g_tk: 5381,
+            },
+        });
+        const list = ((d.data || {}).list) || [];
+        return { isEnd: list.length < pagesize, data: list.map(qqArtistToItem) };
+    },
+
+    /**
+     * 歌手作品：
+     *  - album：歌手专辑 fcg（`fcg_v8_singer_album.fcg?singermid=`）；
+     *  - music：musicu 歌手歌曲（`musichall.song_list_server` / `GetSingerSongList`，GET 链）。
+     * 缺 singerMid（rawMid）时返回空，由详情页回退搜索反查。
+     */
+    async getArtistWorks(artist, page = 1, type = "music") {
+        const mid = midOf(artist);
+        if (!mid) return { isEnd: true, data: [] };
+        const p = Math.max(1, Number(page) || 1);
+        const size = 30;
+
+        if (type === "album") {
+            const d = await http(`${HOST}/v8/fcg-bin/fcg_v8_singer_album.fcg`, {
+                params: {
+                    singermid: mid,
+                    page: p,
+                    num: size,
+                    format: "json",
+                    platform: "yqq",
+                    g_tk: 5381,
+                },
+            });
+            const list = ((d.data || {}).list) || [];
+            const total = Number((d.data || {}).total || list.length);
+            return { isEnd: p * size >= total, data: list.map(albumToItem) };
+        }
+
+        if (type !== "music") return { isEnd: true, data: [] };
+        const begin = (p - 1) * size;
+        const d = await musicuGet({
+            singerSongList: {
+                module: "musichall.song_list_server",
+                method: "GetSingerSongList",
+                param: { order: 1, singerMid: mid, begin, num: size },
+            },
+        });
+        const root = (d.singerSongList && d.singerSongList.data) || {};
+        const songList = root.songList || [];
+        const songs = songList.map((it) => (it && it.songInfo) || it).map(songToItem);
+        const total = Number(root.totalNum || songs.length);
+        return { isEnd: begin + size >= total, data: songs };
+    },
+
+    /**
+     * 歌手写真：QQ 写真接口当前受风控（500003，需登录态），沙箱不可用；
+     * 暂返回歌手头像单张兜底，相册待真机抓包后补。
+     */
+    async getArtistImages(artist) {
+        const mid = midOf(artist);
+        const id = idOf(artist);
+        const url = mid ? singerCover(mid) : "";
+        if (!url) return { data: [] };
+        const name = (artist && (artist.name || artist.title || artist.artist)) || "";
+        return {
+            data: [
+                { id: `${id}-avatar`, url, thumbUrl: url, kind: "avatar", title: name },
+            ],
+        };
+    },
+
+    /**
+     * 新碟速递：musicu 专辑馆 `music.web_album_library` / `get_album_by_tags`，
+     * area=1（内地），sort=2 最新；sin 偏移、num 页长。其余地区待真机按需扩。
+     */
+    async getNewAlbums(page = 1) {
+        const p = Math.max(1, Number(page) || 1);
+        const size = 30;
+        const sin = (p - 1) * size;
+        const d = await musicuGet({
+            albumlib: {
+                module: "music.web_album_library",
+                method: "get_album_by_tags",
+                param: {
+                    area: 1,
+                    company: -1,
+                    genre: -1,
+                    type: -1,
+                    year: -1,
+                    sort: 2,
+                    get_tags: 0,
+                    sin,
+                    num: size,
+                    click_albumid: 0,
+                },
+            },
+        });
+        const list = ((((d.albumlib || {}).data) || {}).list) || [];
+        return { isEnd: list.length < size, data: list.map(albumToItem) };
+    },
+
     async exportPlaylist(list, format = "txt") {
         const items = Array.isArray(list) ? list : [];
         const fmt = String(format || "txt").toLowerCase();

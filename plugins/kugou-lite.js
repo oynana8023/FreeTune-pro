@@ -373,6 +373,13 @@ function toMusic(row) {
     const singers = Array.isArray(row.Singers)
         ? row.Singers.map(item => item.name).filter(Boolean)
         : singer.map(item => item.name).filter(Boolean);
+    // 付费标记：privilegeType 1=普通免费曲，2=会员曲，0=无法播放；字段缺失时按普通曲处理（交播放探测）。
+    // 兼容搜索/榜单/歌单三种行结构（字段可能落在顶层或 audio 层）。
+    const rawPrivilege = row.privilegeType ?? row.privilege_type ?? audio.privilegeType ?? audio.privilege_type;
+    const hasPrivilege = rawPrivilege !== undefined && rawPrivilege !== null;
+    const privilegeType = hasPrivilege ? Number(rawPrivilege) : 1;
+    const payAlias = Number(row.paytype ?? row.pay_type ?? 0);
+    const payType = privilegeType === 1 && payAlias === 0 ? 0 : 1;
     let artist =
         singers.join("、") ||
         row.author_name ||
@@ -418,6 +425,7 @@ function toMusic(row) {
         album: row.AlbumName || albumInfo.albumname || row.album_name || "",
         artwork: artworkOf(cover, hash),
         duration,
+        payType,
         rawId: hash,
         khash: hash,
         mixsongid: Number(row.mixsongid || row.add_mixsongid || row.MixSongID || 0) || undefined,
@@ -468,6 +476,7 @@ function toArtist(row) {
     return {
         id: `kugou-lite-artist:${row.singerid || row.author_id}`,
         source: "kugou-lite",
+        platform: "kugou-lite",
         name: row.singername || row.author_name || "酷狗歌手",
         avatar: row.img || row.avatar || "",
         worksNum: row.songcount || 0,
@@ -585,6 +594,21 @@ async function searchMv(keyword, page, pagesize) {
             rawId: row.MvHash || row.hash || "",
         })),
     };
+}
+
+/* MV 墙：无关键词时按热门词池轮换，保证「换一批」能随机出新内容 */
+const MV_TRENDING_KEYWORDS = [
+    "流行", "华语", "粤语", "欧美", "日韩",
+    "说唱", "民谣", "摇滚", "情歌", "影视OST",
+];
+
+async function getMvList(page, keyword) {
+    const currentPage = page || 1;
+    const pagesize = 12;
+    const kw =
+        String(keyword || "").trim() ||
+        MV_TRENDING_KEYWORDS[Math.floor(Math.random() * MV_TRENDING_KEYWORDS.length)];
+    return await searchMv(kw, currentPage, pagesize);
 }
 
 /* ------------------------------ 播放 ------------------------------ */
@@ -3373,6 +3397,7 @@ module.exports = {
     getCommentDebug,
     getMusicMVs,
     getVideoUrl,
+    getMvList,
     getArtistImages: neArtistImages,
     searchLyric,
     getLyricById,

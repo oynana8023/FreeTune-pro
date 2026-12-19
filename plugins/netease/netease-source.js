@@ -8,12 +8,12 @@
  *   2) /api/playlist/detail?id= 已返回 20001（需要登录），改用 POST /api/v6/playlist/detail；
  *   3) /api/artist/album/<id> 已 404，改用 /api/artist/albums/<id>；
  *   4) 歌词补 tlyric（翻译），不再只回原文；
- *   5) 补评论、歌手写真、歌手搜索；
+ *   5) 补评论、歌手写真、歌手搜索、歌手榜（/api/toplist/artist）、全站 MV 流（/api/mv/all）；
  *   6) 失败语义分级：网络/超时抛 NETWORK_ERROR，只有「接口通但确实没词」才返回 null；
  *   7) 登录：网易云扫码是「字符串二维码」（codekey），App 能直接画，四方法齐全。
  *
- * 未声明 MV：/api/mv/url 与 /api/v1/mv/url 当前一律 404，硬声明只会让入口点了报错，
- * 等接口恢复再补（见 README 的「已知缺口」）。
+ * MV 取链：/api/mv/url 与 /api/v1/mv/url 均 404；getVideoUrl 改走 /api/mv/detail 的
+ * `brs`（240/480/720 码率 mp4，带签名短时效），按音质就近选链。
  */
 const axios = require("axios");
 const qs = require("qs");
@@ -117,6 +117,7 @@ function songToItem(s) {
     const al = src.al || src.album || {};
     const dt = src.dt || src.duration || 0;
     const fee = src.fee === undefined ? 0 : Number(src.fee);
+    const trial = src.freeTrialInfo || null;
     return {
         id: `${PLATFORM}:${src.id}`,
         platform: PLATFORM,
@@ -127,7 +128,17 @@ function songToItem(s) {
         artwork: al.picUrl || al.blurPicUrl || "",
         duration: Math.round(dt / 1000),
         fee,
-        payType: fee === 1 || fee === 4 ? 1 : 0,
+        // 网易 fee：0 免费，1 单曲付费，4 VIP，8 数字专辑付费；非 0 一律不进免费听
+        payType: fee !== 0 ? 1 : 0,
+        ...(trial
+            ? {
+                  trial: true,
+                  trialSeconds: Math.max(
+                      0,
+                      Number(trial.end || 0) - Number(trial.start || 0),
+                  ) || 30,
+              }
+            : {}),
     };
 }
 
@@ -162,15 +173,62 @@ function playlistToItem(p) {
     };
 }
 
-function artistToItem(a) {
+function artistToItem(a, region) {
     const src = a || {};
+    const avatar = src.picUrl || src.img1v1Url || "";
     return {
         id: `${PLATFORM}-artist:${src.id}`,
         platform: PLATFORM,
         rawId: String(src.id),
+        name: src.name || "",
+        avatar,
+        worksNum: Number(src.albumSize || 0),
+        fans: Number(src.topicPerson || 0),
+        description: src.briefDesc || "",
+        // 地区由歌手榜 type 反推（华语/欧美/韩国/日本），供二期分类展示
+        region: region || undefined,
+        // 兼容旧调用：getArtistWorks / getArtistImages 按 title/artist/name 反查
         title: src.name || "",
         artist: src.name || "",
-        artwork: src.picUrl || src.img1v1Url || "",
+        artwork: avatar,
+    };
+}
+
+/** 歌手榜 type → 地区标签：1 华语 / 2 欧美 / 3 韩国 / 4 日本；缺省华语 */
+function typeToRegion(type) {
+    if (type === 2) return "欧美";
+    if (type === 3) return "韩国";
+    if (type === 4) return "日本";
+    return "华语";
+}
+
+/** 歌手榜地区归一到网易 toplist/artist 的 type：1 华语 / 2 欧美 / 3 韩国 / 4 日本；缺省华语 */
+function artistRegionToType(region) {
+    const r = String(region || "").toLowerCase();
+    if (!r) return 1;
+    if (/欧美|国外|外国|美国|英国|欧美|japan/.test(r) && !/日本|日/.test(r)) return 2;
+    if (/韩|korea/.test(r)) return 3;
+    if (/日本|日|japan/.test(r)) return 4;
+    return 1; // 内地/港台/粤语/华语 均归华语榜
+}
+
+function mvToItem(v) {
+    const src = v || {};
+    const artistName =
+        src.artistName ||
+        (Array.isArray(src.artists) && src.artists.map((a) => a.name).filter(Boolean).join("、")) ||
+        "";
+    return {
+        id: `${PLATFORM}-mv:${src.id}`,
+        platform: PLATFORM,
+        rawId: String(src.id),
+        title: src.name || "",
+        artist: artistName,
+        artwork: src.cover || "",
+        duration: src.duration ? Math.round(src.duration / 1000) : 0,
+        playCount: Number(src.playCount || 0),
+        // 取播放链时原样回传（本包 getVideoUrl 待接口恢复后再补）
+        raw: src,
     };
 }
 
@@ -229,7 +287,7 @@ async function albumFull(id) {
 
 module.exports = {
     platform: PLATFORM,
-    version: "1.1.2",
+    version: "1.1.8",
     name: "网易云音源（夏风分包）",
     author: "夏风Pro",
     description:
@@ -525,8 +583,7 @@ module.exports = {
             return { isEnd: true, data: ((d && d.result) || []).map(playlistToItem) };
         }
         if (id === "__new") {
-            const d = await request("/api/discovery/newAlbum", { params: { limit: 30 } });
-            return { isEnd: true, data: ((d && d.albums) || []).map(albumToItem) };
+            return this.getNewAlbums(1);
         }
         const kw = String((tag && tag.title) || "").trim();
         if (!kw) return { isEnd: true, data: [] };
@@ -556,6 +613,16 @@ module.exports = {
         const pack = await cached(`al:${id}`, 60_000, () => albumFull(id));
         const { isEnd, data } = paginate(pack.songs, page);
         return { isEnd, musicList: data, albumItem: { title: pack.meta.title, artwork: pack.meta.artwork } };
+    },
+
+    /** 新碟速递：最新专辑流（独立于榜单分组，供首页「最新专辑」板块直接调用） */
+    async getNewAlbums(page = 1) {
+        const p = Math.max(1, Number(page) || 1);
+        const limit = 30;
+        const offset = (p - 1) * limit;
+        const d = await request("/api/discovery/newAlbum", { params: { limit, offset } });
+        const list = (d && d.albums) || [];
+        return { isEnd: list.length < limit, data: list.map(albumToItem) };
     },
 
     async getArtistWorks(artist, page = 1, type = "music") {
@@ -611,6 +678,90 @@ module.exports = {
                 title: a.name || "",
             })),
         };
+    },
+
+    /** 歌手墙：热门歌手榜。options.region 映射地区榜；性别/团体上游未下发，一期留空 */
+    async getArtistList(page = 1, options) {
+        const p = Math.max(1, Number(page) || 1);
+        const limit = 30;
+        const offset = (p - 1) * limit;
+        const type = artistRegionToType(options && options.region);
+        const d = await request("/api/toplist/artist", {
+            params: { type, limit, offset },
+        });
+        const list = (((d && d.list) || {}).artists) || [];
+        const region = typeToRegion(type);
+        return { isEnd: list.length < limit, data: list.map(a => artistToItem(a, region)) };
+    },
+
+    /** MV 墙：全站 MV 流。关键词搜索受风控限制时回退热门流；播放直链待 /api/mv/url 恢复后补 */
+    async getMvList(page = 1, keyword) {
+        const p = Math.max(1, Number(page) || 1);
+        const limit = 20;
+        const offset = (p - 1) * limit;
+        const kw = String(keyword || "").trim();
+        let list = [];
+        if (kw) {
+            try {
+                const s = await request("/api/search/get/web", {
+                    params: { s: kw, type: 1004, offset, limit },
+                });
+                list = ((s.result || {}).mvs) || [];
+            } catch (e) {
+                list = []; // 风控/空结果回退全站流
+            }
+        }
+        let hasMore = list.length >= limit;
+        if (!list.length) {
+            const d = await request("/api/mv/all", { params: { limit, offset } });
+            list = d.data || [];
+            hasMore = Boolean(d.hasMore);
+        }
+        return { isEnd: !hasMore, data: list.map(mvToItem) };
+    },
+
+    /**
+     * MV 播放直链：`/api/mv/detail` 的 `brs` 按码率给 mp4（带签名短时效）。
+     * `/api/mv/url` 已 404，取链走详情 brs；码率 240/480/720，按音质就近选，取不到返回 null。
+     */
+    async getVideoUrl(videoItem, quality) {
+        const id = idOf(videoItem);
+        if (!id) return null;
+        const d = await request("/api/mv/detail", { params: { id } });
+        const brs = ((d && d.data) || {}).brs || {};
+        const keys = Object.keys(brs).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
+        if (!keys.length) return null;
+        const want = quality === "low" ? 240 : quality === "high" || quality === "super" ? 720 : 480;
+        const pick = keys.includes(want)
+            ? want
+            : keys.reduce((best, k) => (Math.abs(k - want) < Math.abs(best - want) ? k : best), keys[0]);
+        const url = String(brs[pick] || "").replace(/^http:/, "https:");
+        if (!url) return null;
+        return {
+            url,
+            headers: { "User-Agent": UA, Referer: `${API}/` },
+            quality: quality || "standard",
+        };
+    },
+
+    /** 按歌曲反查 MV：标题 + 歌手名走 1004 MV 搜索；风控/空结果返回空列表 */
+    async getMusicMVs(musicItem, page = 1) {
+        const title = (musicItem && musicItem.title) || "";
+        const artist = (musicItem && musicItem.artist) || "";
+        const kw = `${title} ${artist}`.trim();
+        if (!kw) return { isEnd: true, data: [] };
+        const p = Math.max(1, Number(page) || 1);
+        const offset = (p - 1) * PAGE;
+        let list = [];
+        try {
+            const d = await request("/api/search/get/web", {
+                params: { s: kw, type: 1004, offset, limit: PAGE },
+            });
+            list = ((d.result || {}).mvs) || [];
+        } catch {
+            list = [];
+        }
+        return { isEnd: list.length < PAGE, data: list.map(mvToItem) };
     },
 
     /* ------------------------------ 导入 ------------------------------ */
