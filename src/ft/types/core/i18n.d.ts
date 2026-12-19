@@ -1075,6 +1075,7 @@ export interface ILanguageData {
     'home.artistWallTitle': string; // 歌手
     'home.mvWallTitle': string; // MV 墙
     'home.refreshBatch': string; // 换一批
+    'home.listEmptyHint': string; // 暂无内容，换一批看看
     'home.rankItemFallback': string; // 排行榜
     'home.rankNoPlugin': string; // 安装音乐源插件后，这里会展示热门排行榜
     'home.rankLoading': string; // 正在加载排行榜…

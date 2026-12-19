@@ -6,23 +6,17 @@ import { homeRefreshAtom } from '@ft/pages/home/refreshAtom';
 import { ROUTE_PATH, useNavigate } from '@ft/router';
 import { useConceptPalette } from '@ft/tokens/conceptTokens';
 import { MAX_CONTENT_WIDTH } from '@ft/tokens/uiTokens';
-import {
-    mapWithConcurrency,
-    withTimeout,
-    withTimeoutKeepFetching,
-} from '@ft/utils/asyncUtils';
+import { withTimeout } from '@ft/utils/asyncUtils';
 import {
     getDiscoverCacheKey,
     getMemoryCache,
     writeDiscoverCache,
-    writeDiscoverCacheSilent,
     useDiscoverDataVersion,
 } from '@ft/utils/discoverPrefetch';
-import { errorLog, trace } from '@ft/utils/log';
+import { trace } from '@ft/utils/log';
 import { CACHE_TTL, isFresh, readEnvelope } from '@ft/utils/queryCache';
 import rpx, { responsiveStyles } from '@ft/utils/rpx';
 import { normalizeSheetTags } from '@ft/utils/sheetTags';
-import { resolveTopListCover } from '@ft/utils/topListCover';
 import { useAtomValue } from 'jotai';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -36,13 +30,10 @@ import { ScrollView } from 'react-native-gesture-handler';
 import PluginManager, { useSortedPlugins } from '@/compat/pluginManager';
 
 import AlbumSection from './albumSection';
-import ArtistWallSection from './artistWallSection';
 import { CardRail, SheetCard } from './cardRail';
-import FeaturedRanks, { isFeaturedRankTitle } from './featuredRanks';
+import EntriesSection, { HomeEntry } from './entriesSection';
 import FeaturedSection from './featuredSection';
 import ForYouSection from './forYouSection';
-import FreeSection from './freeSection';
-import MvWallSection from './mvWallSection';
 import SectionHeader from './sectionHeader';
 import SectionSkeleton from './sectionSkeleton';
 
@@ -52,8 +43,9 @@ const REQ_TIMEOUT = 6000;
 /**
  * 下拉转圈的初始板块计数闸门：各板块结束（含失败）回调递减到 0 即停转圈；
  * 板块按能力条件渲染，实际回调数可能与此值不同，另有 12s 总闸门兜底，绝不一直转。
+ * 首页仅保留四个数据板块：今日精选、最新专辑、歌单横轨、为你推荐；免费听/排行榜/歌手/MV 为入口卡，不参与计数。
  */
-const SECTION_COUNT = 8;
+const SECTION_COUNT = 4;
 
 type SectionRefreshProps = {
     /** 递增令牌，变化时强制该板块重新拉数据 */
@@ -66,8 +58,8 @@ type SectionRefreshProps = {
  * 首页主体（发现页）
  *
  * 分层结构（按插件能力动态显隐）：
- * 双大卡「今日精选 ｜ 最新专辑」→ 免费听 → 排行榜 → 歌手墙 → 歌单横轨 → MV 墙 → 为你推荐；
- * 问候/天气/语录横幅由 NavBar 渲染在顶栏。
+ * 双大卡「今日精选 ｜ 最新专辑」→ 四入口「免费听 ｜ 排行榜 ｜ 歌手 ｜ MV」→ 歌单横轨 → 为你推荐；
+ * 四入口点击进各自二级列表页；问候/天气/语录横幅由 NavBar 渲染在顶栏。
  *
  * 启动：各板块先读上次缓存秒出，再按新鲜度决定是否后台静默刷新，
  * 避免冷启动时全屏等待网络。
@@ -95,6 +87,38 @@ export default function HomeBody() {
     // MV 墙：优先全站 MV 流 getMvList；否则需同时具备反查 MV 与取播放链能力
     const showMv =
         can('getMvList') || (can('getMusicMVs') && can('getVideoUrl'));
+
+    // 四入口导航：免费听 / 排行榜 / 歌手 / MV，按音源能力显隐，点击进二级列表页
+    const entries: HomeEntry[] = [
+        {
+            key: 'free',
+            title: t('home.freeTitle'),
+            icon: 'musical-note' as const,
+            route: ROUTE_PATH.FREE_SONGS,
+            visible: showTop,
+        },
+        {
+            key: 'rank',
+            title: t('sidebar.rank'),
+            icon: 'trophy' as const,
+            route: ROUTE_PATH.TOP_LIST,
+            visible: showTop,
+        },
+        {
+            key: 'artist',
+            title: t('home.artistWallTitle'),
+            icon: 'user' as const,
+            route: ROUTE_PATH.ARTIST_LIST,
+            visible: showArtist,
+        },
+        {
+            key: 'mv',
+            title: t('home.mvWallTitle'),
+            icon: 'motion-play' as const,
+            route: ROUTE_PATH.MV_LIST,
+            visible: showMv,
+        },
+    ].filter(entry => entry.visible);
     const breakpoint = useBreakpoint();
     const isWide = breakpoint !== 'compact';
     const palette = useConceptPalette();
@@ -215,46 +239,26 @@ export default function HomeBody() {
             contentContainerStyle={styles.scrollContent}
         >
             <View style={[styles.inner, isWide ? styles.innerWide : null]}>
-                {/* 双大卡：今日精选 ｜ 最新专辑 */}
-                {showTop ? (
-                    <FeaturedSection
-                        refreshToken={refreshToken}
-                        onRefreshDone={onSectionDone}
-                    />
-                ) : null}
-                {showAlbum ? (
-                    <AlbumSection
-                        refreshToken={refreshToken}
-                        onRefreshDone={onSectionDone}
-                    />
-                ) : null}
-                {/* 四入口板块：免费听 ｜ 排行榜 ｜ 歌手墙 ｜ MV 墙 */}
-                {showTop ? (
-                    <FreeSection
-                        refreshToken={refreshToken}
-                        onRefreshDone={onSectionDone}
-                    />
-                ) : null}
-                {showTop ? (
-                    <TopListSection
-                        refreshToken={refreshToken}
-                        onRefreshDone={onSectionDone}
-                    />
-                ) : null}
-                {showArtist ? (
-                    <ArtistWallSection
-                        refreshToken={refreshToken}
-                        onRefreshDone={onSectionDone}
-                    />
-                ) : null}
+                {/* 双大卡：今日精选 ｜ 最新专辑，并排等宽；单边缺失时另一块占满 */}
+                <View style={styles.duoRow}>
+                    {showTop ? (
+                        <FeaturedSection
+                            refreshToken={refreshToken}
+                            onRefreshDone={onSectionDone}
+                        />
+                    ) : null}
+                    {showAlbum ? (
+                        <AlbumSection
+                            refreshToken={refreshToken}
+                            onRefreshDone={onSectionDone}
+                        />
+                    ) : null}
+                </View>
+                {/* 四入口：免费听 ｜ 排行榜 ｜ 歌手 ｜ MV，点击进二级列表页 */}
+                <EntriesSection entries={entries} />
+                {/* 歌单横轨 */}
                 {showSheets ? (
                     <SheetsSection
-                        refreshToken={refreshToken}
-                        onRefreshDone={onSectionDone}
-                    />
-                ) : null}
-                {showMv ? (
-                    <MvWallSection
                         refreshToken={refreshToken}
                         onRefreshDone={onSectionDone}
                     />
@@ -488,278 +492,6 @@ function SheetsSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
     );
 }
 
-type TopListEntry = {
-    item: IMusic.IMusicSheetItemBase;
-    hash: string;
-    /** 已解析好的封面（可能是榜单 logo，也可能是第一首歌的封面） */
-    cover?: string;
-};
-
-/**
- * 卡片区展示专用：剔除已在下方单独成块的一路狂飙/今日尝鲜/大家都在听，
- * 再从剩余榜单里取前 6 展示。只作用于「展示」，不写入缓存、不影响 allRanks——
- * 后者需保留完整榜单列表，否则 FeaturedRanks 无法再匹配到这三个榜。
- * 过滤规则与次级模块完全共用，保证「外面展示哪个榜、卡片区就剔除哪个榜」。
- */
-function withoutFeatured(list: TopListEntry[]): TopListEntry[] {
-    return list
-        .filter(entry => !isFeaturedRankTitle(entry.item?.title))
-        .slice(0, 6);
-}
-
-/** 板块二：音乐排行 · 独属于你 */
-function TopListSection({ refreshToken, onRefreshDone }: SectionRefreshProps) {
-    const { t } = useI18N();
-    const palette = useConceptPalette();
-    const navigate = useNavigate();
-    const onRefreshDoneRef = useRef(onRefreshDone);
-    onRefreshDoneRef.current = onRefreshDone;
-    const cacheKey = getDiscoverCacheKey('topList');
-    // 首帧读内存快照/磁盘缓存，避免启动空白
-    const [items, setItems] = useState<TopListEntry[]>(() =>
-        withoutFeatured(
-            getMemoryCache<TopListEntry[]>(cacheKey) ??
-                readEnvelope<TopListEntry[]>(cacheKey)?.data ??
-                [],
-        ),
-    );
-    // 是否已经真正发起过一次榜单请求：区分「还没试」「试过但失败/空」，
-    // 这是消除「一直处于加载中」的关键——失败必须落到明确终态。
-    const [attempted, setAttempted] = useState(false);
-    const [noPlugin, setNoPlugin] = useState(false);
-    const dataVersion = useDiscoverDataVersion();
-    // 完整榜单列表（不限前 6），供「一路狂飙/今日尝鲜/大家都在听」匹配
-    const [allRanks, setAllRanks] = useState<TopListEntry[]>([]);
-    // 骨架屏只在「真的在等第一份数据」时出现；命中缓存的板块首帧就有内容，不会闪
-    const [loading, setLoading] = useState(items.length === 0);
-
-    // 后台刷新落地后自动重读缓存刷新 UI
-    useEffect(() => {
-        if (dataVersion > 0) {
-            const data =
-                getMemoryCache<TopListEntry[]>(cacheKey) ??
-                readEnvelope<TopListEntry[]>(cacheKey)?.data;
-            if (data?.length) {
-                setItems(withoutFeatured(data));
-                setAllRanks(data);
-            }
-        }
-    }, [dataVersion, cacheKey]);
-
-    useEffect(() => {
-        let alive = true;
-        const notify = refreshToken > 0;
-        const finish = () => {
-            if (alive) setLoading(false);
-            if (alive && notify) onRefreshDoneRef.current?.();
-        };
-
-        const plugins =
-            PluginManager.getSortedPluginsWithAbility('getTopLists');
-        trace('[home] topList plugins=' + plugins.length);
-        if (!plugins.length) {
-            trace('[home] noPlugin -> 显示无插件态');
-            if (alive) {
-                setNoPlugin(true);
-                setAttempted(true);
-            }
-            finish();
-            return () => {
-                alive = false;
-            };
-        }
-        setNoPlugin(false);
-        setAttempted(true);
-
-        const env = readEnvelope<TopListEntry[]>(cacheKey);
-
-        // 命中缓存先秒出（展示过滤三类榜，allRanks 保留完整）
-        if (env?.data?.length) {
-            setItems(withoutFeatured(env.data));
-            setAllRanks(env.data);
-        }
-        // 非强制且缓存新鲜：不再请求
-        if (
-            refreshToken === 0 &&
-            env?.data?.length &&
-            isFresh(env.ts, CACHE_TTL.DISCOVER)
-        ) {
-            finish();
-            return () => {
-                alive = false;
-            };
-        }
-
-        (async () => {
-            // 依次尝试各插件，取到榜单即止（每个请求带前台超时，后台续跑落地）
-            let done = false;
-            for (const plugin of plugins) {
-                try {
-                    // 前台只等 REQ_TIMEOUT；超时立即放行结束转圈，但请求在后台
-                    // 继续跑完并通过 onSettled 落地缓存——下次进入即秒出。
-                    // 这比旧的 withTimeout（超时丢弃结果）少一次白等。
-                    const groups = await withTimeoutKeepFetching(
-                        Promise.resolve(plugin.methods?.getTopLists?.()).catch(
-                            () => null,
-                        ),
-                        REQ_TIMEOUT,
-                        null,
-                        lateGroups => {
-                            const lateFlat = (lateGroups ?? []).flatMap(
-                                g => g?.data ?? [],
-                            );
-                            if (lateFlat.length) {
-                                commitRanks(lateFlat, plugin);
-                            }
-                        },
-                    );
-                    const flat = (groups ?? []).flatMap(g => g?.data ?? []);
-                    trace(
-                        '[home] plugin ' +
-                            plugin.hash +
-                            ' groups=' +
-                            (groups?.length ?? 0) +
-                            ' flat=' +
-                            flat.length,
-                    );
-                    if (alive && flat.length) {
-                        done = true;
-                        commitRanks(flat, plugin);
-                        break;
-                    }
-                } catch (e) {
-                    // 该插件榜单拉取失败，换下一个；记录插件便于定位音源问题
-                    errorLog(
-                        '插件 getTopLists 失败',
-                        `${plugin.hash} ${String(e)}`,
-                    );
-                }
-            }
-            // 成功分支已提前 finish；这里只兜底所有插件都失败的情况。
-            // attempted 已在 effect 开头置 true，故失败时不会停在「正在加载」。
-            if (!done) {
-                trace('[home] 所有插件榜单均失败/为空，转为空态');
-                finish();
-            }
-
-            // 把一次榜单结果落地：UI 秒出 + 写缓存 + 仅对展示用的少量榜单补封面。
-            function commitRanks(
-                flat: IMusic.IMusicSheetItemBase[],
-                plugin: (typeof plugins)[number],
-            ) {
-                // 完整榜单（可能几十个）都保留：allRanks 供三个次级模块匹配；
-                // 卡片区由 withoutFeatured 过滤并取前 6。
-                const all: TopListEntry[] = flat.map(item => ({
-                    item,
-                    hash: plugin.hash,
-                    cover: item.coverImg ?? item.artwork,
-                }));
-                if (alive) {
-                    setItems(withoutFeatured(all));
-                    setAllRanks(all);
-                }
-                writeDiscoverCache(cacheKey, all);
-                // 立即结束本板块转圈；封面解析完全放到后台静默进行。
-                finish();
-
-                // 性能关键：只对卡片区真正展示的前 6 个榜单解析封面。
-                // 旧实现对全部几十个榜单逐个请求详情（3 并发 × 最长 3s），
-                // 长时间占住 JS 线程，是下拉刷新后整体卡顿的主因之一。
-                const display = withoutFeatured(all);
-                mapWithConcurrency(display, 3, async entry => ({
-                    ...entry,
-                    cover: await withTimeout(
-                        resolveTopListCover(plugin, entry.item),
-                        Math.min(REQ_TIMEOUT, 3000),
-                        entry.cover,
-                    ),
-                }))
-                    .then(resolved => {
-                        if (!alive) return;
-                        // 把解析好的封面合并回完整列表，保持 allRanks 完整，
-                        // 但只更新卡片区展示的条目；静默写缓存，不 bump 版本，
-                        // 避免触发所有订阅板块重渲染。
-                        const coverById = new Map(
-                            resolved.map(r => [
-                                `${r.hash}-${r.item.id}`,
-                                r.cover,
-                            ]),
-                        );
-                        const merged = all.map(entry => {
-                            const c = coverById.get(
-                                `${entry.hash}-${entry.item.id}`,
-                            );
-                            return c !== undefined
-                                ? { ...entry, cover: c }
-                                : entry;
-                        });
-                        setItems(withoutFeatured(merged));
-                        setAllRanks(merged);
-                        writeDiscoverCacheSilent(cacheKey, merged);
-                    })
-                    .catch(e =>
-                        errorLog(
-                            '排行榜封面后台解析失败',
-                            `${plugin.hash} ${String(e)}`,
-                        ),
-                    );
-            }
-        })();
-        return () => {
-            alive = false;
-        };
-    }, [refreshToken, cacheKey]);
-
-    return (
-        <View style={styles.section}>
-            <View style={styles.sectionHeaderWrapper}>
-                <SectionHeader
-                    title={t('home.rankTitle')}
-                    actionText={t('home.allWithArrow')}
-                    onAction={() => navigate(ROUTE_PATH.TOP_LIST)}
-                />
-            </View>
-            {!items.length && loading ? (
-                <SectionSkeleton count={4} />
-            ) : items.length ? (
-                <CardRail>
-                    {items.map(({ item, hash, cover }) => (
-                        <SheetCard
-                            key={`${hash}-${item.id}`}
-                            title={item.title ?? t('home.rankItemFallback')}
-                            cover={cover}
-                            onPress={() =>
-                                navigate(ROUTE_PATH.TOP_LIST_DETAIL, {
-                                    pluginHash: hash,
-                                    topList: item,
-                                })
-                            }
-                        />
-                    ))}
-                </CardRail>
-            ) : (
-                <View style={styles.emptyBlock}>
-                    <Text
-                        style={[
-                            styles.emptyTip,
-                            { color: palette.textTertiary },
-                        ]}
-                    >
-                        {noPlugin
-                            ? t('home.rankNoPlugin')
-                            : !attempted
-                            ? t('home.rankLoading')
-                            : t('home.rankEmpty')}
-                    </Text>
-                    {noPlugin ? <InstallPluginCta /> : null}
-                </View>
-            )}
-            {/* 三个次级榜单模块：一路狂飙 / 今日尝鲜 / 大家都在听 */}
-            <FeaturedRanks ranks={allRanks} />
-        </View>
-    );
-}
-
 const styles = responsiveStyles(() =>
     StyleSheet.create({
         flex1: {
@@ -783,6 +515,11 @@ const styles = responsiveStyles(() =>
             width: '100%',
             alignSelf: 'center',
             marginHorizontal: 'auto',
+        },
+        duoRow: {
+            flexDirection: 'row',
+            gap: rpx(24),
+            alignItems: 'flex-start',
         },
         section: {
             marginTop: rpx(36),

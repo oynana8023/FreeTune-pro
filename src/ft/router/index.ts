@@ -2,13 +2,13 @@ import {
     createNavigationContainerRef,
     useNavigation,
     useRoute,
-} from "@react-navigation/native";
-import { atom } from "jotai";
-import { useCallback } from "react";
-import { LogBox } from "react-native";
+} from '@react-navigation/native';
+import { atom } from 'jotai';
+import { useCallback } from 'react';
+import { LogBox } from 'react-native';
 
 LogBox.ignoreLogs([
-    "Non-serializable values were found in the navigation state",
+    'Non-serializable values were found in the navigation state',
 ]);
 
 /**
@@ -22,7 +22,7 @@ LogBox.ignoreLogs([
 export const navigationRef = createNavigationContainerRef<any>();
 
 /** 当前焦点路由名 atom，由 NavigationContainer 的 onStateChange 写入 */
-export const currentRouteAtom = atom<string>("home");
+export const currentRouteAtom = atom<string>('home');
 
 /** 脱离 navigator 上下文的安全导航（桌面侧栏等外壳组件使用） */
 export function navigateTo<T extends RoutePaths>(
@@ -39,81 +39,87 @@ export function navigateTo<T extends RoutePaths>(
 /** 路由key */
 export const ROUTE_PATH = {
     /** 主页 */
-    HOME: "home",
+    HOME: 'home',
     /** 音乐播放页 */
-    MUSIC_DETAIL: "music-detail",
+    MUSIC_DETAIL: 'music-detail',
     /** 独立歌词页（从播放页点唱片进入） */
-    LYRIC_DETAIL: "lyric-detail",
+    LYRIC_DETAIL: 'lyric-detail',
     /** 歌词编辑页 */
-    LYRIC_EDITOR: "lyric-editor",
+    LYRIC_EDITOR: 'lyric-editor',
     /** 评论页 */
-    MUSIC_COMMENTS: "music-comments",
+    MUSIC_COMMENTS: 'music-comments',
     /** MV 播放页 */
-    MV_DETAIL: "mv-detail",
+    MV_DETAIL: 'mv-detail',
     /** 海报歌词选择页 */
-    POSTER_LYRIC_PICK: "poster-lyric",
+    POSTER_LYRIC_PICK: 'poster-lyric',
     /** 海报底图选择页 */
-    POSTER_IMAGE_PICK: "poster-image",
+    POSTER_IMAGE_PICK: 'poster-image',
     /** 新碟速递列表页 */
-    NEW_ALBUM_LIST: "new-album-list",
+    NEW_ALBUM_LIST: 'new-album-list',
     /** 分享海报（全屏二级页） */
-    POSTER_EDITOR: "poster-editor",
+    POSTER_EDITOR: 'poster-editor',
     /** 搜索页 */
-    SEARCH_PAGE: "search-page",
+    SEARCH_PAGE: 'search-page',
     /** 本地歌单页 */
-    LOCAL_SHEET_DETAIL: "local-sheet-detail",
+    LOCAL_SHEET_DETAIL: 'local-sheet-detail',
     /** 本地合集详情（文件夹/专辑/歌手） */
-    LOCAL_COLLECTION_DETAIL: "local-collection-detail",
+    LOCAL_COLLECTION_DETAIL: 'local-collection-detail',
     /** 专辑页 */
-    ALBUM_DETAIL: "album-detail",
+    ALBUM_DETAIL: 'album-detail',
     /** 歌手页 */
-    ARTIST_DETAIL: "artist-detail",
+    ARTIST_DETAIL: 'artist-detail',
     /** 榜单页 */
-    TOP_LIST: "top-list",
+    TOP_LIST: 'top-list',
     /** 榜单详情页 */
-    TOP_LIST_DETAIL: "top-list-detail",
+    TOP_LIST_DETAIL: 'top-list-detail',
     /** 设置首页（设置分类列表，桌面侧栏入口） */
-    SETTING_HOME: "setting-home",
+    SETTING_HOME: 'setting-home',
     /** 设置页（带 type 的具体设置子页） */
-    SETTING: "setting",
+    SETTING: 'setting',
     /** 酷狗概念版账号 */
-    KUGOU_ACCOUNT: "kugou-account",
+    KUGOU_ACCOUNT: 'kugou-account',
     /** 通用插件账号页（按 platform 进，各插件一份账号） */
-    PLUGIN_ACCOUNT: "plugin-account",
+    PLUGIN_ACCOUNT: 'plugin-account',
     /** 隐私与数据 */
-    PRIVACY: "privacy",
+    PRIVACY: 'privacy',
     /** 本地音乐 */
-    LOCAL: "local",
+    LOCAL: 'local',
     /** 正在下载 */
-    DOWNLOADING: "downloading",
+    DOWNLOADING: 'downloading',
     /** 从歌曲列表中搜索 */
-    SEARCH_MUSIC_LIST: "search-music-list",
+    SEARCH_MUSIC_LIST: 'search-music-list',
     /** 批量编辑 */
-    MUSIC_LIST_EDITOR: "music-list-editor",
+    MUSIC_LIST_EDITOR: 'music-list-editor',
     /** 选择文件夹 */
-    FILE_SELECTOR: "file-selector",
+    FILE_SELECTOR: 'file-selector',
     /** 推荐歌单 */
-    RECOMMEND_SHEETS: "recommend-sheets",
+    RECOMMEND_SHEETS: 'recommend-sheets',
     /** 每日惊喜（从全部榜单随机抽歌） */
-    SURPRISE_SONGS: "surprise-songs",
+    SURPRISE_SONGS: 'surprise-songs',
     /** 歌单详情 */
-    PLUGIN_SHEET_DETAIL: "plugin-sheet-detail",
+    PLUGIN_SHEET_DETAIL: 'plugin-sheet-detail',
     /** 收藏歌单列表（插件来源） */
-    STARRED_SHEETS: "starred-sheets",
+    STARRED_SHEETS: 'starred-sheets',
     /** 我的歌单列表（本地歌单，桌面侧栏独立入口） */
-    MY_SHEETS: "my-sheets",
+    MY_SHEETS: 'my-sheets',
     /** 音乐时光机（听歌统计） */
-    MUSIC_TIMELINE: "music-timeline",
+    MUSIC_TIMELINE: 'music-timeline',
     /** 历史记录 */
-    HISTORY: "history",
+    HISTORY: 'history',
     /** 自定义主题 */
-    SET_CUSTOM_THEME: "set-custom-theme",
+    SET_CUSTOM_THEME: 'set-custom-theme',
     /** 权限管理 */
-    PERMISSIONS: "permissions",
+    PERMISSIONS: 'permissions',
     /** 错误日志 */
-    ERROR_LOG: "error-log",
+    ERROR_LOG: 'error-log',
     /** 备份恢复结果 */
-    RESTORE_RESULT: "restore-result",
+    RESTORE_RESULT: 'restore-result',
+    /** 免费听列表页 */
+    FREE_SONGS: 'free-songs',
+    /** 歌手列表页 */
+    ARTIST_LIST: 'artist-list',
+    /** MV 列表页 */
+    MV_LIST: 'mv-list',
 } as const;
 
 type ValueOf<T> = T[keyof T];
@@ -123,57 +129,57 @@ type RouterParamsBase = Record<RoutePaths, any>;
 /** 路由参数 */
 export interface RouterParams extends RouterParamsBase {
     home: undefined;
-    "music-detail": undefined;
-    "lyric-detail": undefined;
-    "lyric-editor": {
+    'music-detail': undefined;
+    'lyric-detail': undefined;
+    'lyric-editor': {
         musicItem?: IMusic.IMusicItem;
     };
-    "music-comments": {
+    'music-comments': {
         musicItem?: IMusic.IMusicItem;
     };
-    "mv-detail": {
+    'mv-detail': {
         mvItem: IMv.IMvItem;
         musicItem?: IMusic.IMusicItem;
     };
-    "poster-lyric": {
+    'poster-lyric': {
         musicItem?: IMusic.IMusicItem;
         /** 歌词编辑页带过来的整首词 */
         lyrics?: string[];
         selected?: string[];
     };
-    "poster-image": {
+    'poster-image': {
         musicItem?: IMusic.IMusicItem;
     };
-    "new-album-list": Record<string, never>;
-    "poster-editor": {
+    'new-album-list': Record<string, never>;
+    'poster-editor': {
         musicItem?: IMusic.IMusicItem;
         musicSheet?: IMusic.IMusicSheetItemBase & {
             musicList?: IMusic.IMusicItem[];
         };
         lyricLines?: string[];
     };
-    "search-page": {
+    'search-page': {
         /** 外部传入的搜索关键词（如点歌手/专辑名跳转搜索） */
         keyword?: string;
         /** 自动定位到的搜索结果标签 */
         type?: ICommon.SupportMediaType;
     };
-    "local-sheet-detail": {
+    'local-sheet-detail': {
         id: string;
     };
-    "local-collection-detail": {
-        view: "folders" | "albums" | "artists";
+    'local-collection-detail': {
+        view: 'folders' | 'albums' | 'artists';
         key: string;
         title: string;
     };
-    "album-detail": {
+    'album-detail': {
         albumItem: IAlbum.IAlbumItem;
     };
-    "artist-detail": {
+    'artist-detail': {
         artistItem: IArtist.IArtistItem;
         pluginHash: string;
     };
-    "setting-home": undefined;
+    'setting-home': undefined;
     setting: {
         type: string;
         /** 需要定位到的那一行的配置键（如 basic.useCelluarNetworkPlay）：进入后滚动到该行并短暂高亮 */
@@ -181,43 +187,46 @@ export interface RouterParams extends RouterParamsBase {
     };
     local: undefined;
     downloading: undefined;
-    "search-music-list": {
+    'search-music-list': {
         musicList: IMusic.IMusicItem[] | null;
         musicSheet?: IMusic.IMusicSheetItem;
     };
-    "music-list-editor": {
+    'music-list-editor': {
         musicSheet?: Partial<IMusic.IMusicSheetItem>;
         musicList: IMusic.IMusicItem[] | null;
     };
-    "file-selector": {
-        fileType?: "folder" | "file" | "file-and-folder"; // 10: folder 11: file and folder,
+    'file-selector': {
+        fileType?: 'folder' | 'file' | 'file-and-folder'; // 10: folder 11: file and folder,
         multi?: boolean; // 是否多选
         actionText?: string; // 底部行动点的文本
         actionIcon?: string; // 底部行动点的图标
         onAction?: (
             selectedFiles: {
                 path: string;
-                type: "file" | "folder";
+                type: 'file' | 'folder';
             }[],
         ) => Promise<boolean>; // true会自动关闭，false会停在当前页面
         matchExtension?: (path: string) => boolean;
     };
-    "top-list-detail": {
+    'top-list-detail': {
         pluginHash: string;
         topList: IMusic.IMusicSheetItemBase;
     };
-    "plugin-sheet-detail": {
+    'plugin-sheet-detail': {
         pluginHash?: string;
         sheetInfo: IMusic.IMusicSheetItemBase;
     };
-    "surprise-songs": undefined;
-    "starred-sheets": undefined;
-    "my-sheets": undefined;
-    "music-timeline": undefined;
-    "error-log": undefined;
-    "restore-result": {
-        result: import("@/core/backup").RestoreBackupResult;
+    'surprise-songs': undefined;
+    'starred-sheets': undefined;
+    'my-sheets': undefined;
+    'music-timeline': undefined;
+    'error-log': undefined;
+    'restore-result': {
+        result: import('@/core/backup').RestoreBackupResult;
     };
+    'free-songs': undefined;
+    'artist-list': undefined;
+    'mv-list': undefined;
 }
 
 /**
@@ -239,13 +248,12 @@ export function useParams<T extends RoutePaths>(): RouterParams[T] {
 export function useNavigate() {
     const navigation = useNavigation<any>();
 
-    const navigate = useCallback(function <T extends RoutePaths>(
-        route: T,
-        params?: RouterParams[T],
-    ) {
-        navigation.navigate(route, params);
-    },
-    [navigation]);
+    const navigate = useCallback(
+        function <T extends RoutePaths>(route: T, params?: RouterParams[T]) {
+            navigation.navigate(route, params);
+        },
+        [navigation],
+    );
 
     return navigate;
 }

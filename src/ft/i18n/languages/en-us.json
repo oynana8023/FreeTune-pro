@@ -956,6 +956,7 @@
   "home.artistWallTitle": "Artists",
   "home.mvWallTitle": "MV Wall",
   "home.refreshBatch": "Refresh",
+  "home.listEmptyHint": "Nothing here yet — refresh for a new batch",
   "common.untitledAlbum": "Untitled album",
   "mv.loading": "Resolving stream…",
   "mv.error": "Failed to play this MV",

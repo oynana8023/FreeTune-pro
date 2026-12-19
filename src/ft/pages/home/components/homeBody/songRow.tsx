@@ -1,7 +1,7 @@
 /**
  * 长条歌曲行（免费听 / 为你推荐复用）
  *
- * 封面 + 标题/歌手 + 收藏 + 更多操作；点击整行替换播放列表起播。
+ * 封面 + 标题/歌手 + 收藏；点击整行起播，长按整行弹出更多操作菜单。
  * 操作口径与精选榜 FeaturedSongRow 保持一致，避免两套交互。
  */
 import Text from '@ft/base/appText';
@@ -38,6 +38,9 @@ export function SongRow({ song, allSongs }: ISongRowProps) {
                 }`,
             })}
             onPress={() => TrackPlayer.playWithReplacePlayList(song, allSongs)}
+            onLongPress={() =>
+                showPanel('MusicItemOptions', { musicItem: song })
+            }
             style={({ pressed }) => [
                 styles.songRow,
                 {
@@ -90,21 +93,6 @@ export function SongRow({ song, allSongs }: ISongRowProps) {
                     color={
                         isFavorite ? palette.favorite : palette.textSecondary
                     }
-                />
-            </Pressable>
-            <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('player.a11y.more')}
-                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                onPress={() =>
-                    showPanel('MusicItemOptions', { musicItem: song })
-                }
-                style={styles.songAction}
-            >
-                <Icon
-                    name="ellipsis-vertical"
-                    size={rpx(38)}
-                    color={palette.textSecondary}
                 />
             </Pressable>
         </Pressable>

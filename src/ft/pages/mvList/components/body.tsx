@@ -1,55 +1,38 @@
-/**
- * 板块：MV 墙
- *
- * 一期：协议无全站 MV 列表，以榜单歌曲为种子逐首反查可出的 MV，卡片平铺；
- * 不做榜单/分类排序。「换一批」递增批次、换一段种子重新反查。
- * 点开复用现有 MV 剧场，getVideoUrl 点播放瞬间现取。无 MV 能力整块隐藏。
- */
+import AppText from '@ft/base/appText';
 import FastImage from '@ft/base/fastImage';
 import { loadMvBatch, mvKey } from '@ft/core/mvWall';
 import { useBreakpoint } from '@ft/hooks/useOrientation';
 import { useI18N } from '@ft/i18n';
 import { ROUTE_PATH, useNavigate } from '@ft/router';
-import { ImgAsset } from '@ft/tokens/assetsConst';
 import { useConceptPalette } from '@ft/tokens/conceptTokens';
 import rpx, { responsiveStyles } from '@ft/utils/rpx';
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-
-import SectionHeader from './sectionHeader';
-import SectionSkeleton from './sectionSkeleton';
-
-interface IProps {
-    refreshToken: number;
-    onRefreshDone?: () => void;
-}
+import { Pressable, StyleSheet, View } from 'react-native';
 
 /** 一批展示 MV 数 */
-const WALL_SIZE = 12;
+const BATCH_SIZE = 12;
 
-export default function MvWallSection({ refreshToken, onRefreshDone }: IProps) {
+/**
+ * MV 列表页主体
+ *
+ * 复用 `core/mvWall` 聚合层：优先全站 MV 流，否则以榜单歌曲为种子反查可出的 MV。
+ * 不做分类 / 榜单排序；「换一批」换种子重新反查，跨批次强去重。点卡片进 MV 剧场。
+ */
+export default function Body() {
     const { t } = useI18N();
     const navigate = useNavigate();
     const palette = useConceptPalette();
     const isWide = useBreakpoint() !== 'compact';
-    const onDoneRef = useRef(onRefreshDone);
-    onDoneRef.current = onRefreshDone;
+
     const [mvs, setMvs] = useState<IMv.IMvItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [batch, setBatch] = useState(0);
-    /** 已展示 MV 键（跨批次去重）；整墙刷新重置，换一批累积 */
     const seenRef = useRef<Set<string>>(new Set());
-    const prevRefreshRef = useRef(refreshToken);
 
     useEffect(() => {
-        // 整墙刷新（refreshToken 变化）清空已展示集合；换一批仅累积
-        if (prevRefreshRef.current !== refreshToken) {
-            prevRefreshRef.current = refreshToken;
-            seenRef.current.clear();
-        }
         let alive = true;
         setLoading(true);
-        loadMvBatch(batch, WALL_SIZE, seenRef.current)
+        loadMvBatch(batch, BATCH_SIZE, seenRef.current)
             .then(({ mvs: next }) => {
                 if (!alive) return;
                 setMvs(next);
@@ -57,29 +40,64 @@ export default function MvWallSection({ refreshToken, onRefreshDone }: IProps) {
             })
             .finally(() => {
                 if (alive) setLoading(false);
-                onDoneRef.current?.();
             });
         return () => {
             alive = false;
         };
-    }, [refreshToken, batch]);
-
-    if (!mvs.length && !loading) {
-        return null;
-    }
+    }, [batch]);
 
     return (
-        <View style={styles.section}>
-            <View style={styles.sectionHeaderWrapper}>
-                <SectionHeader
-                    title={t('home.mvWallTitle')}
-                    actionText={t('home.refreshBatch')}
-                    loading={loading}
-                    onAction={() => setBatch(b => b + 1)}
-                />
+        <View style={styles.wrap}>
+            <View style={styles.toolbar}>
+                <AppText
+                    numberOfLines={1}
+                    style={[
+                        styles.toolbarHint,
+                        { color: palette.textSecondary },
+                    ]}
+                >
+                    {t('home.mvWallTitle')}
+                </AppText>
+                <Pressable hitSlop={12} onPress={() => setBatch(b => b + 1)}>
+                    <AppText
+                        style={[styles.refresh, { color: palette.accentDeep }]}
+                    >
+                        {t('home.refreshBatch')}
+                    </AppText>
+                </Pressable>
             </View>
-            {!mvs.length ? (
-                <SectionSkeleton count={4} coverHeight={124} variant="grid" />
+
+            {loading ? (
+                <View style={styles.grid}>
+                    {Array.from({ length: 6 }, (_, i) => (
+                        <View
+                            key={i}
+                            style={[
+                                styles.cell,
+                                isWide ? styles.cellWide : styles.cellNarrow,
+                            ]}
+                        >
+                            <View
+                                style={[
+                                    styles.cover,
+                                    { backgroundColor: palette.surfaceMuted },
+                                ]}
+                            />
+                        </View>
+                    ))}
+                </View>
+            ) : mvs.length === 0 ? (
+                <View style={styles.empty}>
+                    <AppText
+                        numberOfLines={2}
+                        style={[
+                            styles.emptyText,
+                            { color: palette.textTertiary },
+                        ]}
+                    >
+                        {t('home.listEmptyHint')}
+                    </AppText>
+                </View>
             ) : (
                 <View style={styles.grid}>
                     {mvs.map(mv => (
@@ -103,43 +121,40 @@ export default function MvWallSection({ refreshToken, onRefreshDone }: IProps) {
                                 <FastImage
                                     style={styles.cover}
                                     source={mv.artwork}
-                                    placeholderSource={ImgAsset.albumDefault}
                                 />
                                 <View
                                     style={[
                                         styles.badge,
-                                        {
-                                            backgroundColor: palette.badgeBg,
-                                        },
+                                        { backgroundColor: palette.badgeBg },
                                     ]}
                                 >
-                                    <Text
+                                    <AppText
                                         style={[
                                             styles.badgeText,
-                                            {
-                                                color: palette.badgeText,
-                                            },
+                                            { color: palette.badgeText },
                                         ]}
                                     >
                                         MV
-                                    </Text>
+                                    </AppText>
                                 </View>
                             </View>
-                            <Text
+                            <AppText
                                 numberOfLines={1}
                                 style={[styles.title, { color: palette.text }]}
                             >
                                 {mv.title}
-                            </Text>
-                            <Text
-                                numberOfLines={1}
-                                style={[
-                                    styles.artist,
-                                    { color: palette.textTertiary },
-                                ]}
-                            >
-                                {mv.artist ?? ''}
-                            </Text>
+                            </AppText>
+                            {mv.artist ? (
+                                <AppText
+                                    numberOfLines={1}
+                                    style={[
+                                        styles.artist,
+                                        { color: palette.textTertiary },
+                                    ]}
+                                >
+                                    {mv.artist}
+                                </AppText>
+                            ) : null}
                         </Pressable>
                     ))}
                 </View>
@@ -150,11 +165,24 @@ export default function MvWallSection({ refreshToken, onRefreshDone }: IProps) {
 
 const styles = responsiveStyles(() =>
     StyleSheet.create({
-        section: {
-            marginTop: rpx(24),
+        wrap: {
+            flex: 1,
+            paddingTop: rpx(24),
         },
-        sectionHeaderWrapper: {
+        toolbar: {
+            flexDirection: 'row',
+            alignItems: 'center',
             paddingHorizontal: rpx(32),
+            marginBottom: rpx(20),
+        },
+        toolbarHint: {
+            fontSize: rpx(24),
+            fontWeight: '600',
+            flex: 1,
+        },
+        refresh: {
+            fontSize: rpx(24),
+            fontWeight: '600',
         },
         grid: {
             flexDirection: 'row',
@@ -200,6 +228,15 @@ const styles = responsiveStyles(() =>
         artist: {
             marginTop: rpx(2),
             fontSize: rpx(18),
+        },
+        empty: {
+            paddingVertical: rpx(120),
+            alignItems: 'center',
+            paddingHorizontal: rpx(32),
+        },
+        emptyText: {
+            fontSize: rpx(24),
+            textAlign: 'center',
         },
     }),
 );

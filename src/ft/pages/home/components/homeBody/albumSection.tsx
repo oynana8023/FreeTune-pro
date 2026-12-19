@@ -117,7 +117,9 @@ export default function AlbumSection({ refreshToken, onRefreshDone }: IProps) {
 const styles = responsiveStyles(() =>
     StyleSheet.create({
         section: {
+            flex: 1,
             marginTop: rpx(24),
+            minWidth: 0,
         },
         sectionHeaderWrapper: {
             paddingHorizontal: rpx(32),

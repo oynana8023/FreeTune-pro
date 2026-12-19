@@ -956,6 +956,7 @@
   "home.artistWallTitle": "歌手",
   "home.mvWallTitle": "MV 墙",
   "home.refreshBatch": "换一批",
+  "home.listEmptyHint": "暂无内容，换一批看看",
   "common.untitledAlbum": "未命名专辑",
   "mv.loading": "正在获取播放地址…",
   "mv.error": "MV 播放失败",
